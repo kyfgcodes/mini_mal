@@ -1,0 +1,24 @@
+name: mini_mal
+description: "A new Flutter project."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^10.0.0
+  http: ^1.6.0
+  provider: ^6.1.5+1
+  webview_flutter: ^4.13.1
+  webview_flutter_android: ^4.10.11
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

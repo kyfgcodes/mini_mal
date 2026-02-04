@@ -1,0 +1,203 @@
+import 'package:flutter/material.dart';
+import 'package:mini_mal/Widgets/anime_grid_item.dart';
+import 'package:mini_mal/models/anime.dart';
+import 'package:mini_mal/providers/animeListProvider.dart';
+import 'package:mini_mal/providers/page_storage_bucket.dart'; // ← your shared bucket
+import 'package:mini_mal/screens/anime_details_screen.dart';
+import 'package:provider/provider.dart';
+
+// Make sure you import your AnimeListStatus enum here
+// import 'package:mini_mal/enums.dart';   // adjust path if needed
+
+class CategoryPage extends StatefulWidget {
+  final String currentLabel;
+  final String currentRoute;
+  final List<Anime> Function(Animelistprovider) animeListGetter;
+  final AnimeListStatus loadStatus;
+
+  const CategoryPage({
+    super.key,
+    required this.currentLabel,
+    required this.currentRoute,
+    required this.animeListGetter,
+    required this.loadStatus,
+  });
+
+  @override
+  State<CategoryPage> createState() => _CategoryPageState();
+}
+
+class _CategoryPageState extends State<CategoryPage> {
+  final List<Map<String, String>> categories = [
+    {'label': 'Watching', 'route': '/watching'},
+    {'label': 'Plan to Watch', 'route': '/plantowatch'},
+    {'label': 'Completed', 'route': '/completed'},
+    {'label': 'On Hold', 'route': '/onhold'},
+    {'label': 'Dropped', 'route': '/dropped'},
+  ];
+
+  late ScrollController _tabScrollController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabScrollController = ScrollController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final provider = Provider.of<Animelistprovider>(context, listen: false);
+      if (widget.animeListGetter(provider).isEmpty) {
+        provider.getList(widget.loadStatus);
+      }
+
+      final currentIndex = categories.indexWhere(
+        (cat) => cat['route'] == widget.currentRoute,
+      );
+      if (currentIndex > 0 && _tabScrollController.hasClients) {
+        // ~120–140 px per button is a rough average; tune this number
+        final targetOffset =
+            currentIndex * 130.0 -
+            100.0; // offset - some padding to center it a bit
+        _tabScrollController.jumpTo(
+          targetOffset.clamp(
+            0.0,
+            _tabScrollController.position.maxScrollExtent,
+          ),
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          onPressed: () {},
+          icon: Icon(Icons.settings),
+          color: Colors.white,
+        ),
+        backgroundColor: const Color(0xFF0D1117),
+        title: SizedBox(
+          height: 48,
+          child: Consumer<Animelistprovider>(
+            builder: (context, provider, child) {
+              return ListView.builder(
+                controller: _tabScrollController,
+                key: PageStorageKey<String>(
+                  'category_tabs_${widget.currentRoute}',
+                ),
+                scrollDirection: Axis.horizontal,
+                itemCount: categories.length,
+                itemBuilder: (context, index) {
+                  final cat = categories[index];
+                  final isCurrent = cat['route'] == widget.currentRoute;
+
+                  // Get count directly from provider
+                  final int count = switch (cat['route']!) {
+                    '/watching' => provider.watching.length,
+                    '/plantowatch' => provider.planToWatch.length,
+                    '/completed' => provider.completed.length,
+                    '/onhold' => provider.onHold.length,
+                    '/dropped' => provider.dropped.length,
+                    _ => 0,
+                  };
+
+                  final labelText = count > 0
+                      ? '${cat['label']} ($count)'
+                      : cat['label']!;
+
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: TextButton(
+                      onPressed: () {
+                        if (!isCurrent) {
+                          Navigator.pushReplacementNamed(
+                            context,
+                            cat['route']!,
+                          );
+                        }
+                      },
+                      style: TextButton.styleFrom(
+                        backgroundColor: isCurrent ? Colors.blueAccent : null,
+                        foregroundColor: isCurrent
+                            ? Colors.white
+                            : Colors.white70,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                      child: Text(
+                        labelText,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: isCurrent
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        elevation: 0,
+      ),
+      backgroundColor: const Color(0xFF0D1117),
+
+      body: PageStorage(
+        bucket: categoryPageBucket, // shared bucket → scroll position preserved
+        child: Consumer<Animelistprovider>(
+          builder: (context, provider, child) {
+            final animeList = widget.animeListGetter(provider);
+
+            if (animeList.isEmpty) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            return Center(
+              child: SizedBox(
+                width: 360,
+                child: ListView(
+                  key: PageStorageKey<String>(
+                    'category_content_${widget.currentRoute}',
+                  ),
+                  padding: const EdgeInsets.all(24),
+                  children: animeList.map((anime) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 20),
+                      child: AnimeGridItem(
+                        anime: anime,
+                        onTap: () async {
+                          final synopsis = await provider.fetchSynopsis(
+                            anime.id,
+                          );
+                          if (!context.mounted) return;
+
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => AnimeDetailsScreen(
+                                anime: anime,
+                                synopsis: synopsis!,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

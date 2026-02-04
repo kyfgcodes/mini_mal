@@ -1,0 +1,40 @@
+import 'package:flutter/material.dart';
+
+class Anime {
+  Anime({
+    required this.id,
+    required this.title,
+    required this.mainPicture,
+
+    // required this.altTitles,
+
+    // required this.rank,
+    // required this.popularity,
+    // required this.nsfw,
+    // required this.status,
+    // required this.genres,
+    // required this.userListStatus,
+    // required this.numEpisodes,
+    // required this.rating,
+  });
+  final int id;
+  final String title;
+  final Map<String, dynamic> mainPicture;
+
+  // final List<String> altTitles;
+
+  // final String rank;
+  // final String popularity;
+  // final bool nsfw;
+  // final String status;
+  // final List<String> genres;
+  // final String userListStatus;
+  // final String numEpisodes;
+  // final String rating;
+}
+
+//curl 'https://api.myanimelist.net/v2/anime/30230?fields=id,title,main_picture,alternative_titles,start_date,
+//end_date,synopsis,mean,rank,popularity,num_list_users,num_scoring_users,nsfw,created_at,updated_at
+//,media_type,status,genres,my_list_status,num_episodes,start_season,broadcast,
+//source,average_episode_duration,rating,pictures,background,related_anime,related_manga,
+//recommendations,studios,statistics' \

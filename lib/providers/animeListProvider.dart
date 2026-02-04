@@ -1,0 +1,136 @@
+// ignore_for_file: constant_identifier_names
+
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import 'package:mini_mal/models/anime.dart';
+import 'package:mini_mal/screens/categoryScreens/watchingScreen.dart';
+
+enum AnimeListStatus {
+  watching,
+  plan_to_watch,
+  completed,
+  on_hold,
+  dropped,
+}
+
+class Animelistprovider extends ChangeNotifier {
+  final storage = FlutterSecureStorage();
+  List<Anime> watching = [];
+  List<Anime> planToWatch = [];
+  List<Anime> completed = [];
+  List<Anime> onHold = [];
+  List<Anime> dropped = [];
+
+  Future<void> getList(AnimeListStatus category) async {
+    final List<Anime> fetchedItems = [];
+    final String categoryString = category.name.toString();
+    final String? accessToken = await storage.read(key: 'access_token');
+    if (accessToken == null) return;
+
+    const int limit = 100; // max allowed
+    int offset = 0;
+    bool hasMore = true;
+
+    while (hasMore) {
+      final Uri url =
+          Uri.parse(
+            "https://api.myanimelist.net/v2/users/@me/animelist",
+          ).replace(
+            queryParameters: {
+              'status': categoryString,
+              'limit': limit.toString(),
+              'offset': offset.toString(), // ← added
+              'nsfw': 'true',
+              'fields': 'list_status',
+              'sort': 'list_updated_at',
+            },
+          );
+
+      try {
+        final response = await http.get(
+          url,
+          headers: {'Authorization': 'Bearer $accessToken'},
+        );
+
+        if (response.statusCode == 200) {
+          final Map<String, dynamic> data = json.decode(response.body);
+          final List animePage = data['data'] ?? [];
+
+          for (var item in animePage) {
+            final node = item['node'];
+            fetchedItems.add(
+              Anime(
+                id: node["id"],
+                title: node["title"],
+                mainPicture: node["main_picture"],
+              ),
+            );
+          }
+
+          // Check for next page
+          final Map<String, dynamic>? paging = data['paging'];
+          final String? nextUrl = paging?['next'];
+
+          if (nextUrl == null || nextUrl.isEmpty) {
+            hasMore = false;
+          } else {
+            offset += limit; // or parse offset from nextUrl if you prefer
+          }
+
+          print(
+            "Fetched page: ${animePage.length} items, total so far: ${fetchedItems.length}",
+          );
+        } else {
+          print("Error: ${response.statusCode} - ${response.body}");
+          hasMore = false; // stop on error
+        }
+      } catch (e) {
+        print("Exception: $e");
+        hasMore = false;
+      }
+    }
+
+    switch (category) {
+      case AnimeListStatus.watching:
+        watching = fetchedItems;
+        break;
+      case AnimeListStatus.plan_to_watch:
+        planToWatch = fetchedItems;
+        break;
+      case AnimeListStatus.completed:
+        completed = fetchedItems;
+        break;
+      case AnimeListStatus.on_hold:
+        onHold = fetchedItems;
+        break;
+      case AnimeListStatus.dropped:
+        dropped = fetchedItems;
+        break;
+    }
+
+    notifyListeners();
+  }
+
+  Future<String?> fetchSynopsis(int animeId) async {
+    final accessToken = await storage.read(key: 'access_token');
+    if (accessToken == null) return null;
+
+    final url = Uri.parse(
+      'https://api.myanimelist.net/v2/anime/$animeId?fields=synopsis',
+    );
+
+    final response = await http.get(
+      url,
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+
+    if (response.statusCode == 200) {
+      final data = json.decode(response.body);
+      return data['synopsis'] as String?;
+    }
+    return null;
+  }
+}
