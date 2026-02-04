@@ -44,7 +44,7 @@ class Animelistprovider extends ChangeNotifier {
               'limit': limit.toString(),
               'offset': offset.toString(), // ← added
               'nsfw': 'true',
-              'fields': 'list_status',
+              'fields': 'list_status,title,alternative_titles',
               'sort': 'list_updated_at',
             },
           );
@@ -61,10 +61,21 @@ class Animelistprovider extends ChangeNotifier {
 
           for (var item in animePage) {
             final node = item['node'];
+
+            final altTitles =
+                node['alternative_titles'] as Map<String, dynamic>?;
+            String displayTitle = node['title'] as String? ?? 'Unknown';
+
+            if (altTitles != null) {
+              final enTitle = altTitles['en'] as String?;
+              if (enTitle != null && enTitle.isNotEmpty) {
+                displayTitle = enTitle;
+              }
+            }
             fetchedItems.add(
               Anime(
                 id: node["id"],
-                title: node["title"],
+                title: displayTitle,
                 mainPicture: node["main_picture"],
               ),
             );
