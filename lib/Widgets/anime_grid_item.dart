@@ -13,6 +13,15 @@ class AnimeGridItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    // final screenHeight = MediaQuery.sizeOf(context).height;  // use only if needed
+
+    final cardHeight = screenWidth * 0.55; // ≈200 on 360–400px phones
+    final imageWidth = screenWidth * 0.47; // ≈170 on small phones
+    final textPadding = screenWidth * 0.044; // ≈16
+    final titleFontSize = screenWidth * 0.055; // ≈20
+    final placeholderSize = screenWidth * 0.14; // ≈50
+
     return Card(
       elevation: 0,
       margin: EdgeInsets.zero,
@@ -27,17 +36,17 @@ class AnimeGridItem extends StatelessWidget {
         child: Ink(
           color: const Color.fromARGB(255, 115, 162, 185),
           child: SizedBox(
-            height: 200,
+            height: cardHeight.clamp(160.0, 280.0), // prevent extremes
             child: Row(
               children: [
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.all(16.0),
+                    padding: EdgeInsets.all(textPadding),
                     child: Text(
                       anime.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Colors.white,
-                        fontSize: 20,
+                        fontSize: titleFontSize.clamp(16.0, 26.0),
                         fontWeight: FontWeight.bold,
                       ),
                       maxLines: 4,
@@ -46,7 +55,7 @@ class AnimeGridItem extends StatelessWidget {
                   ),
                 ),
                 SizedBox(
-                  width: 170,
+                  width: imageWidth.clamp(120.0, 240.0),
                   height: double.infinity,
                   child:
                       anime.mainPicture != null &&
@@ -56,25 +65,29 @@ class AnimeGridItem extends StatelessWidget {
                           fit: BoxFit.cover,
                           loadingBuilder: (context, child, loadingProgress) {
                             if (loadingProgress == null) return child;
-                            return const Center(
-                              child: CircularProgressIndicator(),
+                            return Center(
+                              child: SizedBox(
+                                width: placeholderSize * 0.7,
+                                height: placeholderSize * 0.7,
+                                child: const CircularProgressIndicator(),
+                              ),
                             );
                           },
                           errorBuilder: (context, error, stackTrace) {
-                            return const Center(
+                            return Center(
                               child: Icon(
                                 Icons.broken_image,
                                 color: Colors.white70,
-                                size: 50,
+                                size: placeholderSize,
                               ),
                             );
                           },
                         )
-                      : const Center(
+                      : Center(
                           child: Icon(
                             Icons.image_not_supported,
                             color: Colors.white70,
-                            size: 50,
+                            size: placeholderSize,
                           ),
                         ),
                 ),
