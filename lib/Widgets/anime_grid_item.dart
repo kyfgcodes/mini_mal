@@ -17,7 +17,7 @@ class AnimeGridItem extends StatelessWidget {
     // final screenHeight = MediaQuery.sizeOf(context).height;  // use only if needed
     final cardWidth = screenWidth * 0.97;
     final cardHeight = screenWidth * 0.55; // ≈200 on 360–400px phones
-    final imageWidth = screenWidth * 0.37; // ≈170 on small phones
+    final imageWidth = screenWidth * 0.40; // ≈170 on small phones
     final textPadding = screenWidth * 0.034; // ≈16
     final titleFontSize = screenWidth * 0.060; // ≈20
     final placeholderSize = screenWidth * 0.08; // ≈50
