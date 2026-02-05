@@ -107,7 +107,10 @@ class _CategoryPageState extends State<CategoryPage> {
                       : cat['label']!;
 
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     child: TextButton(
                       onPressed: () {
                         if (!isCurrent) {
@@ -160,40 +163,35 @@ class _CategoryPageState extends State<CategoryPage> {
               return const Center(child: CircularProgressIndicator());
             }
 
-            return Center(
-              child: SizedBox(
-                width: 360,
-                child: ListView(
-                  key: PageStorageKey<String>(
-                    'category_content_${widget.currentRoute}',
-                  ),
-                  padding: const EdgeInsets.all(24),
-                  children: animeList.map((anime) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 20),
-                      child: AnimeGridItem(
-                        anime: anime,
-                        onTap: () async {
-                          final synopsis = await provider.fetchSynopsis(
-                            anime.id,
-                          );
-                          if (!context.mounted) return;
-
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => AnimeDetailsScreen(
-                                anime: anime,
-                                synopsis: synopsis!,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    );
-                  }).toList(),
-                ),
+            return ListView(
+              key: PageStorageKey<String>(
+                'category_content_${widget.currentRoute}',
               ),
+              padding: const EdgeInsets.all(24),
+              children: animeList.map((anime) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: AnimeGridItem(
+                    anime: anime,
+                    onTap: () async {
+                      final synopsis = await provider.fetchSynopsis(
+                        anime.id,
+                      );
+                      if (!context.mounted) return;
+
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => AnimeDetailsScreen(
+                            anime: anime,
+                            synopsis: synopsis!,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              }).toList(),
             );
           },
         ),
