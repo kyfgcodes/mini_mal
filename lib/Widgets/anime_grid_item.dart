@@ -16,13 +16,11 @@ class AnimeGridItem extends StatelessWidget {
     final screenWidth = MediaQuery.sizeOf(context).width;
     // final screenHeight = MediaQuery.sizeOf(context).height;  // use only if needed
 
-    final cardHeight =
-        screenWidth *
-        0.55; // ≈200 on 360–400px phones // go down when using a tablet
-    final imageWidth = screenWidth * 0.47; // ≈170 on small phones
-    final textPadding = screenWidth * 0.044; // ≈16
-    final titleFontSize = screenWidth * 0.055; // ≈20
-    final placeholderSize = screenWidth * 0.14; // ≈50
+    final cardHeight = screenWidth * 0.55; // ≈200 on 360–400px phones
+    final imageWidth = screenWidth * 0.37; // ≈170 on small phones
+    final textPadding = screenWidth * 0.034; // ≈16
+    final titleFontSize = screenWidth * 0.050; // ≈20
+    final placeholderSize = screenWidth * 0.08; // ≈50
 
     return Card(
       elevation: 0,
@@ -38,24 +36,10 @@ class AnimeGridItem extends StatelessWidget {
         child: Ink(
           color: const Color.fromARGB(255, 115, 162, 185),
           child: SizedBox(
-            height: cardHeight.clamp(160.0, 280.0), // prevent extremes
+            height: cardHeight.clamp(160.0, 280.0),
             child: Row(
               children: [
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.all(textPadding),
-                    child: Text(
-                      anime.title,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: titleFontSize.clamp(16.0, 26.0),
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
+                // Image first (now on the left)
                 SizedBox(
                   width: imageWidth.clamp(120.0, 240.0),
                   height: double.infinity,
@@ -92,6 +76,23 @@ class AnimeGridItem extends StatelessWidget {
                             size: placeholderSize,
                           ),
                         ),
+                ),
+
+                // Text second (now on the right)
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.all(textPadding),
+                    child: Text(
+                      anime.title,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: titleFontSize.clamp(16.0, 26.0),
+                        fontWeight: FontWeight.bold,
+                      ),
+                      maxLines: 7,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
               ],
             ),
