@@ -30,99 +30,149 @@ class Animelistprovider extends ChangeNotifier {
     final String? accessToken = await storage.read(key: 'access_token');
     if (accessToken == null) return;
 
-    const int limit = 100; // max allowed
+    const int limit = 1000; // max allowed
     int offset = 0;
     bool hasMore = true;
 
-    while (hasMore) {
-      final Uri url =
-          Uri.parse(
-            "https://api.myanimelist.net/v2/users/@me/animelist",
-          ).replace(
-            queryParameters: {
-              'status': categoryString,
-              'limit': limit.toString(),
-              'offset': offset.toString(), // ← added
-              'nsfw': 'true',
-              'fields': 'list_status,title,alternative_titles',
-              'sort': 'list_updated_at',
-            },
-          );
-
-      try {
-        final response = await http.get(
-          url,
-          headers: {'Authorization': 'Bearer $accessToken'},
+    final Uri url =
+        Uri.parse(
+          "https://api.myanimelist.net/v2/users/@me/animelist",
+        ).replace(
+          queryParameters: {
+            'status': categoryString,
+            'limit': limit.toString(),
+            'offset': offset.toString(), // ← added
+            'nsfw': 'true',
+            'fields': 'list_status',
+            'sort': 'list_updated_at',
+          },
         );
 
-        if (response.statusCode == 200) {
-          final Map<String, dynamic> data = json.decode(response.body);
-          final List animePage = data['data'] ?? [];
+    final response = await http.get(
+      url,
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
 
-          for (var item in animePage) {
-            final node = item['node'];
+    if (response.statusCode == 200) {
+      final Map<String, dynamic> data = json.decode(response.body);
+      final List animePage = data['data'] ?? [];
 
-            final altTitles =
-                node['alternative_titles'] as Map<String, dynamic>?;
-            String displayTitle = node['title'] as String? ?? 'Unknown';
+      for (var item in animePage) {
+        final node = item['node'];
 
-            if (altTitles != null) {
-              final enTitle = altTitles['en'] as String?;
-              if (enTitle != null && enTitle.isNotEmpty) {
-                displayTitle = enTitle;
-              }
-            }
-            fetchedItems.add(
-              Anime(
-                id: node["id"],
-                title: displayTitle,
-                mainPicture: node["main_picture"],
-              ),
-            );
+        final altTitles = node['alternative_titles'] as Map<String, dynamic>?;
+        String displayTitle = node['title'] as String? ?? 'Unknown';
+
+        if (altTitles != null) {
+          final enTitle = altTitles['en'] as String?;
+          if (enTitle != null && enTitle.isNotEmpty) {
+            displayTitle = enTitle;
           }
-
-          // Check for next page
-          final Map<String, dynamic>? paging = data['paging'];
-          final String? nextUrl = paging?['next'];
-
-          if (nextUrl == null || nextUrl.isEmpty) {
-            hasMore = false;
-          } else {
-            offset += limit; // or parse offset from nextUrl if you prefer
-          }
-
-          print(
-            "Fetched page: ${animePage.length} items, total so far: ${fetchedItems.length}",
-          );
-        } else {
-          print("Error: ${response.statusCode} - ${response.body}");
-          hasMore = false; // stop on error
         }
-      } catch (e) {
-        print("Exception: $e");
-        hasMore = false;
+        fetchedItems.add(
+          Anime(
+            id: node["id"],
+            title: displayTitle,
+            mainPicture: node["main_picture"],
+          ),
+        );
+        print("${categoryString} fetched.");
       }
-    }
 
-    switch (category) {
-      case AnimeListStatus.watching:
-        watching = fetchedItems;
-        break;
-      case AnimeListStatus.plan_to_watch:
-        planToWatch = fetchedItems;
-        break;
-      case AnimeListStatus.completed:
-        completed = fetchedItems;
-        break;
-      case AnimeListStatus.on_hold:
-        onHold = fetchedItems;
-        break;
-      case AnimeListStatus.dropped:
-        dropped = fetchedItems;
-        break;
-    }
+      ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+      ///////////////////////////////////////////////////////////
+      // Need to handle Pagination if user list is over 1000
 
-    notifyListeners();
+      // while (hasMore) {
+      //   final Uri url =
+      //       Uri.parse(
+      //         "https://api.myanimelist.net/v2/users/@me/animelist",
+      //       ).replace(
+      //         queryParameters: {
+      //           'status': categoryString,
+      //           'limit': limit.toString(),
+      //           'offset': offset.toString(), // ← added
+      //           'nsfw': 'true',
+      //           'fields': 'list_status,title,alternative_titles',
+      //           'sort': 'list_updated_at',
+      //         },
+      //       );
+
+      //   try {
+      //     final response = await http.get(
+      //       url,
+      //       headers: {'Authorization': 'Bearer $accessToken'},
+      //     );
+
+      //     if (response.statusCode == 200) {
+      //       final Map<String, dynamic> data = json.decode(response.body);
+      //       final List animePage = data['data'] ?? [];
+
+      //       for (var item in animePage) {
+      //         final node = item['node'];
+
+      //         final altTitles =
+      //             node['alternative_titles'] as Map<String, dynamic>?;
+      //         String displayTitle = node['title'] as String? ?? 'Unknown';
+
+      //         if (altTitles != null) {
+      //           final enTitle = altTitles['en'] as String?;
+      //           if (enTitle != null && enTitle.isNotEmpty) {
+      //             displayTitle = enTitle;
+      //           }
+      //         }
+      //         fetchedItems.add(
+      //           Anime(
+      //             id: node["id"],
+      //             title: displayTitle,
+      //             mainPicture: node["main_picture"],
+      //           ),
+      //         );
+      //       }
+
+      //       // Check for next page
+      //       final Map<String, dynamic>? paging = data['paging'];
+      //       final String? nextUrl = paging?['next'];
+
+      //       if (nextUrl == null || nextUrl.isEmpty) {
+      //         hasMore = false;
+      //       } else {
+      //         offset += limit; // or parse offset from nextUrl if you prefer
+      //       }
+
+      //       print(
+      //         "Fetched page: ${animePage.length} items, total so far: ${fetchedItems.length}",
+      //       );
+      //     } else {
+      //       print("Error: ${response.statusCode} - ${response.body}");
+      //       hasMore = false; // stop on error
+      //     }
+      //   } catch (e) {
+      //     print("Exception: $e");
+      //     hasMore = false;
+      //   }
+      // }
+
+      switch (category) {
+        case AnimeListStatus.watching:
+          watching = fetchedItems;
+          break;
+        case AnimeListStatus.plan_to_watch:
+          planToWatch = fetchedItems;
+          break;
+        case AnimeListStatus.completed:
+          completed = fetchedItems;
+          break;
+        case AnimeListStatus.on_hold:
+          onHold = fetchedItems;
+          break;
+        case AnimeListStatus.dropped:
+          dropped = fetchedItems;
+          break;
+      }
+
+      notifyListeners();
+    }
   }
 
   Future<String?> fetchSynopsis(int animeId) async {
