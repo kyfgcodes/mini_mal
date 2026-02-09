@@ -75,7 +75,7 @@ class AnimeGridItem extends StatelessWidget {
                               ),
                             ),
                     ),
-
+                    //
                     // Text second (now on the right)
                     Expanded(
                       child: Padding(
