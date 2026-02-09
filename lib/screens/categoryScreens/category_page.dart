@@ -54,8 +54,9 @@ class _CategoryPageState extends State<CategoryPage> {
       if (currentIndex > 0 && _tabScrollController.hasClients) {
         // ~120–140 px per button is a rough average; tune this number
         final targetOffset =
-            currentIndex * 130.0 -
-            100.0; // offset - some padding to center it a bit
+            currentIndex * MediaQuery.sizeOf(context).width / 1.7 -
+            MediaQuery.sizeOf(context).width /
+                3.5; // offset - some padding to center it a bit
         _tabScrollController.jumpTo(
           targetOffset.clamp(
             0.0,
@@ -78,7 +79,7 @@ class _CategoryPageState extends State<CategoryPage> {
         ),
         backgroundColor: const Color(0xFF0D1117),
         title: SizedBox(
-          height: 48,
+          height: 60,
           child: Consumer<Animelistprovider>(
             builder: (context, provider, child) {
               return ListView.builder(
