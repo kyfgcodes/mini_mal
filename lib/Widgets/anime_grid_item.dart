@@ -13,9 +13,12 @@ class AnimeGridItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+
     return Center(
       child: SizedBox(
-        width: MediaQuery.sizeOf(context).width / 1.2,
+        // You might want to make this more responsive later (aspect ratio?)
+        width: screenWidth / 1.2, // ← adjust this divisor to taste
         child: Card(
           elevation: 0,
           margin: EdgeInsets.zero,
@@ -32,12 +35,12 @@ class AnimeGridItem extends StatelessWidget {
             child: Ink(
               color: const Color.fromARGB(255, 115, 162, 185),
               child: SizedBox(
-                height: MediaQuery.sizeOf(context).height / 4,
+                height: MediaQuery.sizeOf(context).height / 5.6,
                 child: Row(
                   children: [
-                    // Image first (now on the left)
+                    // Left: poster
                     SizedBox(
-                      width: MediaQuery.sizeOf(context).width / 2.6,
+                      width: screenWidth / 2.8, // ← tune this too
                       height: double.infinity,
                       child:
                           anime.mainPicture != null &&
@@ -48,47 +51,78 @@ class AnimeGridItem extends StatelessWidget {
                               loadingBuilder:
                                   (context, child, loadingProgress) {
                                     if (loadingProgress == null) return child;
-                                    return Center(
+                                    return const Center(
                                       child: SizedBox(
-                                        width: 10,
-                                        height: 10,
-                                        child:
-                                            const CircularProgressIndicator(),
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
                                       ),
                                     );
                                   },
                               errorBuilder: (context, error, stackTrace) {
-                                return Center(
+                                return const Center(
                                   child: Icon(
                                     Icons.broken_image,
                                     color: Colors.white70,
-                                    size: 10,
                                   ),
                                 );
                               },
                             )
-                          : Center(
+                          : const Center(
                               child: Icon(
                                 Icons.image_not_supported,
                                 color: Colors.white70,
-                                size: 10,
                               ),
                             ),
                     ),
-                    //
-                    // Text second (now on the right)
+
+                    // Right: texts
                     Expanded(
                       child: Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Text(
-                          anime.title,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: MediaQuery.sizeOf(context).width / 15.5,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          maxLines: 7,
-                          overflow: TextOverflow.ellipsis,
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Title – pinned to top
+                            Text(
+                              anime.title,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: screenWidth / 20,
+                                fontWeight: FontWeight.bold,
+                                height:
+                                    1.15, // ← helps with multi-line readability
+                              ),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+
+                            const SizedBox(height: 6),
+
+                            // Thin separator line
+                            const Divider(
+                              color: Colors.white38,
+                              thickness: 3,
+                              height: 12,
+                            ),
+
+                            // Score line (you'll probably replace this later)
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.bottomLeft,
+                                child: Text(
+                                  "${anime.numEpisodesWatched} / ${anime.numTotalEpisodes} ", // ← make this dynamic later: "${anime.myScore ?? '-'} / 10"
+                                  style: const TextStyle(
+                                    color: Color.fromARGB(255, 255, 255, 255),
+                                    fontSize: 35,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

@@ -5,6 +5,8 @@ class Anime {
     required this.id,
     required this.title,
     required this.mainPicture,
+    this.numEpisodesWatched,
+    this.numTotalEpisodes,
 
     // required this.altTitles,
 
@@ -20,6 +22,9 @@ class Anime {
   final int id;
   final String title;
   final Map<String, dynamic> mainPicture;
+
+  final int? numEpisodesWatched; // from list_status
+  final int? numTotalEpisodes;
 
   // final List<String> altTitles;
 
