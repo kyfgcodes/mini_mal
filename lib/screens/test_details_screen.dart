@@ -1,0 +1,127 @@
+import 'package:flutter/material.dart';
+import 'package:mini_mal/models/anime.dart';
+
+class TestDetailsScreen extends StatefulWidget {
+  const TestDetailsScreen({
+    super.key,
+    required this.anime,
+    required this.animeCategory,
+    required this.synopsis,
+  });
+
+  final Anime anime;
+  final String animeCategory;
+  final String synopsis;
+
+  @override
+  State<TestDetailsScreen> createState() => _TestDetailsScreenState();
+}
+
+class _TestDetailsScreenState extends State<TestDetailsScreen> {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color.fromARGB(255, 155, 209, 240),
+      appBar: AppBar(
+        title: const Text("Anime Details"),
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Title at the top
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Text(
+                widget.anime.title,
+                style: TextStyle(
+                  fontSize: MediaQuery.sizeOf(context).width / 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+
+            // Image + right-side info
+            SizedBox(
+              height: MediaQuery.sizeOf(context).height / 3, // fixed height
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment
+                    .stretch, // makes children fill the height
+                children: [
+                  // Left: Image
+                  ClipRRect(
+                    borderRadius: BorderRadiusGeometry.circular(14),
+                    child: Image.network(
+                      widget.anime.mainPicture?['large'] as String? ?? '',
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const Icon(Icons.image_not_supported),
+                    ),
+                  ),
+
+                  // Right: 3 text fields, stretched vertically
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment
+                            .spaceBetween, // spreads text evenly
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // First text (top)
+                          TextButton(
+                            onPressed: () {},
+                            child: Text(
+                              widget.animeCategory,
+                              style: TextStyle(
+                                backgroundColor: const Color.fromARGB(
+                                  141,
+                                  68,
+                                  137,
+                                  255,
+                                ),
+                                color: Colors.black,
+                                fontSize: MediaQuery.sizeOf(context).width / 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+
+                          // Second text (middle)
+                          Text(
+                            "Score: 8.7", // ← replace with real value
+                            style: TextStyle(
+                              fontSize: MediaQuery.sizeOf(context).width / 22,
+                            ),
+                          ),
+
+                          // Third text (bottom)
+                          Text(
+                            "${widget.anime.numEpisodesWatched} / ${widget.anime.numTotalEpisodes}", // ← replace with real value
+                            style: TextStyle(
+                              fontSize: MediaQuery.sizeOf(context).width / 22,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsetsGeometry.all(8),
+              child: Text(widget.synopsis),
+            ),
+
+            // You can continue with synopsis, etc. below
+            // Padding(
+            //   padding: const EdgeInsets.all(16),
+            //   child: Text(widget.synopsis),
+            // ),
+          ],
+        ),
+      ),
+    );
+  }
+}
