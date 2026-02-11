@@ -43,19 +43,22 @@ class _TestDetailsScreenState extends State<TestDetailsScreen> {
 
             // Image + right-side info
             SizedBox(
-              height: MediaQuery.sizeOf(context).height / 3, // fixed height
+              height: MediaQuery.sizeOf(context).height / 2.5, // fixed height
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment
                     .stretch, // makes children fill the height
                 children: [
                   // Left: Image
-                  ClipRRect(
-                    borderRadius: BorderRadiusGeometry.circular(14),
-                    child: Image.network(
-                      widget.anime.mainPicture?['large'] as String? ?? '',
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const Icon(Icons.image_not_supported),
+                  Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: ClipRRect(
+                      borderRadius: BorderRadiusGeometry.circular(10),
+                      child: Image.network(
+                        widget.anime.mainPicture?['large'] as String? ?? '',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Icon(Icons.image_not_supported),
+                      ),
                     ),
                   ),
 
@@ -111,7 +114,13 @@ class _TestDetailsScreenState extends State<TestDetailsScreen> {
             ),
             Padding(
               padding: const EdgeInsetsGeometry.all(8),
-              child: Text(widget.synopsis),
+              child: Text(
+                widget.synopsis,
+                style: TextStyle(
+                  fontSize: MediaQuery.sizeOf(context).width / 25,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
 
             // You can continue with synopsis, etc. below
