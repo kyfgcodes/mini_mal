@@ -1,5 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
+import 'package:mini_mal/models/character.dart';
+import 'package:mini_mal/screens/character_screen.dart';
 
 class TestDetailsScreen extends StatefulWidget {
   const TestDetailsScreen({
@@ -18,6 +23,67 @@ class TestDetailsScreen extends StatefulWidget {
 }
 
 class _TestDetailsScreenState extends State<TestDetailsScreen> {
+  Future<List<Character>> _fetchCharacters(int animeId) async {
+    final url = Uri.parse('https://api.jikan.moe/v4/anime/$animeId/characters');
+
+    final response = await http.get(url);
+
+    if (response.statusCode == 200) {
+      final jsonData = jsonDecode(response.body) as Map<String, dynamic>;
+      final List<dynamic> dataList = jsonData['data'] as List<dynamic>;
+
+      return dataList
+          .map((item) => Character.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } else {
+      throw Exception('Failed to load characters (${response.statusCode})');
+    }
+  }
+
+  Future<void> _navigateToCharacters() async {
+    final animeId = widget.anime.id; // adjust to your real field
+
+    try {
+      // Show overlay loading while fetching (optional but nice UX)
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      );
+
+      final characters = await _fetchCharacters(animeId);
+
+      // Close loading dialog
+      if (mounted && Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
+
+      if (!mounted) return;
+
+      // Now navigate with already loaded data
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => CharactersScreen(
+            characters: characters,
+            animeTitle: widget.anime.title,
+          ),
+        ),
+      );
+    } catch (e) {
+      // Close loading if open
+      if (mounted && Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading characters: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -73,7 +139,7 @@ class _TestDetailsScreenState extends State<TestDetailsScreen> {
                         children: [
                           // First text (top)
                           TextButton(
-                            onPressed: () {},
+                            onPressed: _navigateToCharacters,
                             child: Text(
                               widget.animeCategory,
                               style: TextStyle(
