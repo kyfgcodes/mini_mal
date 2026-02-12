@@ -204,7 +204,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
               child: Text(
                 widget.synopsis,
                 style: TextStyle(
-                  fontSize: MediaQuery.sizeOf(context).width / 25,
+                  fontSize: MediaQuery.sizeOf(context).width / 26,
                   fontWeight: FontWeight.bold,
                 ),
               ),
