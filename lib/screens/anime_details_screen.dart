@@ -89,6 +89,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 155, 209, 240),
       appBar: AppBar(
+        backgroundColor: const Color.fromARGB(255, 155, 209, 240),
         title: const Text("Anime Details"),
       ),
       body: SingleChildScrollView(
