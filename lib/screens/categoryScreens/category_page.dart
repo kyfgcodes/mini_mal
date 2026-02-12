@@ -4,7 +4,7 @@ import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/providers/page_storage_bucket.dart'; // ← your shared bucket
 import 'package:mini_mal/screens/anime_details_screen.dart';
-import 'package:mini_mal/screens/test_details_screen.dart';
+import 'package:mini_mal/screens/anime_details_screen.dart';
 import 'package:provider/provider.dart';
 
 // Make sure you import your AnimeListStatus enum here
@@ -184,7 +184,7 @@ class _CategoryPageState extends State<CategoryPage> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => TestDetailsScreen(
+                          builder: (context) => AnimeDetailsScreen(
                             anime: anime,
                             synopsis: synopsis!,
                             animeCategory: widget.currentLabel,
