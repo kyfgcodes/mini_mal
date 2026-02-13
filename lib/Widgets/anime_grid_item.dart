@@ -33,7 +33,7 @@ class AnimeGridItem extends StatelessWidget {
             highlightColor: Colors.white.withValues(alpha: 0.25),
             splashFactory: InkRipple.splashFactory,
             child: Ink(
-              color: const Color.fromARGB(255, 115, 162, 185),
+              color: const Color.fromARGB(255, 43, 141, 190),
               child: SizedBox(
                 height: MediaQuery.sizeOf(context).height / 5.6,
                 child: Row(
