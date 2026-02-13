@@ -4,7 +4,7 @@ import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/providers/page_storage_bucket.dart'; // ← your shared bucket
 import 'package:mini_mal/screens/anime_details_screen.dart';
-import 'package:mini_mal/screens/anime_details_screen.dart';
+
 import 'package:provider/provider.dart';
 
 // Make sure you import your AnimeListStatus enum here
@@ -173,25 +173,99 @@ class _CategoryPageState extends State<CategoryPage> {
               children: animeList.map((anime) {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 20),
-                  child: AnimeGridItem(
-                    anime: anime,
-                    onTap: () async {
-                      final synopsis = await provider.fetchSynopsis(
-                        anime.id,
-                      );
-                      if (!context.mounted) return;
+                  child: Dismissible(
+                    key: ValueKey(anime.id),
+                    direction: DismissDirection.endToStart,
+                    onDismissed: (direction) async {
+                      //The action taken from swiping
 
-                      Navigator.push(
+                      final provider = Provider.of<Animelistprovider>(
                         context,
-                        MaterialPageRoute(
-                          builder: (context) => AnimeDetailsScreen(
-                            anime: anime,
-                            synopsis: synopsis!,
-                            animeCategory: widget.currentLabel,
-                          ),
-                        ),
+                        listen: false,
                       );
+                      await provider.removeAnime(anime, widget.loadStatus);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              "${anime.title} removed from ${widget.currentLabel}",
+                            ),
+                            duration: const Duration(seconds: 3),
+                          ),
+                        );
+                      }
                     },
+                    background: ClipRRect(
+                      borderRadius: BorderRadiusGeometry.circular(14),
+                      child: Container(
+                        color: Colors.redAccent,
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 24),
+                        child: const Icon(
+                          Icons.delete,
+                          color: Colors.white,
+                          size: 32,
+                        ),
+                      ),
+                    ),
+                    confirmDismiss: (DismissDirection direction) async {
+                      if (direction == DismissDirection.endToStart) {
+                        final bool? confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (BuildContext dialogContext) {
+                            return AlertDialog(
+                              title: const Text("Remove Anime?"),
+                              content: Text(
+                                "Are you sure you want to remove\n${anime.title}\nfrom ${widget.currentLabel}?",
+                                textAlign: TextAlign.center,
+                              ),
+                              actionsAlignment: MainAxisAlignment.spaceEvenly,
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(false),
+                                  child: const Text(
+                                    "Cancel",
+                                    style: TextStyle(color: Colors.grey),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(true),
+                                  child: const Text(
+                                    "Remove",
+                                    style: TextStyle(color: Colors.redAccent),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        );
+                        return confirmed == true;
+                      }
+                      return false;
+                    },
+
+                    child: AnimeGridItem(
+                      anime: anime,
+                      onTap: () async {
+                        final synopsis = await provider.fetchSynopsis(
+                          anime.id,
+                        );
+                        if (!context.mounted) return;
+
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => AnimeDetailsScreen(
+                              anime: anime,
+                              synopsis: synopsis!,
+                              animeCategory: widget.currentLabel,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 );
               }).toList(),

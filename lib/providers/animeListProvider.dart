@@ -197,4 +197,75 @@ class Animelistprovider extends ChangeNotifier {
     }
     return null;
   }
+
+  /// Delete the anime from MAL list.
+
+  Future<bool> deleteAnimeFromMal(int animeId) async {
+    final accessToken = await storage.read(key: 'access_token');
+    if (accessToken == null) {
+      debugPrint('No access token available');
+      return false;
+    }
+
+    final url = Uri.parse(
+      'https://api.myanimelist.net/v2/anime/$animeId/my_list_status',
+    );
+
+    try {
+      final response = await http.delete(
+        url,
+        headers: {
+          'Authorization': 'Bearer $accessToken',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        debugPrint('Successfully removed anime $animeId from MAL list');
+        return true;
+      } else if (response.statusCode == 404) {
+        debugPrint('Anime $animeId was not in the list (already removed)');
+        return true; // treat as success – safe to remove locally
+      } else {
+        debugPrint('Delete failed: ${response.statusCode} - ${response.body}');
+        // 401 → token expired/invalid → you may want to trigger re-login
+        return false;
+      }
+    } catch (e) {
+      debugPrint('Exception during delete: $e');
+      return false;
+    }
+  }
+
+  /// Removes anime from local list AND from MAL (if possible).
+  /// Only removes locally if MAL delete succeeds or was already gone.
+  Future<void> removeAnime(Anime anime, AnimeListStatus status) async {
+    final success = await deleteAnimeFromMal(anime.id);
+
+    if (!success) {
+      // Optional: show error in UI (you can throw or return a result)
+      debugPrint('Could not delete ${anime.title} from MAL – keeping locally');
+      return; // ← do NOT remove locally if API failed
+    }
+
+    // Only remove locally if API call was ok (200 or 404)
+    switch (status) {
+      case AnimeListStatus.watching:
+        watching.remove(anime);
+        break;
+      case AnimeListStatus.plan_to_watch:
+        planToWatch.remove(anime);
+        break;
+      case AnimeListStatus.completed:
+        completed.remove(anime);
+        break;
+      case AnimeListStatus.on_hold:
+        onHold.remove(anime);
+        break;
+      case AnimeListStatus.dropped:
+        dropped.remove(anime);
+        break;
+    }
+
+    notifyListeners();
+  }
 }
