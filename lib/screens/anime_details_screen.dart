@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/models/character.dart';
+import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/screens/character_screen.dart';
+import 'package:provider/provider.dart';
 
 class AnimeDetailsScreen extends StatefulWidget {
   const AnimeDetailsScreen({
@@ -23,6 +25,62 @@ class AnimeDetailsScreen extends StatefulWidget {
 }
 
 class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
+  AnimeListStatus? _parseAnimeCategory(String category) {
+    final lower = category.toLowerCase().trim();
+
+    switch (lower) {
+      case 'watching':
+        return AnimeListStatus.watching;
+      case 'plan to watch':
+      case 'plantowatch':
+      case 'plan_to_watch':
+        return AnimeListStatus.plan_to_watch;
+      case 'completed':
+      case 'complete':
+        return AnimeListStatus.completed;
+      case 'on hold':
+      case 'onhold':
+        return AnimeListStatus.on_hold;
+      case 'dropped':
+        return AnimeListStatus.dropped;
+      default:
+        return null;
+    }
+  }
+
+  Future<void> _incrementEpisodeAndPop() async {
+    final provider = Provider.of<Animelistprovider>(context, listen: false);
+    final status = _parseAnimeCategory(widget.animeCategory);
+
+    final success = await provider.incrementEpisodeForAnime(
+      widget.anime.id,
+      status!,
+    );
+
+    if (success) {
+      // Quick visual feedback in details screen
+      setState(
+        () {},
+      ); // if you show episodes directly from widget.anime → refresh UI
+      // or better: show snackbar
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "Episode increased by 1",
+          ),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Failed to update episode"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   Future<List<Character>> _fetchCharacters(int animeId) async {
     final url = Uri.parse('https://api.jikan.moe/v4/anime/$animeId/characters');
 
@@ -156,6 +214,10 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               ),
                             ),
                           ),
+                          TextButton(
+                            onPressed: _incrementEpisodeAndPop,
+                            child: Text("+ 1 episode"),
+                          ),
 
                           // Second text (middle)
                           Text(
@@ -166,11 +228,24 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                           ),
 
                           // Third text (bottom)
-                          Text(
-                            "${widget.anime.numEpisodesWatched} / ${widget.anime.numTotalEpisodes}", // ← replace with real value
-                            style: TextStyle(
-                              fontSize: MediaQuery.sizeOf(context).width / 22,
-                            ),
+                          Consumer<Animelistprovider>(
+                            builder: (context, value, child) {
+                              final provider = Provider.of<Animelistprovider>(
+                                context,
+                                listen: false,
+                              );
+                              // Find the current version of this anime from the provider
+                              final updatedAnime = provider.getAnimeById(
+                                widget.anime.id,
+                              );
+                              return Text(
+                                "${updatedAnime?.numEpisodesWatched ?? 0} / ${updatedAnime?.numTotalEpisodes ?? '?'}",
+                                style: TextStyle(
+                                  fontSize:
+                                      MediaQuery.sizeOf(context).width / 22,
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),

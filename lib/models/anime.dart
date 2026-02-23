@@ -23,7 +23,7 @@ class Anime {
   final String title;
   final Map<String, dynamic> mainPicture;
 
-  final int? numEpisodesWatched; // from list_status
+  int? numEpisodesWatched; // from list_status
   final int? numTotalEpisodes;
 
   // final List<String> altTitles;

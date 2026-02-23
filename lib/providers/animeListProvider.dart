@@ -268,4 +268,88 @@ class Animelistprovider extends ChangeNotifier {
 
     notifyListeners();
   }
+
+  Future<bool> incrementEpisodeForAnime(
+    int animeId,
+    AnimeListStatus status,
+  ) async {
+    final accessToken = await storage.read(key: 'access_token');
+    if (accessToken == null) return false;
+
+    // Find the anime in the correct local list
+    List<Anime> targetList;
+    switch (status) {
+      case AnimeListStatus.watching:
+        targetList = watching;
+        break;
+      case AnimeListStatus.plan_to_watch:
+        targetList = planToWatch;
+        break;
+      case AnimeListStatus.completed:
+        targetList = completed;
+        break;
+      case AnimeListStatus.on_hold:
+        targetList = onHold;
+        break;
+      case AnimeListStatus.dropped:
+        targetList = dropped;
+        break;
+    }
+
+    final index = targetList.indexWhere((a) => a.id == animeId);
+    if (index == -1) {
+      debugPrint("Anime $animeId not found in $status list");
+      return false;
+    }
+
+    final anime = targetList[index];
+    final newWatched = (anime.numEpisodesWatched ?? 0) + 1;
+
+    final url = Uri.parse(
+      'https://api.myanimelist.net/v2/anime/$animeId/my_list_status',
+    );
+
+    try {
+      final response = await http.patch(
+        url,
+        headers: {
+          'Authorization': 'Bearer $accessToken',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: 'num_watched_episodes=$newWatched',
+      );
+
+      if (response.statusCode != 200) {
+        debugPrint("API failed: ${response.statusCode} ${response.body}");
+        return false;
+      }
+
+      // ── Success: update local object ───────────────────────────────
+      targetList[index] = Anime(
+        id: anime.id,
+        title: anime.title,
+        mainPicture: anime.mainPicture,
+        numEpisodesWatched: newWatched,
+        numTotalEpisodes: anime.numTotalEpisodes,
+        // copy other fields if your Anime has more
+      );
+
+      notifyListeners();
+      debugPrint("${anime.title} → $newWatched episodes (local + API updated)");
+      return true;
+    } catch (e) {
+      debugPrint("Exception: $e");
+      return false;
+    }
+  }
+
+  Anime? getAnimeById(int id) {
+    // Search across all lists (or just the ones that make sense)
+    for (final list in [watching, planToWatch, completed, onHold, dropped]) {
+      try {
+        return list.firstWhere((a) => a.id == id);
+      } catch (_) {}
+    }
+    return null;
+  }
 }
