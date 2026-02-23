@@ -334,6 +334,11 @@ class Animelistprovider extends ChangeNotifier {
         // copy other fields if your Anime has more
       );
 
+      final updatedAnime = targetList.removeAt(index);
+
+      // Insert at the top
+      targetList.insert(0, updatedAnime);
+
       notifyListeners();
       debugPrint("${anime.title} → $newWatched episodes (local + API updated)");
       return true;
