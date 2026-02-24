@@ -272,6 +272,7 @@ class Animelistprovider extends ChangeNotifier {
   Future<bool> incrementEpisodeForAnime(
     int animeId,
     AnimeListStatus status,
+    int? newEpisode,
   ) async {
     final accessToken = await storage.read(key: 'access_token');
     if (accessToken == null) return false;
@@ -303,7 +304,7 @@ class Animelistprovider extends ChangeNotifier {
     }
 
     final anime = targetList[index];
-    final newWatched = (anime.numEpisodesWatched ?? 0) + 1;
+    final newWatched = newEpisode;
 
     final url = Uri.parse(
       'https://api.myanimelist.net/v2/anime/$animeId/my_list_status',

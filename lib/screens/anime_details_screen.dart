@@ -25,6 +25,21 @@ class AnimeDetailsScreen extends StatefulWidget {
 }
 
 class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
+  late TextEditingController controller;
+  String currentAnimeEpisode = '';
+
+  @override
+  void initState() {
+    super.initState();
+    controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
   AnimeListStatus? _parseAnimeCategory(String category) {
     final lower = category.toLowerCase().trim();
 
@@ -48,13 +63,14 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
-  Future<void> _incrementEpisodeAndPop() async {
+  Future<void> _incrementEpisodeAndPop(int? episodeNumber) async {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
     final status = _parseAnimeCategory(widget.animeCategory);
 
     final success = await provider.incrementEpisodeForAnime(
       widget.anime.id,
       status!,
+      episodeNumber,
     );
 
     if (success) {
@@ -66,7 +82,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            "Episode increased by 1",
+            "Anime episode updated!",
           ),
           backgroundColor: Colors.green.shade700,
         ),
@@ -214,10 +230,27 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               ),
                             ),
                           ),
-                          TextButton(
-                            onPressed: _incrementEpisodeAndPop,
-                            child: Text("+ 1 episode"),
+                          TextField(
+                            keyboardType: TextInputType.number,
+                            controller: controller,
+                            decoration: InputDecoration(
+                              hintText: "Enter episode number",
+                            ),
+                            onSubmitted: (String value) {
+                              setState(() {
+                                currentAnimeEpisode = controller.text;
+                              });
+
+                              _incrementEpisodeAndPop(
+                                int.tryParse(currentAnimeEpisode),
+                              );
+                              controller.clear();
+                            },
                           ),
+                          // TextButton(
+                          //   onPressed: _incrementEpisodeAndPop,
+                          //   child: Text("+ 1 episode"),
+                          // ),
 
                           // Second text (middle)
                           Text(
