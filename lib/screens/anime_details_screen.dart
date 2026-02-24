@@ -82,7 +82,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            "Anime episode updated!",
+            "${widget.anime.title} episode updated!",
           ),
           backgroundColor: Colors.green.shade700,
         ),
