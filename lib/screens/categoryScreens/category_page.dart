@@ -55,7 +55,7 @@ class _CategoryPageState extends State<CategoryPage> {
       if (currentIndex > 0 && _tabScrollController.hasClients) {
         // ~120–140 px per button is a rough average; tune this number
         final targetOffset =
-            currentIndex * MediaQuery.sizeOf(context).width / 1.7 -
+            currentIndex * MediaQuery.sizeOf(context).width / 1.9 -
             MediaQuery.sizeOf(context).width /
                 3.5; // offset - some padding to center it a bit
         _tabScrollController.jumpTo(

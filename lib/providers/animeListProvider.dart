@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
-import 'package:mini_mal/screens/categoryScreens/watchingScreen.dart';
+// import 'package:mini_mal/screens/categoryScreens/watchingScreen.dart';  // ← probably not needed here
 
 enum AnimeListStatus {
   watching,
@@ -25,158 +25,118 @@ class Animelistprovider extends ChangeNotifier {
   List<Anime> dropped = [];
 
   Future<void> getList(AnimeListStatus category) async {
-    final List<Anime> fetchedItems = [];
-    final String categoryString = category.name.toString();
+    final String status = category.name;
     final String? accessToken = await storage.read(key: 'access_token');
-    if (accessToken == null) return;
+    if (accessToken == null) {
+      debugPrint('No access token found for $status');
+      return;
+    }
 
-    const int limit = 1000; // max allowed
-    int offset = 0;
-    bool hasMore = true;
+    debugPrint('Starting fetch for category: $status');
 
-    final Uri url =
-        Uri.parse(
-          "https://api.myanimelist.net/v2/users/@me/animelist",
-        ).replace(
-          queryParameters: {
-            'status': categoryString,
-            'limit': limit.toString(),
-            'offset': offset.toString(), // ← added
-            'nsfw': 'true',
-            'fields': 'list_status,num_episodes',
-            'sort': 'list_updated_at',
-          },
+    List<Anime> fetchedItems = [];
+    String? nextUrl;
+    int page = 1;
+
+    do {
+      final Uri uri = nextUrl != null
+          ? Uri.parse(nextUrl)
+          : Uri.https('api.myanimelist.net', '/v2/users/@me/animelist', {
+              'status': status,
+              'limit': '1000',
+              'nsfw': 'true',
+              'fields':
+                  'list_status,num_episodes,title,alternative_titles,main_picture',
+              'sort': 'list_updated_at',
+            });
+
+      debugPrint('Fetching page $page → $uri');
+
+      try {
+        final response = await http.get(
+          uri,
+          headers: {'Authorization': 'Bearer $accessToken'},
         );
 
-    final response = await http.get(
-      url,
-      headers: {'Authorization': 'Bearer $accessToken'},
+        if (response.statusCode != 200) {
+          debugPrint(
+            'Error fetching $status page $page: ${response.statusCode} - ${response.body}',
+          );
+          break;
+        }
+
+        final Map<String, dynamic> data = json.decode(response.body);
+        final List<dynamic> animePage = data['data'] ?? [];
+
+        debugPrint(
+          'Page $page received ${animePage.length} items (total so far: ${fetchedItems.length + animePage.length})',
+        );
+
+        for (var entry in animePage) {
+          final node = entry['node'] as Map<String, dynamic>;
+          final listStatus = entry['list_status'] as Map<String, dynamic>?;
+
+          String displayTitle = node['title'] as String? ?? 'Unknown';
+
+          final altTitles = node['alternative_titles'] as Map<String, dynamic>?;
+          if (altTitles != null) {
+            final enTitle = altTitles['en'] as String?;
+            if (enTitle != null && enTitle.isNotEmpty) {
+              displayTitle = enTitle;
+            }
+          }
+
+          fetchedItems.add(
+            Anime(
+              id: node['id'] as int,
+              title: displayTitle,
+              mainPicture: node['main_picture'] as Map<String, dynamic>,
+              numEpisodesWatched: listStatus?['num_episodes_watched'] as int?,
+              numTotalEpisodes: node['num_episodes'] as int?,
+            ),
+          );
+
+          // Optional: per-item log (comment out if too noisy)
+          // print("$status fetched: $displayTitle (ID: ${node['id']})");
+        }
+
+        final Map<dynamic, dynamic>? paging = data['paging'] as Map?;
+        nextUrl = paging?['next'] as String?;
+        page++;
+      } catch (e) {
+        debugPrint('Exception while fetching $status page $page: $e');
+        break;
+      }
+    } while (nextUrl != null && nextUrl.isNotEmpty);
+
+    debugPrint(
+      'Finished fetching $status → ${fetchedItems.length} total items',
     );
 
-    if (response.statusCode == 200) {
-      final Map<String, dynamic> data = json.decode(response.body);
-      final List animePage = data['data'] ?? [];
-
-      for (var item in animePage) {
-        final node = item['node'];
-        final listStatus = item['list_status'] as Map<String, dynamic>?;
-
-        final altTitles = node['alternative_titles'] as Map<String, dynamic>?;
-        String displayTitle = node['title'] as String? ?? 'Unknown';
-
-        if (altTitles != null) {
-          final enTitle = altTitles['en'] as String?;
-          if (enTitle != null && enTitle.isNotEmpty) {
-            displayTitle = enTitle;
-          }
-        }
-        fetchedItems.add(
-          Anime(
-            id: node["id"],
-            title: displayTitle,
-            mainPicture: node["main_picture"],
-            numEpisodesWatched: listStatus?['num_episodes_watched'] as int?,
-            numTotalEpisodes: node['num_episodes'] as int?,
-          ),
-        );
-        print("${categoryString} fetched.");
-      }
-
-      ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-      ///////////////////////////////////////////////////////////
-      // Need to handle Pagination if user list is over 1000
-
-      // while (hasMore) {
-      //   final Uri url =
-      //       Uri.parse(
-      //         "https://api.myanimelist.net/v2/users/@me/animelist",
-      //       ).replace(
-      //         queryParameters: {
-      //           'status': categoryString,
-      //           'limit': limit.toString(),
-      //           'offset': offset.toString(), // ← added
-      //           'nsfw': 'true',
-      //           'fields': 'list_status,title,alternative_titles',
-      //           'sort': 'list_updated_at',
-      //         },
-      //       );
-
-      //   try {
-      //     final response = await http.get(
-      //       url,
-      //       headers: {'Authorization': 'Bearer $accessToken'},
-      //     );
-
-      //     if (response.statusCode == 200) {
-      //       final Map<String, dynamic> data = json.decode(response.body);
-      //       final List animePage = data['data'] ?? [];
-
-      //       for (var item in animePage) {
-      //         final node = item['node'];
-
-      //         final altTitles =
-      //             node['alternative_titles'] as Map<String, dynamic>?;
-      //         String displayTitle = node['title'] as String? ?? 'Unknown';
-
-      //         if (altTitles != null) {
-      //           final enTitle = altTitles['en'] as String?;
-      //           if (enTitle != null && enTitle.isNotEmpty) {
-      //             displayTitle = enTitle;
-      //           }
-      //         }
-      //         fetchedItems.add(
-      //           Anime(
-      //             id: node["id"],
-      //             title: displayTitle,
-      //             mainPicture: node["main_picture"],
-      //           ),
-      //         );
-      //       }
-
-      //       // Check for next page
-      //       final Map<String, dynamic>? paging = data['paging'];
-      //       final String? nextUrl = paging?['next'];
-
-      //       if (nextUrl == null || nextUrl.isEmpty) {
-      //         hasMore = false;
-      //       } else {
-      //         offset += limit; // or parse offset from nextUrl if you prefer
-      //       }
-
-      //       print(
-      //         "Fetched page: ${animePage.length} items, total so far: ${fetchedItems.length}",
-      //       );
-      //     } else {
-      //       print("Error: ${response.statusCode} - ${response.body}");
-      //       hasMore = false; // stop on error
-      //     }
-      //   } catch (e) {
-      //     print("Exception: $e");
-      //     hasMore = false;
-      //   }
-      // }
-
-      switch (category) {
-        case AnimeListStatus.watching:
-          watching = fetchedItems;
-          break;
-        case AnimeListStatus.plan_to_watch:
-          planToWatch = fetchedItems;
-          break;
-        case AnimeListStatus.completed:
-          completed = fetchedItems;
-          break;
-        case AnimeListStatus.on_hold:
-          onHold = fetchedItems;
-          break;
-        case AnimeListStatus.dropped:
-          dropped = fetchedItems;
-          break;
-      }
-
-      notifyListeners();
+    switch (category) {
+      case AnimeListStatus.watching:
+        watching = fetchedItems;
+        break;
+      case AnimeListStatus.plan_to_watch:
+        planToWatch = fetchedItems;
+        break;
+      case AnimeListStatus.completed:
+        completed = fetchedItems;
+        break;
+      case AnimeListStatus.on_hold:
+        onHold = fetchedItems;
+        break;
+      case AnimeListStatus.dropped:
+        dropped = fetchedItems;
+        break;
     }
+
+    notifyListeners();
   }
+
+  // ───────────────────────────────────────────────────────────────
+  // The rest of your class remains unchanged
+  // ───────────────────────────────────────────────────────────────
 
   Future<String?> fetchSynopsis(int animeId) async {
     final accessToken = await storage.read(key: 'access_token');
@@ -198,8 +158,6 @@ class Animelistprovider extends ChangeNotifier {
     return null;
   }
 
-  /// Delete the anime from MAL list.
-
   Future<bool> deleteAnimeFromMal(int animeId) async {
     final accessToken = await storage.read(key: 'access_token');
     if (accessToken == null) {
@@ -214,9 +172,7 @@ class Animelistprovider extends ChangeNotifier {
     try {
       final response = await http.delete(
         url,
-        headers: {
-          'Authorization': 'Bearer $accessToken',
-        },
+        headers: {'Authorization': 'Bearer $accessToken'},
       );
 
       if (response.statusCode == 200) {
@@ -224,10 +180,9 @@ class Animelistprovider extends ChangeNotifier {
         return true;
       } else if (response.statusCode == 404) {
         debugPrint('Anime $animeId was not in the list (already removed)');
-        return true; // treat as success – safe to remove locally
+        return true;
       } else {
         debugPrint('Delete failed: ${response.statusCode} - ${response.body}');
-        // 401 → token expired/invalid → you may want to trigger re-login
         return false;
       }
     } catch (e) {
@@ -236,18 +191,14 @@ class Animelistprovider extends ChangeNotifier {
     }
   }
 
-  /// Removes anime from local list AND from MAL (if possible).
-  /// Only removes locally if MAL delete succeeds or was already gone.
   Future<void> removeAnime(Anime anime, AnimeListStatus status) async {
     final success = await deleteAnimeFromMal(anime.id);
 
     if (!success) {
-      // Optional: show error in UI (you can throw or return a result)
       debugPrint('Could not delete ${anime.title} from MAL – keeping locally');
-      return; // ← do NOT remove locally if API failed
+      return;
     }
 
-    // Only remove locally if API call was ok (200 or 404)
     switch (status) {
       case AnimeListStatus.watching:
         watching.remove(anime);
@@ -277,7 +228,6 @@ class Animelistprovider extends ChangeNotifier {
     final accessToken = await storage.read(key: 'access_token');
     if (accessToken == null) return false;
 
-    // Find the anime in the correct local list
     List<Anime> targetList;
     switch (status) {
       case AnimeListStatus.watching:
@@ -325,19 +275,15 @@ class Animelistprovider extends ChangeNotifier {
         return false;
       }
 
-      // ── Success: update local object ───────────────────────────────
       targetList[index] = Anime(
         id: anime.id,
         title: anime.title,
         mainPicture: anime.mainPicture,
         numEpisodesWatched: newWatched,
         numTotalEpisodes: anime.numTotalEpisodes,
-        // copy other fields if your Anime has more
       );
 
       final updatedAnime = targetList.removeAt(index);
-
-      // Insert at the top
       targetList.insert(0, updatedAnime);
 
       notifyListeners();
@@ -350,7 +296,6 @@ class Animelistprovider extends ChangeNotifier {
   }
 
   Anime? getAnimeById(int id) {
-    // Search across all lists (or just the ones that make sense)
     for (final list in [watching, planToWatch, completed, onHold, dropped]) {
       try {
         return list.firstWhere((a) => a.id == id);
