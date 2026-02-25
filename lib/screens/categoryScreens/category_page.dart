@@ -73,11 +73,14 @@ class _CategoryPageState extends State<CategoryPage> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leading: IconButton(
-          onPressed: () {},
-          icon: Icon(Icons.settings),
-          color: Colors.white,
+        leading: Builder(
+          builder: (context) => IconButton(
+            icon: const Icon(Icons.menu),
+            color: Colors.white,
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
         ),
+
         backgroundColor: const Color(0xFF0D1117),
         title: SizedBox(
           height: 60,
@@ -154,6 +157,51 @@ class _CategoryPageState extends State<CategoryPage> {
         elevation: 0,
       ),
       backgroundColor: const Color(0xFF0D1117),
+
+      //Drawer to open Settings
+      drawer: Drawer(
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.zero,
+        ),
+        width: MediaQuery.sizeOf(context).width / 1.8,
+        backgroundColor: const Color.fromARGB(255, 2, 34, 26),
+        child: ListView(
+          children: [
+            ListTile(
+              leading: const Icon(
+                Icons.arrow_forward,
+                color: Colors.white,
+              ),
+              title: Text(
+                "Switch to Manga",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: MediaQuery.sizeOf(context).width / 28,
+                ),
+              ),
+              onTap: () {},
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.search,
+                color: Colors.white,
+              ),
+              title: const Text(
+                "Search",
+                style: TextStyle(color: Colors.white),
+              ),
+              onTap: () {},
+            ),
+            ListTile(
+              title: const Text(
+                "Item 2",
+                style: TextStyle(color: Colors.white),
+              ),
+              onTap: () {},
+            ),
+          ],
+        ),
+      ),
 
       body: PageStorage(
         bucket: categoryPageBucket, // shared bucket → scroll position preserved
