@@ -95,7 +95,7 @@ class AnimeGridItem extends StatelessWidget {
                                 height:
                                     1.15, // ← helps with multi-line readability
                               ),
-                              maxLines: 3,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
 
