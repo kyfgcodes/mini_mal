@@ -94,11 +94,11 @@ class Animelistprovider extends ChangeNotifier {
               mainPicture: node['main_picture'] as Map<String, dynamic>,
               numEpisodesWatched: listStatus?['num_episodes_watched'] as int?,
               numTotalEpisodes: node['num_episodes'] as int?,
+              currentList: status,
               inList: true,
             ),
           );
 
-          // Optional: per-item log (comment out if too noisy)
           // print("$status fetched: $displayTitle (ID: ${node['id']})");
         }
 

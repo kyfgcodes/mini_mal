@@ -7,6 +7,7 @@ class Anime {
     required this.mainPicture,
     this.numEpisodesWatched,
     this.numTotalEpisodes,
+    this.currentList,
 
     required this.inList,
 
@@ -23,6 +24,7 @@ class Anime {
   });
   final int id;
   final String title;
+  final String? currentList;
   final Map<String, dynamic> mainPicture;
   final bool inList;
 

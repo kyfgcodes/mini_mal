@@ -218,7 +218,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               ? TextButton(
                                   onPressed: () {},
                                   child: Text(
-                                    widget.animeCategory,
+                                    widget.anime.currentList!,
                                     style: TextStyle(
                                       backgroundColor: const Color.fromARGB(
                                         141,
