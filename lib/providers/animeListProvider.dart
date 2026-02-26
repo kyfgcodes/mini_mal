@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
+import 'package:provider/provider.dart';
 // import 'package:mini_mal/screens/categoryScreens/watchingScreen.dart';  // ← probably not needed here
 
 enum AnimeListStatus {
@@ -93,6 +94,7 @@ class Animelistprovider extends ChangeNotifier {
               mainPicture: node['main_picture'] as Map<String, dynamic>,
               numEpisodesWatched: listStatus?['num_episodes_watched'] as int?,
               numTotalEpisodes: node['num_episodes'] as int?,
+              inList: true,
             ),
           );
 
@@ -281,6 +283,7 @@ class Animelistprovider extends ChangeNotifier {
         mainPicture: anime.mainPicture,
         numEpisodesWatched: newWatched,
         numTotalEpisodes: anime.numTotalEpisodes,
+        inList: true,
       );
 
       final updatedAnime = targetList.removeAt(index);

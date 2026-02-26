@@ -101,7 +101,7 @@ class AnimeGridItem extends StatelessWidget {
 
                             const SizedBox(height: 6),
 
-                            // Thin separator line
+                            //Thin separator line
                             const Divider(
                               color: Colors.white38,
                               thickness: 3,

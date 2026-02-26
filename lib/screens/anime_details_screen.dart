@@ -160,6 +160,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final inList = widget.anime.inList;
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 155, 209, 240),
       appBar: AppBar(
@@ -213,23 +214,29 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // First text (top)
-                          TextButton(
-                            onPressed: () {},
-                            child: Text(
-                              widget.animeCategory,
-                              style: TextStyle(
-                                backgroundColor: const Color.fromARGB(
-                                  141,
-                                  68,
-                                  137,
-                                  255,
+                          inList
+                              ? TextButton(
+                                  onPressed: () {},
+                                  child: Text(
+                                    widget.animeCategory,
+                                    style: TextStyle(
+                                      backgroundColor: const Color.fromARGB(
+                                        141,
+                                        68,
+                                        137,
+                                        255,
+                                      ),
+                                      color: Colors.black,
+                                      fontSize:
+                                          MediaQuery.sizeOf(context).width / 20,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                )
+                              : TextButton(
+                                  onPressed: () {},
+                                  child: Text("Add to list"),
                                 ),
-                                color: Colors.black,
-                                fontSize: MediaQuery.sizeOf(context).width / 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
                           TextField(
                             keyboardType: TextInputType.number,
                             controller: controller,
