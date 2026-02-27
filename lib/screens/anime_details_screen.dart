@@ -70,7 +70,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     final success = await provider.incrementEpisodeForAnime(
       widget.anime.id,
       status!,
-      episodeNumber,
+      int.tryParse(controller.text),
+      context,
     );
 
     if (success) {

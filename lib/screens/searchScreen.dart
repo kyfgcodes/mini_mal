@@ -43,9 +43,6 @@ class _SearchScreenState extends State<searchScreen> {
       _searchTitle = _controller.text.trim();
     });
 
-    // Optional: print for debugging
-    print('Searching for: $_searchTitle');
-
     // Clear the input field
     _controller.clear();
 

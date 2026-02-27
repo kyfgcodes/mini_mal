@@ -17,6 +17,16 @@ enum AnimeListStatus {
   dropped,
 }
 
+class UpdateResult {
+  final bool success;
+  final bool movedToCompleted;
+
+  UpdateResult({
+    required this.success,
+    this.movedToCompleted = false,
+  });
+}
+
 class Animelistprovider extends ChangeNotifier {
   final storage = FlutterSecureStorage();
   List<Anime> watching = [];
@@ -224,14 +234,16 @@ class Animelistprovider extends ChangeNotifier {
 
   Future<bool> incrementEpisodeForAnime(
     int animeId,
-    AnimeListStatus status,
+    AnimeListStatus currentStatus, // renamed for clarity
     int? newEpisode,
+    BuildContext context, // ← new required param: to show dialog
   ) async {
     final accessToken = await storage.read(key: 'access_token');
     if (accessToken == null) return false;
 
+    // Find the target list and anime
     List<Anime> targetList;
-    switch (status) {
+    switch (currentStatus) {
       case AnimeListStatus.watching:
         targetList = watching;
         break;
@@ -251,50 +263,134 @@ class Animelistprovider extends ChangeNotifier {
 
     final index = targetList.indexWhere((a) => a.id == animeId);
     if (index == -1) {
-      debugPrint("Anime $animeId not found in $status list");
+      debugPrint("Anime $animeId not found in $currentStatus list");
       return false;
     }
 
     final anime = targetList[index];
-    final newWatched = newEpisode;
+    final newWatched = newEpisode ?? 0; // fallback just in case
 
+    // ───────────────────────────────────────────────────────────────
+    // Step 1: Always update episodes on API
+    // ───────────────────────────────────────────────────────────────
     final url = Uri.parse(
       'https://api.myanimelist.net/v2/anime/$animeId/my_list_status',
     );
 
     try {
+      var body = 'num_watched_episodes=$newWatched';
+
       final response = await http.patch(
         url,
         headers: {
           'Authorization': 'Bearer $accessToken',
           'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body: 'num_watched_episodes=$newWatched',
+        body: body,
       );
 
       if (response.statusCode != 200) {
-        debugPrint("API failed: ${response.statusCode} ${response.body}");
+        debugPrint(
+          "Episode update failed: ${response.statusCode} ${response.body}",
+        );
         return false;
       }
 
-      targetList[index] = Anime(
+      // ───────────────────────────────────────────────────────────────
+      // Step 2: Check if completed → ask user
+      // ───────────────────────────────────────────────────────────────
+      bool shouldMoveToCompleted = false;
+
+      if (anime.numTotalEpisodes != null &&
+          anime.numTotalEpisodes! > 0 &&
+          newWatched >= anime.numTotalEpisodes!) {
+        // Show dialog (must be on main thread → use WidgetsBinding)
+        await WidgetsBinding.instance.endOfFrame; // ensure context is ready
+
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text("Mark as Completed?"),
+            content: Text(
+              "You've watched all ${anime.numTotalEpisodes} episodes of ${anime.title}.\n"
+              "Would you like to move it to Completed?",
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text("No"),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text("Yes", style: TextStyle(color: Colors.green)),
+              ),
+            ],
+          ),
+        );
+
+        shouldMoveToCompleted = confirmed == true;
+      }
+
+      // ───────────────────────────────────────────────────────────────
+      // Step 3: If confirmed, update status on API + move locally
+      // ───────────────────────────────────────────────────────────────
+      Anime updatedAnime;
+
+      if (shouldMoveToCompleted) {
+        // Update status + episodes in one go
+        final moveBody = 'num_watched_episodes=$newWatched&status=completed';
+
+        final moveResponse = await http.patch(
+          url,
+          headers: {
+            'Authorization': 'Bearer $accessToken',
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: moveBody,
+        );
+
+        if (moveResponse.statusCode != 200) {
+          debugPrint(
+            "Status update failed: ${moveResponse.statusCode} ${moveResponse.body}",
+          );
+          // Still keep local episode update, but don't move list
+          shouldMoveToCompleted = false;
+        }
+      }
+
+      // Create updated object
+      updatedAnime = Anime(
         id: anime.id,
         title: anime.title,
         mainPicture: anime.mainPicture,
         numEpisodesWatched: newWatched,
         numTotalEpisodes: anime.numTotalEpisodes,
-        currentList: anime.currentList,
+        currentList: shouldMoveToCompleted ? 'completed' : anime.currentList,
         inList: true,
       );
 
-      final updatedAnime = targetList.removeAt(index);
-      targetList.insert(0, updatedAnime);
+      // ───────────────────────────────────────────────────────────────
+      // Step 4: Local list management
+      // ───────────────────────────────────────────────────────────────
+      // Remove from old list
+      targetList.removeAt(index);
+
+      if (shouldMoveToCompleted) {
+        // Add to completed list (at top)
+        completed.insert(0, updatedAnime);
+      } else {
+        // Stay in same list, but updated + at top
+        targetList.insert(0, updatedAnime);
+      }
 
       notifyListeners();
-      debugPrint("${anime.title} → $newWatched episodes (local + API updated)");
+      debugPrint(
+        "${anime.title} → $newWatched eps | ${shouldMoveToCompleted ? 'Moved to Completed' : 'Stays in $currentStatus'}",
+      );
+
       return true;
     } catch (e) {
-      debugPrint("Exception: $e");
+      debugPrint("Exception in incrementEpisode: $e");
       return false;
     }
   }
