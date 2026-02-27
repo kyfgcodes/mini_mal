@@ -218,7 +218,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               ? TextButton(
                                   onPressed: () {},
                                   child: Text(
-                                    widget.anime.currentList!,
+                                    widget.anime.displayListName,
                                     style: TextStyle(
                                       backgroundColor: const Color.fromARGB(
                                         141,
@@ -228,7 +228,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       ),
                                       color: Colors.black,
                                       fontSize:
-                                          MediaQuery.sizeOf(context).width / 20,
+                                          MediaQuery.sizeOf(context).width / 21,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),

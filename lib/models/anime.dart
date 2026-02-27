@@ -22,6 +22,7 @@ class Anime {
     // required this.numEpisodes,
     // required this.rating,
   });
+
   final int id;
   final String title;
   final String? currentList;
@@ -41,6 +42,28 @@ class Anime {
   // final String userListStatus;
   // final String numEpisodes;
   // final String rating;
+
+  String get displayListName {
+    if (currentList == null) return 'Not in list';
+
+    switch (currentList) {
+      case 'watching':
+        return 'Watching';
+      case 'plan_to_watch':
+        return 'Plan to Watch';
+      case 'completed':
+        return 'Completed';
+      case 'on_hold':
+        return 'On Hold';
+      case 'dropped':
+        return 'Dropped';
+      default:
+        return currentList!
+            .split('_')
+            .map((w) => w[0].toUpperCase() + w.substring(1))
+            .join(' ');
+    }
+  }
 }
 
 //curl 'https://api.myanimelist.net/v2/anime/30230?fields=id,title,main_picture,alternative_titles,start_date,

@@ -283,6 +283,7 @@ class Animelistprovider extends ChangeNotifier {
         mainPicture: anime.mainPicture,
         numEpisodesWatched: newWatched,
         numTotalEpisodes: anime.numTotalEpisodes,
+        currentList: anime.currentList,
         inList: true,
       );
 
@@ -306,4 +307,33 @@ class Animelistprovider extends ChangeNotifier {
     }
     return null;
   }
+
+  // Future<void> removeAnime(Anime anime, AnimeListStatus status) async {
+  //   final success = await deleteAnimeFromMal(anime.id);
+
+  //   if (!success) {
+  //     debugPrint('Could not delete ${anime.title} from MAL – keeping locally');
+  //     return;
+  //   }
+
+  //   switch (status) {
+  //     case AnimeListStatus.watching:
+  //       watching.remove(anime);
+  //       break;
+  //     case AnimeListStatus.plan_to_watch:
+  //       planToWatch.remove(anime);
+  //       break;
+  //     case AnimeListStatus.completed:
+  //       completed.remove(anime);
+  //       break;
+  //     case AnimeListStatus.on_hold:
+  //       onHold.remove(anime);
+  //       break;
+  //     case AnimeListStatus.dropped:
+  //       dropped.remove(anime);
+  //       break;
+  //   }
+
+  //   notifyListeners();
+  // }
 }

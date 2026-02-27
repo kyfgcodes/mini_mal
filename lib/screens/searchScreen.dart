@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
+import 'package:mini_mal/screens/anime_details_screen.dart';
 import 'package:provider/provider.dart';
 
 class searchScreen extends StatefulWidget {
@@ -19,6 +20,23 @@ class _SearchScreenState extends State<searchScreen> {
   String _searchTitle = '';
   List<Anime> _results = [];
   bool _isLoading = false;
+
+  Color _getListColor(String? status) {
+    switch (status) {
+      case 'watching':
+        return Colors.blue.shade700;
+      case 'plan_to_watch':
+        return Colors.purple.shade700;
+      case 'completed':
+        return Colors.green.shade700;
+      case 'on_hold':
+        return Colors.orange.shade700;
+      case 'dropped':
+        return Colors.red.shade700;
+      default:
+        return Colors.grey.shade700;
+    }
+  }
 
   void _performSearch() {
     setState(() {
@@ -41,12 +59,11 @@ class _SearchScreenState extends State<searchScreen> {
     String query,
     Animelistprovider provider,
   ) async {
-    if (query.trim().isEmpty) {
-      return [];
-    }
-    final FlutterSecureStorage _storage = const FlutterSecureStorage();
+    if (query.trim().isEmpty) return [];
 
-    final String? accessToken = await _storage.read(key: 'access_token');
+    final String? accessToken = await const FlutterSecureStorage().read(
+      key: 'access_token',
+    );
     if (accessToken == null || accessToken.isEmpty) {
       debugPrint('No access token found for search');
       return [];
@@ -64,38 +81,39 @@ class _SearchScreenState extends State<searchScreen> {
         },
       );
 
-      debugPrint('MAL search request: $uri');
-
       final response = await http.get(
         uri,
-        headers: {
-          'Authorization': 'Bearer $accessToken',
-        },
+        headers: {'Authorization': 'Bearer $accessToken'},
       );
 
       if (response.statusCode != 200) {
-        debugPrint(
-          'Search failed → ${response.statusCode} - ${response.body}',
-        );
+        debugPrint('Search failed → ${response.statusCode} - ${response.body}');
         return [];
       }
 
-      final Map<String, dynamic> data = json.decode(response.body);
+      final data = json.decode(response.body);
       final List<dynamic> animeItems = data['data'] ?? [];
 
-      if (animeItems.isEmpty) {
-        debugPrint('No results found for query: "$query"');
-        return [];
+      if (animeItems.isEmpty) return [];
+
+      // ───────────────────────────────────────────────
+      // Build a map: animeId → list name (raw API style)
+      // ───────────────────────────────────────────────
+      final Map<int, String> idToListStatus = {};
+
+      void addToMap(List<Anime> list, String status) {
+        for (final a in list) {
+          idToListStatus[a.id] = status;
+        }
       }
 
-      // Collect all anime IDs the user already has in their lists (fast lookup)
-      final Set<int> userAnimeIds = {
-        ...provider.watching.map((a) => a.id),
-        ...provider.planToWatch.map((a) => a.id),
-        ...provider.completed.map((a) => a.id),
-        ...provider.onHold.map((a) => a.id),
-        ...provider.dropped.map((a) => a.id),
-      };
+      addToMap(provider.watching, 'watching');
+      addToMap(provider.planToWatch, 'plan_to_watch');
+      addToMap(provider.completed, 'completed');
+      addToMap(provider.onHold, 'on_hold');
+      addToMap(provider.dropped, 'dropped');
+
+      // ───────────────────────────────────────────────
 
       final List<Anime> results = [];
 
@@ -103,17 +121,14 @@ class _SearchScreenState extends State<searchScreen> {
         final node = item['node'] as Map<String, dynamic>;
 
         String displayTitle = node['title'] as String? ?? 'Unknown Title';
-
-        // Prefer English title if available (same logic as your list fetching)
-        final altTitles = node['alternative_titles'] as Map<String, dynamic>?;
-        if (altTitles != null) {
-          final en = altTitles['en'] as String?;
-          if (en != null && en.isNotEmpty) {
-            displayTitle = en;
-          }
+        final alt = node['alternative_titles'] as Map<String, dynamic>?;
+        if (alt != null) {
+          final en = alt['en'] as String?;
+          if (en != null && en.isNotEmpty) displayTitle = en;
         }
 
         final animeId = node['id'] as int;
+        final rawStatus = idToListStatus[animeId]; // null if not in any list
 
         results.add(
           Anime(
@@ -121,16 +136,16 @@ class _SearchScreenState extends State<searchScreen> {
             title: displayTitle,
             mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
             numTotalEpisodes: node['num_episodes'] as int?,
-            inList: userAnimeIds.contains(animeId), // ← this is the key part
+            currentList: rawStatus,
+            inList: rawStatus != null,
           ),
         );
       }
 
       debugPrint('Search returned ${results.length} items');
       return results;
-    } catch (e, stack) {
+    } catch (e) {
       debugPrint('Search error: $e');
-      debugPrint('Stack: $stack');
       return [];
     }
   }
@@ -189,7 +204,7 @@ class _SearchScreenState extends State<searchScreen> {
                       if (query.isEmpty) return;
 
                       setState(() {
-                        _searchTitle = query;
+                        _searchTitle = query.trim();
                       });
                       _controller.clear();
 
@@ -252,22 +267,25 @@ class _SearchScreenState extends State<searchScreen> {
 
                       return GestureDetector(
                         // ← makes the whole card clickable
-                        onTap: () {
-                          // TODO: Navigate to details screen
-                          // Example:
-                          // Navigator.push(
-                          //   context,
-                          //   MaterialPageRoute(
-                          //     builder: (context) => AnimeDetailsScreen(
-                          //       anime: anime,
-                          //       animeCategory: anime.inList ? 'In List' : 'Not in List',
-                          //       synopsis: 'Loading synopsis...', // fetch later if needed
-                          //     ),
-                          //   ),
-                          // );
+                        onTap: () async {
+                          final provider = Provider.of<Animelistprovider>(
+                            context,
+                            listen: false,
+                          );
+                          final synopsis = await provider.fetchSynopsis(
+                            anime.id,
+                          );
+                          if (!context.mounted) return;
 
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Tapped: ${anime.title}')),
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => AnimeDetailsScreen(
+                                anime: anime,
+                                synopsis: synopsis!,
+                                animeCategory: anime.displayListName,
+                              ),
+                            ),
                           );
                         },
                         child: Card(
@@ -328,11 +346,11 @@ class _SearchScreenState extends State<searchScreen> {
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.green.shade700,
+                                        color: _getListColor(anime.currentList),
                                         borderRadius: BorderRadius.circular(12),
                                       ),
-                                      child: const Text(
-                                        'In My List',
+                                      child: Text(
+                                        anime.displayListName,
                                         style: TextStyle(
                                           color: Colors.white,
                                           fontSize: 12,

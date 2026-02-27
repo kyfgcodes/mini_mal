@@ -90,7 +90,7 @@ class AnimeGridItem extends StatelessWidget {
                               anime.title,
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: screenWidth / 20,
+                                fontSize: screenWidth / 21,
                                 fontWeight: FontWeight.bold,
                                 height:
                                     1.15, // ← helps with multi-line readability
