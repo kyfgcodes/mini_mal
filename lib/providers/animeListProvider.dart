@@ -330,7 +330,7 @@ class Animelistprovider extends ChangeNotifier {
 
         shouldMoveToCompleted = confirmed == true;
       }
-
+      
       // ───────────────────────────────────────────────────────────────
       // Step 3: If confirmed, update status on API + move locally
       // ───────────────────────────────────────────────────────────────
@@ -404,32 +404,81 @@ class Animelistprovider extends ChangeNotifier {
     return null;
   }
 
-  // Future<void> removeAnime(Anime anime, AnimeListStatus status) async {
-  //   final success = await deleteAnimeFromMal(anime.id);
+  Future<bool> addOrUpdateAnimeToList(
+    int animeId,
+    AnimeListStatus newStatus,
+    Anime anime, // pass the current Anime object (from search/details)
+  ) async {
+    final accessToken = await storage.read(key: 'access_token');
+    if (accessToken == null) return false;
 
-  //   if (!success) {
-  //     debugPrint('Could not delete ${anime.title} from MAL – keeping locally');
-  //     return;
-  //   }
+    final url = Uri.parse(
+      'https://api.myanimelist.net/v2/anime/$animeId/my_list_status',
+    );
 
-  //   switch (status) {
-  //     case AnimeListStatus.watching:
-  //       watching.remove(anime);
-  //       break;
-  //     case AnimeListStatus.plan_to_watch:
-  //       planToWatch.remove(anime);
-  //       break;
-  //     case AnimeListStatus.completed:
-  //       completed.remove(anime);
-  //       break;
-  //     case AnimeListStatus.on_hold:
-  //       onHold.remove(anime);
-  //       break;
-  //     case AnimeListStatus.dropped:
-  //       dropped.remove(anime);
-  //       break;
-  //   }
+    final statusString = newStatus.name; // 'watching', 'plan_to_watch', etc.
 
-  //   notifyListeners();
-  // }
+    try {
+      final response = await http.patch(
+        url,
+        headers: {
+          'Authorization': 'Bearer $accessToken',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body:
+            'status=$statusString&num_watched_episodes=0', // start at 0 episodes
+      );
+
+      if (response.statusCode != 200) {
+        debugPrint(
+          'Add/update failed: ${response.statusCode} - ${response.body}',
+        );
+        return false;
+      }
+
+      // ── Local update ───────────────────────────────────────────────
+      final rawStatus = newStatus.name; // e.g. 'watching'
+
+      final updatedAnime = Anime(
+        id: anime.id,
+        title: anime.title,
+        mainPicture: anime.mainPicture,
+        numEpisodesWatched: 0,
+        numTotalEpisodes: anime.numTotalEpisodes,
+        currentList: rawStatus,
+        inList: true,
+      );
+
+      // Remove from any old list if it was somewhere (rare in this flow)
+      for (final list in [watching, planToWatch, completed, onHold, dropped]) {
+        list.removeWhere((a) => a.id == animeId);
+      }
+
+      // Add to the new list at the top
+      switch (newStatus) {
+        case AnimeListStatus.watching:
+          watching.insert(0, updatedAnime);
+          break;
+        case AnimeListStatus.plan_to_watch:
+          planToWatch.insert(0, updatedAnime);
+          break;
+        case AnimeListStatus.completed:
+          completed.insert(0, updatedAnime);
+          break;
+        case AnimeListStatus.on_hold:
+          onHold.insert(0, updatedAnime);
+          break;
+        case AnimeListStatus.dropped:
+          dropped.insert(0, updatedAnime);
+          break;
+      }
+
+      notifyListeners();
+      debugPrint('Added/updated ${anime.title} to $statusString');
+      return true;
+    } catch (e) {
+      debugPrint('Exception adding to list: $e');
+      return false;
+    }
+  }
 }

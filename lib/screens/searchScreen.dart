@@ -38,6 +38,24 @@ class _SearchScreenState extends State<searchScreen> {
     }
   }
 
+  Future<void> _refreshResults() async {
+    if (_searchTitle.isEmpty) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    final provider = Provider.of<Animelistprovider>(context, listen: false);
+    final freshResults = await searchAnime(_searchTitle, provider);
+
+    if (mounted) {
+      setState(() {
+        _results = freshResults;
+        _isLoading = false;
+      });
+    }
+  }
+
   void _performSearch() {
     setState(() {
       _searchTitle = _controller.text.trim();
@@ -202,6 +220,7 @@ class _SearchScreenState extends State<searchScreen> {
 
                       setState(() {
                         _searchTitle = query.trim();
+                        _isLoading = true;
                       });
                       _controller.clear();
 
@@ -224,144 +243,176 @@ class _SearchScreenState extends State<searchScreen> {
             ),
           ),
 
-          // Main content area – centered result or placeholder
+          // Main content area with RefreshIndicator
           Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _results.isEmpty
-                ? const Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.movie_filter_outlined,
-                        size: 80,
-                        color: Colors.grey,
-                      ),
-                      SizedBox(height: 16),
-                      Text(
-                        "Search for your favorite anime",
-                        style: TextStyle(
-                          fontSize: 18,
+            child: RefreshIndicator(
+              onRefresh: _refreshResults,
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _results.isEmpty
+                  ? const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.movie_filter_outlined,
+                          size: 80,
                           color: Colors.grey,
                         ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2, // 2 columns – adjust as needed
-                          childAspectRatio:
-                              0.62, // taller cards (good for poster + title)
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
-                        ),
-                    itemCount: _results.length,
-                    itemBuilder: (context, index) {
-                      final anime = _results[index];
-
-                      return GestureDetector(
-                        // ← makes the whole card clickable
-                        onTap: () async {
-                          final provider = Provider.of<Animelistprovider>(
-                            context,
-                            listen: false,
-                          );
-                          final synopsis = await provider.fetchSynopsis(
-                            anime.id,
-                          );
-                          if (!context.mounted) return;
-
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => AnimeDetailsScreen(
-                                anime: anime,
-                                synopsis: synopsis!,
-                                animeCategory: anime.displayListName,
-                              ),
-                            ),
-                          );
-                        },
-                        child: Card(
-                          elevation: 4,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                        SizedBox(height: 16),
+                        Text(
+                          "Search for your favorite anime",
+                          style: TextStyle(
+                            fontSize: 18,
+                            color: Colors.grey,
                           ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // Image takes most of the space
-                              Expanded(
-                                child:
-                                    anime.mainPicture.isNotEmpty &&
-                                        anime.mainPicture['medium'] != null
-                                    ? Image.network(
-                                        anime.mainPicture['medium'] as String,
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (context, error, stackTrace) =>
-                                                const Icon(
-                                                  Icons.broken_image,
-                                                  size: 60,
-                                                  color: Colors.grey,
-                                                ),
-                                      )
-                                    : const Icon(
-                                        Icons.image_not_supported,
-                                        size: 60,
-                                        color: Colors.grey,
-                                      ),
-                              ),
-
-                              // Title below the image
-                              Padding(
-                                padding: const EdgeInsets.all(8.0),
-                                child: Text(
-                                  anime.title,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: Text(
+                            "Pull down to update list status",
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: GridView.builder(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(16),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  childAspectRatio: 0.62,
+                                  crossAxisSpacing: 16,
+                                  mainAxisSpacing: 16,
                                 ),
-                              ),
+                            itemCount: _results.length,
+                            itemBuilder: (context, index) {
+                              final anime = _results[index];
 
-                              // Optional: small badge if in user's list
-                              if (anime.inList)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 6),
-                                  child: Center(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: _getListColor(anime.currentList),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Text(
-                                        anime.displayListName,
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                        ),
+                              return GestureDetector(
+                                onTap: () async {
+                                  final provider =
+                                      Provider.of<Animelistprovider>(
+                                        context,
+                                        listen: false,
+                                      );
+                                  final synopsis =
+                                      await provider.fetchSynopsis(anime.id) ??
+                                      'No synopsis available';
+
+                                  if (!context.mounted) return;
+
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => AnimeDetailsScreen(
+                                        anime: anime,
+                                        synopsis: synopsis,
+                                        animeCategory: anime.displayListName,
                                       ),
                                     ),
+                                  );
+                                },
+                                child: Card(
+                                  elevation: 4,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      // Image takes most of the space
+                                      Expanded(
+                                        child:
+                                            anime.mainPicture.isNotEmpty &&
+                                                anime.mainPicture['medium'] !=
+                                                    null
+                                            ? Image.network(
+                                                anime.mainPicture['medium']
+                                                    as String,
+                                                fit: BoxFit.cover,
+                                                errorBuilder:
+                                                    (
+                                                      context,
+                                                      error,
+                                                      stackTrace,
+                                                    ) => const Icon(
+                                                      Icons.broken_image,
+                                                      size: 60,
+                                                      color: Colors.grey,
+                                                    ),
+                                              )
+                                            : const Icon(
+                                                Icons.image_not_supported,
+                                                size: 60,
+                                                color: Colors.grey,
+                                              ),
+                                      ),
+
+                                      // Title below the image
+                                      Padding(
+                                        padding: const EdgeInsets.all(8.0),
+                                        child: Text(
+                                          anime.title,
+                                          textAlign: TextAlign.center,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+
+                                      // Optional: small badge if in user's list
+                                      if (anime.inList)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 6,
+                                          ),
+                                          child: Center(
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 4,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: _getListColor(
+                                                  anime.currentList,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              child: Text(
+                                                anime.displayListName,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
-                            ],
+                              );
+                            },
                           ),
                         ),
-                      );
-                    },
-                  ),
+                      ],
+                    ),
+            ),
           ),
         ],
       ),

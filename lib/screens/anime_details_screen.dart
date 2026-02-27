@@ -63,6 +63,71 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
+  // Add this method in _AnimeDetailsScreenState
+  Future<void> _showAddToListMenu() async {
+    final provider = Provider.of<Animelistprovider>(context, listen: false);
+
+    final selected = await showMenu<AnimeListStatus?>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        100,
+        100,
+        0,
+        0,
+      ), // adjust position as needed
+      items: [
+        const PopupMenuItem(
+          value: AnimeListStatus.watching,
+          child: Text('Watching'),
+        ),
+        const PopupMenuItem(
+          value: AnimeListStatus.plan_to_watch,
+          child: Text('Plan to Watch'),
+        ),
+        const PopupMenuItem(
+          value: AnimeListStatus.completed,
+          child: Text('Completed'),
+        ),
+        const PopupMenuItem(
+          value: AnimeListStatus.on_hold,
+          child: Text('On Hold'),
+        ),
+        const PopupMenuItem(
+          value: AnimeListStatus.dropped,
+          child: Text('Dropped'),
+        ),
+      ],
+    );
+
+    if (selected == null) return; // user canceled
+
+    final success = await provider.addOrUpdateAnimeToList(
+      widget.anime.id,
+      selected,
+      widget.anime, // pass current anime snapshot
+    );
+
+    if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Added to ${selected.name.replaceAll('_', ' ').toUpperCase()}!',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      setState(() {}); // refresh UI if needed (e.g. hide "Add" button)
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Failed to add to list'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   Future<void> _incrementEpisodeAndPop(int? episodeNumber) async {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
     final status = _parseAnimeCategory(widget.animeCategory);
@@ -161,65 +226,69 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final inList = widget.anime.inList;
-    return Scaffold(
-      backgroundColor: const Color.fromARGB(255, 155, 209, 240),
-      appBar: AppBar(
-        backgroundColor: const Color.fromARGB(255, 155, 209, 240),
-        title: const Text("Anime Details"),
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Title at the top
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Text(
-                widget.anime.title,
-                style: TextStyle(
-                  fontSize: MediaQuery.sizeOf(context).width / 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
+    return Consumer<Animelistprovider>(
+      builder: (context, provider, child) {
+        // This is the key line – always prefer the latest version from provider
+        final displayAnime =
+            provider.getAnimeById(widget.anime.id) ?? widget.anime;
 
-            // Image + right-side info
-            SizedBox(
-              height: MediaQuery.sizeOf(context).height / 3, // fixed height
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment
-                    .stretch, // makes children fill the height
-                children: [
-                  // Left: Image
-                  Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: ClipRRect(
-                      borderRadius: BorderRadiusGeometry.circular(10),
-                      child: Image.network(
-                        widget.anime.mainPicture?['large'] as String? ?? '',
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(Icons.image_not_supported),
-                      ),
+        return Scaffold(
+          backgroundColor: const Color.fromARGB(255, 155, 209, 240),
+          appBar: AppBar(
+            backgroundColor: const Color.fromARGB(255, 155, 209, 240),
+            title: const Text("Anime Details"),
+          ),
+          body: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Title
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Text(
+                    displayAnime.title,
+                    style: TextStyle(
+                      fontSize: MediaQuery.sizeOf(context).width / 18,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
+                ),
 
-                  // Right: 3 text fields, stretched vertically
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment
-                            .spaceBetween, // spreads text evenly
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // First text (top)
-                          inList
-                              ? TextButton(
-                                  onPressed: () {},
+                // Image + info row
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height / 3,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Image
+                      Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.network(
+                            displayAnime.mainPicture?['large'] as String? ?? '',
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Icon(Icons.image_not_supported),
+                          ),
+                        ),
+                      ),
+
+                      // Right column
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Status / Add button – now using fresh data
+                              if (displayAnime.inList)
+                                TextButton(
+                                  onPressed:
+                                      () {}, // can be used later for status change
                                   child: Text(
-                                    widget.anime.displayListName,
+                                    displayAnime.displayListName,
                                     style: TextStyle(
                                       backgroundColor: const Color.fromARGB(
                                         141,
@@ -234,106 +303,91 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     ),
                                   ),
                                 )
-                              : TextButton(
-                                  onPressed: () {},
-                                  child: Text("Add to list"),
+                              else
+                                ElevatedButton.icon(
+                                  icon: const Icon(Icons.add),
+                                  label: const Text('Add to List'),
+                                  onPressed: _showAddToListMenu,
                                 ),
-                          TextField(
-                            keyboardType: TextInputType.number,
-                            controller: controller,
-                            decoration: InputDecoration(
-                              hintText: "Enter episode number",
-                            ),
-                            onSubmitted: (String value) {
-                              setState(() {
-                                currentAnimeEpisode = controller.text;
-                              });
 
-                              _incrementEpisodeAndPop(
-                                int.tryParse(currentAnimeEpisode),
-                              );
-                              controller.clear();
-                            },
-                          ),
-                          // TextButton(
-                          //   onPressed: _incrementEpisodeAndPop,
-                          //   child: Text("+ 1 episode"),
-                          // ),
+                              // Episode input
+                              TextField(
+                                keyboardType: TextInputType.number,
+                                controller: controller,
+                                decoration: const InputDecoration(
+                                  hintText: "Enter episode number",
+                                ),
+                                onSubmitted: (value) {
+                                  setState(() {
+                                    currentAnimeEpisode = value;
+                                  });
+                                  _incrementEpisodeAndPop(int.tryParse(value));
+                                  controller.clear();
+                                },
+                              ),
 
-                          // Second text (middle)
-                          Text(
-                            "Score: 8.7", // ← replace with real value
-                            style: TextStyle(
-                              fontSize: MediaQuery.sizeOf(context).width / 22,
-                            ),
-                          ),
-
-                          // Third text (bottom)
-                          Consumer<Animelistprovider>(
-                            builder: (context, value, child) {
-                              final provider = Provider.of<Animelistprovider>(
-                                context,
-                                listen: false,
-                              );
-                              // Find the current version of this anime from the provider
-                              final updatedAnime = provider.getAnimeById(
-                                widget.anime.id,
-                              );
-                              return Text(
-                                "${updatedAnime?.numEpisodesWatched ?? 0} / ${updatedAnime?.numTotalEpisodes ?? '?'}",
+                              // Score (placeholder)
+                              Text(
+                                "Score: 8.7",
                                 style: TextStyle(
                                   fontSize:
                                       MediaQuery.sizeOf(context).width / 22,
                                 ),
-                              );
-                            },
+                              ),
+
+                              // Episodes watched / total – already using Consumer, but can simplify
+                              Text(
+                                "${displayAnime.numEpisodesWatched ?? "?"} / ${displayAnime.numTotalEpisodes ?? '?'}",
+                                style: TextStyle(
+                                  fontSize:
+                                      MediaQuery.sizeOf(context).width / 22,
+                                ),
+                              ),
+                            ],
                           ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Characters button
+                Padding(
+                  padding: const EdgeInsets.all(6.0),
+                  child: SizedBox(
+                    height: MediaQuery.sizeOf(context).height / 20,
+                    width: MediaQuery.sizeOf(context).width / 2,
+                    child: ElevatedButton(
+                      onPressed: _navigateToCharacters,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.person),
+                          SizedBox(
+                            width: MediaQuery.sizeOf(context).width / 12,
+                          ),
+                          const Text("Characters"),
                         ],
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(6.0),
-              child: SizedBox(
-                height: MediaQuery.sizeOf(context).height / 20,
-                width: MediaQuery.sizeOf(context).width / 2,
-                child: ElevatedButton(
-                  style: ButtonStyle(),
-                  onPressed: _navigateToCharacters,
-                  child: Row(
-                    children: [
-                      Icon(Icons.person),
-                      SizedBox(
-                        width: MediaQuery.sizeOf(context).width / 12,
-                      ),
-                      Text("Characters"),
-                    ],
+                ),
+
+                // Synopsis
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    widget.synopsis,
+                    style: TextStyle(
+                      fontSize: MediaQuery.sizeOf(context).width / 26,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsetsGeometry.all(8),
-              child: Text(
-                widget.synopsis,
-                style: TextStyle(
-                  fontSize: MediaQuery.sizeOf(context).width / 26,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-
-            // You can continue with synopsis, etc. below
-            // Padding(
-            //   padding: const EdgeInsets.all(16),
-            //   child: Text(widget.synopsis),
-            // ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
