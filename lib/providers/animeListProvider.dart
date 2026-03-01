@@ -234,9 +234,9 @@ class Animelistprovider extends ChangeNotifier {
 
   Future<bool> incrementEpisodeForAnime(
     int animeId,
-    AnimeListStatus currentStatus, // renamed for clarity
+    AnimeListStatus currentStatus,
     int? newEpisode,
-    BuildContext context, // ← new required param: to show dialog
+    BuildContext context,
   ) async {
     final accessToken = await storage.read(key: 'access_token');
     if (accessToken == null) return false;
@@ -268,16 +268,14 @@ class Animelistprovider extends ChangeNotifier {
     }
 
     final anime = targetList[index];
-    final newWatched = newEpisode ?? 0; // fallback just in case
+    final newWatched = newEpisode ?? 0;
 
-    // ───────────────────────────────────────────────────────────────
-    // Step 1: Always update episodes on API
-    // ───────────────────────────────────────────────────────────────
     final url = Uri.parse(
       'https://api.myanimelist.net/v2/anime/$animeId/my_list_status',
     );
 
     try {
+      // Step 1: Update episodes on API (send user's original value)
       var body = 'num_watched_episodes=$newWatched';
 
       final response = await http.patch(
@@ -296,16 +294,14 @@ class Animelistprovider extends ChangeNotifier {
         return false;
       }
 
-      // ───────────────────────────────────────────────────────────────
-      // Step 2: Check if completed → ask user
-      // ───────────────────────────────────────────────────────────────
+      // Step 2: Check if this would complete the anime → ask user
       bool shouldMoveToCompleted = false;
 
-      if (anime.numTotalEpisodes != null &&
-          anime.numTotalEpisodes! > 0 &&
-          newWatched >= anime.numTotalEpisodes!) {
-        // Show dialog (must be on main thread → use WidgetsBinding)
-        await WidgetsBinding.instance.endOfFrame; // ensure context is ready
+      final totalEp = anime.numTotalEpisodes ?? 0;
+      final wouldBeCompleted = totalEp > 0 && newWatched >= totalEp;
+
+      if (wouldBeCompleted) {
+        await WidgetsBinding.instance.endOfFrame;
 
         final confirmed = await showDialog<bool>(
           context: context,
@@ -330,14 +326,22 @@ class Animelistprovider extends ChangeNotifier {
 
         shouldMoveToCompleted = confirmed == true;
       }
-      
-      // ───────────────────────────────────────────────────────────────
-      // Step 3: If confirmed, update status on API + move locally
-      // ───────────────────────────────────────────────────────────────
-      Anime updatedAnime;
 
+      // Step 3: Decide what number to show locally (cap if over total)
+      int displayedWatched = newWatched;
+
+      if (totalEp > 0 && newWatched > totalEp) {
+        displayedWatched = totalEp;
+
+        debugPrint(
+          "Capped local watched episodes for '${anime.title}': "
+          "$newWatched → $displayedWatched (total: $totalEp) "
+          "(user chose ${shouldMoveToCompleted ? 'YES' : 'NO'} to complete)",
+        );
+      }
+
+      // Step 4: If moving to completed, update status on API
       if (shouldMoveToCompleted) {
-        // Update status + episodes in one go
         final moveBody = 'num_watched_episodes=$newWatched&status=completed';
 
         final moveResponse = await http.patch(
@@ -353,39 +357,37 @@ class Animelistprovider extends ChangeNotifier {
           debugPrint(
             "Status update failed: ${moveResponse.statusCode} ${moveResponse.body}",
           );
-          // Still keep local episode update, but don't move list
           shouldMoveToCompleted = false;
+          // Optional: could revert displayedWatched here if you want
+          // but usually better to keep the cap for UI consistency
         }
       }
 
-      // Create updated object
-      updatedAnime = Anime(
+      // Step 5: Create updated anime object with capped local value
+      final updatedAnime = Anime(
         id: anime.id,
         title: anime.title,
         mainPicture: anime.mainPicture,
-        numEpisodesWatched: newWatched,
+        numEpisodesWatched: displayedWatched,
         numTotalEpisodes: anime.numTotalEpisodes,
         currentList: shouldMoveToCompleted ? 'completed' : anime.currentList,
         inList: true,
       );
 
-      // ───────────────────────────────────────────────────────────────
-      // Step 4: Local list management
-      // ───────────────────────────────────────────────────────────────
-      // Remove from old list
+      // Step 6: Update local lists
       targetList.removeAt(index);
 
       if (shouldMoveToCompleted) {
-        // Add to completed list (at top)
         completed.insert(0, updatedAnime);
       } else {
-        // Stay in same list, but updated + at top
         targetList.insert(0, updatedAnime);
       }
 
       notifyListeners();
+
       debugPrint(
-        "${anime.title} → $newWatched eps | ${shouldMoveToCompleted ? 'Moved to Completed' : 'Stays in $currentStatus'}",
+        "${anime.title} → $newWatched (API) / $displayedWatched (local) eps | "
+        "${shouldMoveToCompleted ? 'Moved to Completed' : 'Stays in $currentStatus'}",
       );
 
       return true;

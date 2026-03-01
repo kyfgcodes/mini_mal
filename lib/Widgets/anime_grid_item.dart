@@ -112,8 +112,12 @@ class AnimeGridItem extends StatelessWidget {
                             Expanded(
                               child: Align(
                                 alignment: Alignment.bottomLeft,
+
                                 child: Text(
-                                  "${anime.numEpisodesWatched} / ${anime.numTotalEpisodes} ", // ← make this dynamic later: "${anime.myScore ?? '-'} / 10"
+                                  anime.currentList == "completed"
+                                      ? "${anime.numTotalEpisodes} / ${anime.numTotalEpisodes}"
+                                      : "${anime.numEpisodesWatched} / ${anime.numTotalEpisodes ?? "?"}",
+
                                   style: const TextStyle(
                                     color: Color.fromARGB(255, 255, 255, 255),
                                     fontSize: 35,
