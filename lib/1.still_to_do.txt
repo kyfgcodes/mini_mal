@@ -1,0 +1,1 @@
+-When tokens expire the user isn't prompted to log in again
