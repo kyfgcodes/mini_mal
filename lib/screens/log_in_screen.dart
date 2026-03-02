@@ -83,11 +83,16 @@ class _logInScreenState extends State<logInScreen> {
                       final Map<String, dynamic> data = json.decode(
                         response.body,
                       );
+                      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
                       String tokenType = data['token_type']; // Always "Bearer"
                       int expiresIn = data['expires_in'];
                       String accessToken = data['access_token'];
                       String refreshToken = data['refresh_token'];
+                      await storage.write(
+                        key: 'token_timestamp',
+                        value: now.toString(),
+                      );
 
                       await storage.write(
                         key: 'access_token',

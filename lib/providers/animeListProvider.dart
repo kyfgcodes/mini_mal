@@ -484,4 +484,25 @@ class Animelistprovider extends ChangeNotifier {
       return false;
     }
   }
+
+  Future<bool> isLoggedIn() async {
+    final token = await storage.read(key: 'access_token');
+    return token != null && token.isNotEmpty;
+  }
+
+  Future<void> logout() async {
+    await storage.delete(key: 'access_token');
+    await storage.delete(key: 'refresh_token');
+    await storage.delete(key: 'expires_in');
+    await storage.delete(key: 'token_timestamp');
+
+    // Clear local lists too
+    watching.clear();
+    planToWatch.clear();
+    completed.clear();
+    onHold.clear();
+    dropped.clear();
+
+    notifyListeners();
+  }
 }
