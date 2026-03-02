@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/screens/log_in_screen.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 class StartScreen extends StatefulWidget {
   const StartScreen({super.key});
@@ -52,7 +53,9 @@ class _StartScreenState extends State<StartScreen> {
     }
   }
 
-  void logIn() {
+  void logIn() async {
+    await WebViewCookieManager().clearCookies();
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (ctx) => const logInScreen(),

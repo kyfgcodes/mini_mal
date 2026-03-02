@@ -68,7 +68,7 @@ class Animelistprovider extends ChangeNotifier {
           uri,
           headers: {'Authorization': 'Bearer $accessToken'},
         );
-
+        
         if (response.statusCode != 200) {
           debugPrint(
             'Error fetching $status page $page: ${response.statusCode} - ${response.body}',
@@ -504,5 +504,29 @@ class Animelistprovider extends ChangeNotifier {
     dropped.clear();
 
     notifyListeners();
+  }
+
+  Future<bool> showLogoutConfirmation(BuildContext context) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Log Out'),
+            content: const Text('Are you sure you want to log out?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false), // Cancel
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true), // Confirm
+                child: const Text(
+                  'Log Out',
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+            ],
+          ),
+        ) ??
+        false; // default to false if dialog dismissed
   }
 }

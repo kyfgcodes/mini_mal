@@ -40,6 +40,30 @@ class _CategoryPageState extends State<CategoryPage> {
 
   late ScrollController _tabScrollController;
 
+  Future<bool> showLogoutConfirmation(BuildContext context) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Log Out'),
+            content: const Text('Are you sure you want to log out?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false), // Cancel
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true), // Confirm
+                child: const Text(
+                  'Log Out',
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+            ],
+          ),
+        ) ??
+        false; // default to false if dialog dismissed
+  }
+
   @override
   void initState() {
     super.initState();
@@ -202,11 +226,39 @@ class _CategoryPageState extends State<CategoryPage> {
               },
             ),
             ListTile(
+              leading: const Icon(
+                Icons.logout,
+                color: Colors.white,
+              ),
               title: const Text(
-                "Item 2",
+                "Log Out",
                 style: TextStyle(color: Colors.white),
               ),
-              onTap: () {},
+              onTap: () async {
+                final confirmed = await showLogoutConfirmation(context);
+
+                if (confirmed) {
+                  final provider = Provider.of<Animelistprovider>(
+                    context,
+                    listen: false,
+                  );
+                  await provider
+                      .logout(); // your method that clears tokens and lists
+
+                  if (context.mounted) {
+                    Navigator.pushNamedAndRemoveUntil(
+                      context,
+                      '/start',
+                      (route) => false, // clear the entire navigation stack
+                    );
+
+                    // Optional: show a quick message
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Logged out successfully')),
+                    );
+                  }
+                }
+              },
             ),
           ],
         ),
