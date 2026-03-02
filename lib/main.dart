@@ -24,8 +24,14 @@ void main() {
           '/onhold': (context) => const OnHoldScreen(),
           '/dropped': (context) => const DroppedScreen(),
         },
+        theme: ThemeData(
+          pageTransitionsTheme: const PageTransitionsTheme(
+            builders: {
+              TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+            },
+          ),
+        ),
       ),
     ),
   );
 }
-
