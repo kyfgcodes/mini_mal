@@ -92,7 +92,7 @@ class AnimeGridItem extends StatelessWidget {
                             ),
 
                             alignment: AlignmentDirectional.center,
-                            height: MediaQuery.sizeOf(context).height / 38,
+                            height: MediaQuery.sizeOf(context).height / 32,
                             width: MediaQuery.sizeOf(context).width / 10,
 
                             padding: const EdgeInsets.only(left: 0),
