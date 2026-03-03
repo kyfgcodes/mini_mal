@@ -90,22 +90,28 @@ class AnimeGridItem extends StatelessWidget {
                                 topRight: Radius.circular(12),
                               ),
                             ),
+
                             alignment: AlignmentDirectional.center,
                             height: MediaQuery.sizeOf(context).height / 38,
-                            width: MediaQuery.sizeOf(context).width / 12,
+                            width: MediaQuery.sizeOf(context).width / 10,
 
                             padding: const EdgeInsets.only(left: 0),
 
-                            child: Text(
-                              anime.score != null && anime.score != 0
-                                  ? "${anime.score}"
-                                  : "-",
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                anime.score != null && anime.score != 0
+                                    ? "${anime.score}"
+                                    : "-",
 
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: MediaQuery.sizeOf(context).width / 23,
-                                fontStyle: FontStyle.italic,
-                                fontWeight: FontWeight.bold,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize:
+                                      MediaQuery.sizeOf(context).width / 20,
+                                  fontStyle: FontStyle.italic,
+
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
