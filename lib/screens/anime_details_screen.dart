@@ -352,22 +352,19 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                 ),
 
                 // Characters button
-                Padding(
-                  padding: const EdgeInsets.all(6.0),
-                  child: SizedBox(
-                    height: MediaQuery.sizeOf(context).height / 20,
-                    width: MediaQuery.sizeOf(context).width / 2,
-                    child: ElevatedButton(
-                      onPressed: _navigateToCharacters,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.person),
-                          SizedBox(
-                            width: MediaQuery.sizeOf(context).width / 12,
-                          ),
-                          const Text("View Characters"),
-                        ],
-                      ),
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height / 20,
+                  width: MediaQuery.sizeOf(context).width / 2,
+                  child: ElevatedButton(
+                    onPressed: _navigateToCharacters,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.person),
+                        SizedBox(
+                          width: MediaQuery.sizeOf(context).width / 40,
+                        ),
+                        const Text("View Characters"),
+                      ],
                     ),
                   ),
                 ),

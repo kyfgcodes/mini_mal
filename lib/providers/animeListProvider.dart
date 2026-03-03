@@ -278,7 +278,7 @@ class Animelistprovider extends ChangeNotifier {
     );
 
     try {
-      // Step 1: Update episodes on API (send user's original value)
+      // Step 1: Update episodes on API
       var body = 'num_watched_episodes=$newWatched';
 
       final response = await http.patch(
@@ -297,8 +297,9 @@ class Animelistprovider extends ChangeNotifier {
         return false;
       }
 
-      // Step 2: Check if this would complete the anime → ask user
+      // Step 2: Check if this completes the anime
       bool shouldMoveToCompleted = false;
+      int? selectedScore;
 
       final totalEp = anime.numTotalEpisodes ?? 0;
       final wouldBeCompleted = totalEp > 0 && newWatched >= totalEp;
@@ -328,24 +329,112 @@ class Animelistprovider extends ChangeNotifier {
         );
 
         shouldMoveToCompleted = confirmed == true;
+
+        // If user wants to complete → ask about scoring
+        if (shouldMoveToCompleted) {
+          final bool? wantToScore = await showDialog<bool>(
+            context: context,
+            builder: (scoreContext) => AlertDialog(
+              title: const Text('Score this anime?'),
+              content: const Text(
+                'Do you want to rate it now before marking as Completed?',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(scoreContext, false),
+                  child: const Text('No'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(scoreContext, true),
+                  child: const Text('Yes'),
+                ),
+              ],
+            ),
+          );
+
+          if (wantToScore == true) {
+            // Show vertical list of thin grey buttons with white dividers
+            selectedScore = await showDialog<int>(
+              context: context,
+              builder: (pickerContext) {
+                return AlertDialog(
+                  title: const Text('Your Score (1–10)'),
+                  content: SizedBox(
+                    width: double.maxFinite,
+                    height: 310, // enough for 10 thin buttons + some padding
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: List.generate(10, (index) {
+                        final scoreValue = index + 1;
+
+                        final button = Material(
+                          color: Colors.grey[800], // dark grey background
+                          child: InkWell(
+                            onTap: () {
+                              Navigator.pop(pickerContext, scoreValue);
+                            },
+                            child: SizedBox(
+                              height:
+                                  MediaQuery.sizeOf(context).height /
+                                  30, // thin height
+                              child: Center(
+                                child: Text(
+                                  '$scoreValue',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+
+                        // Add divider after every button except the last one
+                        if (index < 9) {
+                          return Column(
+                            children: [
+                              button,
+                              const Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: Colors.white,
+                              ),
+                            ],
+                          );
+                        }
+
+                        return button;
+                      }),
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(pickerContext),
+                      child: const Text('Cancel'),
+                    ),
+                  ],
+                );
+              },
+            );
+          }
+        }
       }
 
-      // Step 3: Decide what number to show locally (cap if over total)
+      // Step 3: Cap displayed watched episodes if over total
       int displayedWatched = newWatched;
-
       if (totalEp > 0 && newWatched > totalEp) {
         displayedWatched = totalEp;
-
-        debugPrint(
-          "Capped local watched episodes for '${anime.title}': "
-          "$newWatched → $displayedWatched (total: $totalEp) "
-          "(user chose ${shouldMoveToCompleted ? 'YES' : 'NO'} to complete)",
-        );
       }
 
-      // Step 4: If moving to completed, update status on API
+      // Step 4: If completing → update API with status + optional score
       if (shouldMoveToCompleted) {
-        final moveBody = 'num_watched_episodes=$newWatched&status=completed';
+        var moveBody = 'num_watched_episodes=$newWatched&status=completed';
+
+        if (selectedScore != null) {
+          moveBody += '&score=$selectedScore';
+        }
 
         final moveResponse = await http.patch(
           url,
@@ -358,21 +447,20 @@ class Animelistprovider extends ChangeNotifier {
 
         if (moveResponse.statusCode != 200) {
           debugPrint(
-            "Status update failed: ${moveResponse.statusCode} ${moveResponse.body}",
+            "Complete+score update failed: ${moveResponse.statusCode} ${moveResponse.body}",
           );
           shouldMoveToCompleted = false;
-          // Optional: could revert displayedWatched here if you want
-          // but usually better to keep the cap for UI consistency
         }
       }
 
-      // Step 5: Create updated anime object with capped local value
+      // Step 5: Create updated local anime object
       final updatedAnime = Anime(
         id: anime.id,
         title: anime.title,
         mainPicture: anime.mainPicture,
         numEpisodesWatched: displayedWatched,
         numTotalEpisodes: anime.numTotalEpisodes,
+        score: selectedScore ?? anime.score, // use new score if set
         currentList: shouldMoveToCompleted ? 'completed' : anime.currentList,
         inList: true,
       );
@@ -388,9 +476,21 @@ class Animelistprovider extends ChangeNotifier {
 
       notifyListeners();
 
+      // Optional user feedback
+      if (shouldMoveToCompleted) {
+        String msg = 'Moved to Completed';
+        if (selectedScore != null) {
+          msg += ' • Scored $selectedScore ★';
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg)),
+        );
+      }
+
       debugPrint(
         "${anime.title} → $newWatched (API) / $displayedWatched (local) eps | "
-        "${shouldMoveToCompleted ? 'Moved to Completed' : 'Stays in $currentStatus'}",
+        "${shouldMoveToCompleted ? 'Moved to Completed' : 'Stays in $currentStatus'} "
+        "${selectedScore != null ? '(score: $selectedScore)' : ''}",
       );
 
       return true;
