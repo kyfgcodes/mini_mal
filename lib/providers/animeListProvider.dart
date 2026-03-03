@@ -57,7 +57,7 @@ class Animelistprovider extends ChangeNotifier {
               'limit': '1000',
               'nsfw': 'true',
               'fields':
-                  'list_status,num_episodes,title,alternative_titles,main_picture',
+                  'list_status,{score,num_episodes},title,alternative_titles,main_picture',
               'sort': 'list_updated_at',
             });
 
@@ -68,7 +68,7 @@ class Animelistprovider extends ChangeNotifier {
           uri,
           headers: {'Authorization': 'Bearer $accessToken'},
         );
-        
+
         if (response.statusCode != 200) {
           debugPrint(
             'Error fetching $status page $page: ${response.statusCode} - ${response.body}',
@@ -86,6 +86,7 @@ class Animelistprovider extends ChangeNotifier {
         for (var entry in animePage) {
           final node = entry['node'] as Map<String, dynamic>;
           final listStatus = entry['list_status'] as Map<String, dynamic>?;
+          final userScore = listStatus?['score'] as int?;
 
           String displayTitle = node['title'] as String? ?? 'Unknown';
 
@@ -104,6 +105,7 @@ class Animelistprovider extends ChangeNotifier {
               mainPicture: node['main_picture'] as Map<String, dynamic>,
               numEpisodesWatched: listStatus?['num_episodes_watched'] as int?,
               numTotalEpisodes: node['num_episodes'] as int?,
+              score: userScore,
               currentList: status,
               inList: true,
             ),

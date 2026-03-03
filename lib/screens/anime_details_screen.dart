@@ -365,7 +365,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                           SizedBox(
                             width: MediaQuery.sizeOf(context).width / 12,
                           ),
-                          const Text("Characters"),
+                          const Text("View Characters"),
                         ],
                       ),
                     ),

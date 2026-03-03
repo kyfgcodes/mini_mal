@@ -33,49 +33,84 @@ class AnimeGridItem extends StatelessWidget {
             highlightColor: Colors.white.withValues(alpha: 0.25),
             splashFactory: InkRipple.splashFactory,
             child: Ink(
-              color: const Color.fromARGB(255, 43, 141, 190),
+              color: const Color.fromARGB(255, 27, 125, 174),
               child: SizedBox(
                 height: MediaQuery.sizeOf(context).height / 5.6,
                 child: Row(
                   children: [
                     // Left: poster
-                    SizedBox(
-                      width: screenWidth / 2.8, // ← tune this too
-                      height: double.infinity,
-                      child:
-                          anime.mainPicture != null &&
-                              anime.mainPicture!['large'] != null
-                          ? Image.network(
-                              anime.mainPicture!['large'] as String,
-                              fit: BoxFit.cover,
-                              loadingBuilder:
-                                  (context, child, loadingProgress) {
-                                    if (loadingProgress == null) return child;
+                    Stack(
+                      children: [
+                        SizedBox(
+                          width: screenWidth / 2.8, // ← tune this too
+                          height: double.infinity,
+                          child:
+                              anime.mainPicture != null &&
+                                  anime.mainPicture!['large'] != null
+                              ? Image.network(
+                                  anime.mainPicture!['large'] as String,
+                                  fit: BoxFit.cover,
+                                  loadingBuilder:
+                                      (context, child, loadingProgress) {
+                                        if (loadingProgress == null)
+                                          return child;
+                                        return const Center(
+                                          child: SizedBox(
+                                            width: 24,
+                                            height: 24,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                  errorBuilder: (context, error, stackTrace) {
                                     return const Center(
-                                      child: SizedBox(
-                                        width: 24,
-                                        height: 24,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
+                                      child: Icon(
+                                        Icons.broken_image,
+                                        color: Colors.white70,
                                       ),
                                     );
                                   },
-                              errorBuilder: (context, error, stackTrace) {
-                                return const Center(
+                                )
+                              : const Center(
                                   child: Icon(
-                                    Icons.broken_image,
+                                    Icons.image_not_supported,
                                     color: Colors.white70,
                                   ),
-                                );
-                              },
-                            )
-                          : const Center(
-                              child: Icon(
-                                Icons.image_not_supported,
-                                color: Colors.white70,
+                                ),
+                        ),
+
+                        Align(
+                          alignment: AlignmentGeometry.bottomLeft,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: const Color.fromARGB(180, 33, 149, 243),
+                              borderRadius: BorderRadius.only(
+                                topRight: Radius.circular(12),
                               ),
                             ),
+                            alignment: AlignmentDirectional.center,
+                            height: MediaQuery.sizeOf(context).height / 38,
+                            width: MediaQuery.sizeOf(context).width / 12,
+
+                            padding: const EdgeInsets.only(left: 0),
+
+                            child: Text(
+                              anime.score != null && anime.score != 0
+                                  ? "${anime.score}"
+                                  : "-",
+
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: MediaQuery.sizeOf(context).width / 23,
+                                fontStyle: FontStyle.italic,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
 
                     // Right: texts
