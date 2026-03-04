@@ -43,6 +43,7 @@ class _CategoryPageState extends State<CategoryPage> {
   Future<bool> showLogoutConfirmation(BuildContext context) async {
     return await showDialog<bool>(
           context: context,
+          barrierDismissible: true,
           builder: (context) => AlertDialog(
             title: const Text('Log Out'),
             content: const Text('Are you sure you want to log out?'),
@@ -321,6 +322,7 @@ class _CategoryPageState extends State<CategoryPage> {
                       if (direction == DismissDirection.endToStart) {
                         final bool? confirmed = await showDialog<bool>(
                           context: context,
+                          barrierDismissible: true,
                           builder: (BuildContext dialogContext) {
                             return AlertDialog(
                               title: const Text("Remove Anime?"),

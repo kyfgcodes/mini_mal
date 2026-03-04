@@ -309,6 +309,7 @@ class Animelistprovider extends ChangeNotifier {
 
         final confirmed = await showDialog<bool>(
           context: context,
+          barrierDismissible: true,
           builder: (dialogContext) => AlertDialog(
             title: const Text("Mark as Completed?"),
             content: Text(
@@ -334,6 +335,7 @@ class Animelistprovider extends ChangeNotifier {
         if (shouldMoveToCompleted) {
           final bool? wantToScore = await showDialog<bool>(
             context: context,
+            barrierDismissible: true,
             builder: (scoreContext) => AlertDialog(
               title: const Text('Score this anime?'),
               content: const Text(
@@ -356,6 +358,7 @@ class Animelistprovider extends ChangeNotifier {
             // Show vertical list of thin grey buttons with white dividers
             selectedScore = await showDialog<int>(
               context: context,
+              barrierDismissible: true,
               builder: (pickerContext) {
                 return AlertDialog(
                   title: const Text('Your Score (1–10)'),
@@ -512,7 +515,8 @@ class Animelistprovider extends ChangeNotifier {
   Future<bool> addOrUpdateAnimeToList(
     int animeId,
     AnimeListStatus newStatus,
-    Anime anime, // pass the current Anime object (from search/details)
+    Anime anime,
+    int newEpisode, // pass the current Anime object (from search/details)
   ) async {
     final accessToken = await storage.read(key: 'access_token');
     if (accessToken == null) return false;
@@ -531,7 +535,7 @@ class Animelistprovider extends ChangeNotifier {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body:
-            'status=$statusString&num_watched_episodes=0', // start at 0 episodes
+            'status=$statusString&num_watched_episodes=${newEpisode}', // start at 0 episodes
       );
 
       if (response.statusCode != 200) {
@@ -548,7 +552,7 @@ class Animelistprovider extends ChangeNotifier {
         id: anime.id,
         title: anime.title,
         mainPicture: anime.mainPicture,
-        numEpisodesWatched: 0,
+        numEpisodesWatched: newEpisode,
         numTotalEpisodes: anime.numTotalEpisodes,
         currentList: rawStatus,
         inList: true,
@@ -611,6 +615,7 @@ class Animelistprovider extends ChangeNotifier {
   Future<bool> showLogoutConfirmation(BuildContext context) async {
     return await showDialog<bool>(
           context: context,
+          barrierDismissible: true,
           builder: (context) => AlertDialog(
             title: const Text('Log Out'),
             content: const Text('Are you sure you want to log out?'),

@@ -74,7 +74,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   }
 
   // Add this method in _AnimeDetailsScreenState
-  Future<void> _showAddToListMenu() async {
+  Future<void> _showAddToListMenu(int episode) async {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
 
     final selected = await showMenu<AnimeListStatus?>(
@@ -108,12 +108,15 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         ),
       ],
     );
+    if (selected == null) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
+      barrierDismissible: true,
       builder: (dialogContext) => AlertDialog(
         title: Text("Move to ${_getDisplayName(selected!)}?"),
         content: Text(
-          "Are you sure you want to move ${widget.anime.title} to ${_getDisplayName(selected!)}?",
+          "Are you sure you want to move ${widget.anime.title} to ${_getDisplayName(selected)}?",
         ),
         actions: [
           TextButton(
@@ -128,34 +131,32 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       ),
     );
 
-    if (selected == null) return;
+    if (confirmed != true) return;
+    final success = await provider.addOrUpdateAnimeToList(
+      widget.anime.id,
+      selected,
+      widget.anime,
+      episode, // pass current anime snapshot
+    );
 
-    if (confirmed == true) {
-      final success = await provider.addOrUpdateAnimeToList(
-        widget.anime.id,
-        selected,
-        widget.anime, // pass current anime snapshot
+    if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${widget.anime.title} added to ${_getDisplayName(selected)}',
+          ),
+          backgroundColor: Colors.green,
+        ),
       );
 
-      if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${widget.anime.title} added to ${_getDisplayName(selected)}',
-            ),
-            backgroundColor: Colors.green,
-          ),
-        );
-
-        setState(() {}); // refresh UI if needed (e.g. hide "Add" button)
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to add to list'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      setState(() {}); // refresh UI if needed (e.g. hide "Add" button)
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Failed to add to list'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -316,8 +317,11 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               // Status / Add button – now using fresh data
                               if (displayAnime.inList)
                                 TextButton(
-                                  onPressed:
-                                      _showAddToListMenu, // can be used later for status change
+                                  onPressed: () {
+                                    _showAddToListMenu(
+                                      displayAnime.numEpisodesWatched!,
+                                    );
+                                  }, // can be used later for status change
                                   child: Text(
                                     displayAnime.displayListName,
                                     style: TextStyle(
@@ -338,24 +342,29 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                 ElevatedButton.icon(
                                   icon: const Icon(Icons.add),
                                   label: const Text('Add to List'),
-                                  onPressed: _showAddToListMenu,
+                                  onPressed: () {
+                                    _showAddToListMenu(0);
+                                  },
                                 ),
 
                               // Episode input
-                              TextField(
-                                keyboardType: TextInputType.number,
-                                controller: controller,
-                                decoration: const InputDecoration(
-                                  hintText: "Enter episode number",
+                              if (displayAnime.inList)
+                                TextField(
+                                  keyboardType: TextInputType.number,
+                                  controller: controller,
+                                  decoration: const InputDecoration(
+                                    hintText: "Enter episode number",
+                                  ),
+                                  onSubmitted: (value) {
+                                    setState(() {
+                                      currentAnimeEpisode = value;
+                                    });
+                                    _incrementEpisodeAndPop(
+                                      int.tryParse(value),
+                                    );
+                                    controller.clear();
+                                  },
                                 ),
-                                onSubmitted: (value) {
-                                  setState(() {
-                                    currentAnimeEpisode = value;
-                                  });
-                                  _incrementEpisodeAndPop(int.tryParse(value));
-                                  controller.clear();
-                                },
-                              ),
 
                               // Score (placeholder)
                               Text(
@@ -368,7 +377,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
                               // Episodes watched / total – already using Consumer, but can simplify
                               Text(
-                                "${displayAnime.numEpisodesWatched ?? "?"} / ${displayAnime.numTotalEpisodes ?? '?'}",
+                                "${displayAnime.numEpisodesWatched ?? "?"} / ${displayAnime.numTotalEpisodes == null || displayAnime.numTotalEpisodes == 0 ? "?" : displayAnime.numTotalEpisodes}",
                                 style: TextStyle(
                                   fontSize:
                                       MediaQuery.sizeOf(context).width / 22,
