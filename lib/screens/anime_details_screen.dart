@@ -63,6 +63,16 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
+  String _getDisplayName(AnimeListStatus status) {
+    return switch (status) {
+      AnimeListStatus.watching => 'Watching',
+      AnimeListStatus.plan_to_watch => 'Plan to Watch',
+      AnimeListStatus.completed => 'Completed',
+      AnimeListStatus.on_hold => 'On Hold',
+      AnimeListStatus.dropped => 'Dropped',
+    };
+  }
+
   // Add this method in _AnimeDetailsScreenState
   Future<void> _showAddToListMenu() async {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
@@ -98,33 +108,54 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         ),
       ],
     );
-
-    if (selected == null) return; // user canceled
-
-    final success = await provider.addOrUpdateAnimeToList(
-      widget.anime.id,
-      selected,
-      widget.anime, // pass current anime snapshot
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text("Move to ${_getDisplayName(selected!)}?"),
+        content: Text(
+          "Are you sure you want to move ${widget.anime.title} to ${_getDisplayName(selected!)}?",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text("No"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text("Yes", style: TextStyle(color: Colors.green)),
+          ),
+        ],
+      ),
     );
 
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Added to ${selected.name.replaceAll('_', ' ').toUpperCase()}!',
-          ),
-          backgroundColor: Colors.green,
-        ),
+    if (selected == null) return;
+
+    if (confirmed == true) {
+      final success = await provider.addOrUpdateAnimeToList(
+        widget.anime.id,
+        selected,
+        widget.anime, // pass current anime snapshot
       );
 
-      setState(() {}); // refresh UI if needed (e.g. hide "Add" button)
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to add to list'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${widget.anime.title} added to ${_getDisplayName(selected)}',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+
+        setState(() {}); // refresh UI if needed (e.g. hide "Add" button)
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to add to list'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
@@ -286,7 +317,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               if (displayAnime.inList)
                                 TextButton(
                                   onPressed:
-                                      () {}, // can be used later for status change
+                                      _showAddToListMenu, // can be used later for status change
                                   child: Text(
                                     displayAnime.displayListName,
                                     style: TextStyle(
