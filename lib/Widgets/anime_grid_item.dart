@@ -156,9 +156,8 @@ class AnimeGridItem extends StatelessWidget {
 
                                 child: Text(
                                   anime.currentList == "completed"
-                                      ? "${anime.numTotalEpisodes} / ${anime.numTotalEpisodes}"
-                                      : "${anime.numEpisodesWatched} / ${anime.numTotalEpisodes ?? "?"}",
-
+                                      ? "${anime.numTotalEpisodes ?? "?"} / ${anime.numTotalEpisodes ?? "?"}"
+                                      : "${anime.numEpisodesWatched ?? 0} / ${anime.numTotalEpisodes == null || anime.numTotalEpisodes == 0 ? "?" : anime.numTotalEpisodes}",
                                   style: const TextStyle(
                                     color: Color.fromARGB(255, 255, 255, 255),
                                     fontSize: 35,
