@@ -1,5 +1,4 @@
 import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
@@ -42,7 +41,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
   AnimeListStatus? _parseAnimeCategory(String category) {
     final lower = category.toLowerCase().trim();
-
     switch (lower) {
       case 'watching':
         return AnimeListStatus.watching;
@@ -77,9 +75,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   Future<void> _showAddToListMenu(int episode) async {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
 
-    final selected = await showMenu<AnimeListStatus?>(
+    final selected = await showMenu<AnimeListStatus>(
       context: context,
-      position: RelativeRect.fromLTRB(
+      position: const RelativeRect.fromLTRB(
         100,
         100,
         0,
@@ -108,13 +106,14 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         ),
       ],
     );
+
     if (selected == null) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: true,
       builder: (dialogContext) => AlertDialog(
-        title: Text("Move to ${_getDisplayName(selected!)}?"),
+        title: Text("Move to ${_getDisplayName(selected)}?"),
         content: Text(
           "Are you sure you want to move ${widget.anime.title} to ${_getDisplayName(selected)}?",
         ),
@@ -132,6 +131,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     );
 
     if (confirmed != true) return;
+
     final success = await provider.addOrUpdateAnimeToList(
       widget.anime.id,
       selected,
@@ -148,7 +148,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
           backgroundColor: Colors.green,
         ),
       );
-
       setState(() {}); // refresh UI if needed (e.g. hide "Add" button)
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -175,7 +174,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       // Quick visual feedback in details screen
       setState(
         () {},
-      ); // if you show episodes directly from widget.anime → refresh UI
+      );
+      // if you show episodes directly from widget.anime → refresh UI
       // or better: show snackbar
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -197,7 +197,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
   Future<List<Character>> _fetchCharacters(int animeId) async {
     final url = Uri.parse('https://api.jikan.moe/v4/anime/$animeId/characters');
-
     final response = await http.get(url);
 
     if (response.statusCode == 200) {
@@ -285,27 +284,106 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                     ),
                   ),
                 ),
-
-                // Image + info row
+                // Image + info row ────────────────────────────────────────────────
                 SizedBox(
                   height: MediaQuery.sizeOf(context).height / 3,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Image
-                      Padding(
-                        padding: const EdgeInsets.all(6),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.network(
-                            displayAnime.mainPicture?['large'] as String? ?? '',
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Icon(Icons.image_not_supported),
-                          ),
+                      // Image with tappable score badge
+                      Expanded(
+                        child: Stack(
+                          clipBehavior: Clip.hardEdge,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(6),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.network(
+                                  displayAnime.mainPicture?['large']
+                                          as String? ??
+                                      '',
+                                  fit: BoxFit.cover,
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      const Icon(Icons.image_not_supported),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              top:
+                                  6, // Changed from 8 to 6 to align with image padding
+                              left:
+                                  6, // Changed from 10 to 6 to align with image padding
+                              child: Material(
+                                color: Colors.transparent,
+                                elevation: 2,
+                                child: InkWell(
+                                  borderRadius: const BorderRadius.only(
+                                    topLeft: Radius.circular(
+                                      10,
+                                    ), // Changed from 15 to 10 to match image borderRadius
+                                    bottomRight: Radius.circular(8),
+                                  ),
+                                  splashColor: Colors.white.withValues(
+                                    alpha: 0.5,
+                                  ),
+                                  highlightColor: Colors.white.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                  onTap: () {
+                                    // ← Change score logic here!!
+                                    print(
+                                      "Score tapped: ${displayAnime.score ?? '-'}",
+                                    );
+                                    // You can show dialog, update score via provider, etc.
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    decoration: const BoxDecoration(
+                                      color: Color.fromARGB(
+                                        180,
+                                        33,
+                                        149,
+                                        243,
+                                      ),
+                                      borderRadius: BorderRadius.only(
+                                        topLeft: Radius.circular(
+                                          10,
+                                        ), // Changed from topRight to topLeft and from 12 to 10
+                                        bottomRight: Radius.circular(8),
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black26,
+                                          blurRadius: 4,
+                                          offset: Offset(1, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Text(
+                                      displayAnime.score != null &&
+                                              displayAnime.score != 0
+                                          ? "${displayAnime.score}"
+                                          : "-",
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 20,
+                                        fontStyle: FontStyle.italic,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-
                       // Right column
                       Expanded(
                         child: Padding(
