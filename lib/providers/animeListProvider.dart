@@ -636,4 +636,85 @@ class Animelistprovider extends ChangeNotifier {
         ) ??
         false; // default to false if dialog dismissed
   }
+
+  Future<int?> scoreAnime(
+    BuildContext context,
+    category,
+    animeScore,
+  ) async {
+    int? selectedScore;
+
+    debugPrint(category);
+
+    if (category != "Completed") {
+      debugPrint("$category");
+      return animeScore;
+    } else if (category == "Completed") {
+      selectedScore = await showDialog<int>(
+        context: context,
+        barrierDismissible: true,
+        builder: (pickerContext) {
+          return AlertDialog(
+            title: const Text('Your Score (1–10)'),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 250, // enough for 10 thin buttons + some padding
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(10, (index) {
+                  final scoreValue = index + 1;
+
+                  final button = Material(
+                    color: Colors.grey[800], // dark grey background
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.pop(pickerContext, scoreValue);
+                      },
+                      child: SizedBox(
+                        height:
+                            MediaQuery.sizeOf(context).height /
+                            38, // thin height
+                        child: Center(
+                          child: Text(
+                            '$scoreValue',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+
+                  // Add divider after every button except the last one
+                  if (index < 9) {
+                    return Column(
+                      children: [
+                        button,
+                        const Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Colors.white,
+                        ),
+                      ],
+                    );
+                  }
+
+                  return button;
+                }),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(pickerContext),
+                child: const Text('Cancel'),
+              ),
+            ],
+          );
+        },
+      );
+    }
+  }
 }

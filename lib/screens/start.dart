@@ -29,14 +29,13 @@ class _StartScreenState extends State<StartScreen> {
     if (loggedIn) {
       // Pre-load lists (only if empty to avoid unnecessary calls)
       await Future.wait([
-        if (provider.watching.isEmpty)
-          provider.getList(AnimeListStatus.watching),
-        if (provider.planToWatch.isEmpty)
-          provider.getList(AnimeListStatus.plan_to_watch),
-        if (provider.completed.isEmpty)
-          provider.getList(AnimeListStatus.completed),
-        if (provider.onHold.isEmpty) provider.getList(AnimeListStatus.on_hold),
-        if (provider.dropped.isEmpty) provider.getList(AnimeListStatus.dropped),
+        provider.getList(AnimeListStatus.watching),
+
+        provider.getList(AnimeListStatus.plan_to_watch),
+
+        provider.getList(AnimeListStatus.completed),
+        provider.getList(AnimeListStatus.on_hold),
+        provider.getList(AnimeListStatus.dropped),
       ]);
 
       if (mounted) {

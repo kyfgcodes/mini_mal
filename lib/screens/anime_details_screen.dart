@@ -333,6 +333,14 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     alpha: 0.3,
                                   ),
                                   onTap: () {
+                                    debugPrint(displayAnime.displayListName);
+                                    provider.scoreAnime(
+                                      context,
+                                      displayAnime.displayListName,
+                                      widget.anime.score,
+                                    );
+
+                                    // Isolate score function and return to incrementepisode if currentList is not Completed
                                     // ← Change score logic here!!
                                     print(
                                       "Score tapped: ${displayAnime.score ?? '-'}",

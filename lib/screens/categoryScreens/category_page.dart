@@ -49,11 +49,11 @@ class _CategoryPageState extends State<CategoryPage> {
             content: const Text('Are you sure you want to log out?'),
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(context).pop(false), // Cancel
+                onPressed: () => Navigator.of(context).pop(false),
                 child: const Text('Cancel'),
               ),
               TextButton(
-                onPressed: () => Navigator.of(context).pop(true), // Confirm
+                onPressed: () => Navigator.of(context).pop(true),
                 child: const Text(
                   'Log Out',
                   style: TextStyle(color: Colors.red),
@@ -62,7 +62,7 @@ class _CategoryPageState extends State<CategoryPage> {
             ],
           ),
         ) ??
-        false; // default to false if dialog dismissed
+        false;
   }
 
   @override
@@ -79,11 +79,9 @@ class _CategoryPageState extends State<CategoryPage> {
         (cat) => cat['route'] == widget.currentRoute,
       );
       if (currentIndex > 0 && _tabScrollController.hasClients) {
-        // ~120–140 px per button is a rough average; tune this number
         final targetOffset =
             currentIndex * MediaQuery.sizeOf(context).width / 1.9 -
-            MediaQuery.sizeOf(context).width /
-                3.5; // offset - some padding to center it a bit
+            MediaQuery.sizeOf(context).width / 3.5;
         _tabScrollController.jumpTo(
           targetOffset.clamp(
             0.0,
@@ -106,7 +104,6 @@ class _CategoryPageState extends State<CategoryPage> {
             onPressed: () => Scaffold.of(context).openDrawer(),
           ),
         ),
-
         backgroundColor: const Color(0xFF0D1117),
         title: SizedBox(
           height: 60,
@@ -123,7 +120,6 @@ class _CategoryPageState extends State<CategoryPage> {
                   final cat = categories[index];
                   final isCurrent = cat['route'] == widget.currentRoute;
 
-                  // Get count directly from provider
                   final int count = switch (cat['route']!) {
                     '/watching' => provider.watching.length,
                     '/plantowatch' => provider.planToWatch.length,
@@ -184,7 +180,6 @@ class _CategoryPageState extends State<CategoryPage> {
       ),
       backgroundColor: const Color(0xFF0D1117),
 
-      //Drawer to open Settings
       drawer: Drawer(
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.zero,
@@ -194,10 +189,7 @@ class _CategoryPageState extends State<CategoryPage> {
         child: ListView(
           children: [
             ListTile(
-              leading: const Icon(
-                Icons.arrow_forward,
-                color: Colors.white,
-              ),
+              leading: const Icon(Icons.arrow_forward, color: Colors.white),
               title: Text(
                 "Switch to Manga",
                 style: TextStyle(
@@ -208,10 +200,7 @@ class _CategoryPageState extends State<CategoryPage> {
               onTap: () {},
             ),
             ListTile(
-              leading: const Icon(
-                Icons.search,
-                color: Colors.white,
-              ),
+              leading: const Icon(Icons.search, color: Colors.white),
               title: const Text(
                 "Search",
                 style: TextStyle(color: Colors.white),
@@ -220,17 +209,12 @@ class _CategoryPageState extends State<CategoryPage> {
                 Navigator.pop(context);
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (ctx) => searchScreen(),
-                  ),
+                  MaterialPageRoute(builder: (ctx) => searchScreen()),
                 );
               },
             ),
             ListTile(
-              leading: const Icon(
-                Icons.logout,
-                color: Colors.white,
-              ),
+              leading: const Icon(Icons.logout, color: Colors.white),
               title: const Text(
                 "Log Out",
                 style: TextStyle(color: Colors.white),
@@ -243,17 +227,15 @@ class _CategoryPageState extends State<CategoryPage> {
                     context,
                     listen: false,
                   );
-                  await provider
-                      .logout(); // your method that clears tokens and lists
+                  await provider.logout();
 
                   if (context.mounted) {
                     Navigator.pushNamedAndRemoveUntil(
                       context,
                       '/start',
-                      (route) => false, // clear the entire navigation stack
+                      (route) => false,
                     );
 
-                    // Optional: show a quick message
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Logged out successfully')),
                     );
@@ -266,7 +248,7 @@ class _CategoryPageState extends State<CategoryPage> {
       ),
 
       body: PageStorage(
-        bucket: categoryPageBucket, // shared bucket → scroll position preserved
+        bucket: categoryPageBucket,
         child: Consumer<Animelistprovider>(
           builder: (context, provider, child) {
             final animeList = widget.animeListGetter(provider);
@@ -275,111 +257,127 @@ class _CategoryPageState extends State<CategoryPage> {
               return const Center(child: CircularProgressIndicator());
             }
 
-            return ListView(
-              key: PageStorageKey<String>(
-                'category_content_${widget.currentRoute}',
-              ),
-              padding: const EdgeInsets.all(24),
-              children: animeList.map((anime) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  child: Dismissible(
-                    key: ValueKey(anime.id),
-                    direction: DismissDirection.endToStart,
-                    onDismissed: (direction) async {
-                      //The action taken from swiping
-
-                      final provider = Provider.of<Animelistprovider>(
-                        context,
-                        listen: false,
-                      );
-                      await provider.removeAnime(anime, widget.loadStatus);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              "${anime.title} removed from ${widget.currentLabel}",
-                            ),
-                            duration: const Duration(seconds: 3),
-                          ),
+            return RefreshIndicator(
+              onRefresh: () async {
+                try {
+                  await provider.getList(widget.loadStatus);
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text("Refresh failed: ${e.toString()}"),
+                        backgroundColor: Colors.redAccent,
+                      ),
+                    );
+                  }
+                }
+              },
+              color: Colors.blueAccent,
+              backgroundColor: const Color(0xFF161B22),
+              child: ListView(
+                key: PageStorageKey<String>(
+                  'category_content_${widget.currentRoute}',
+                ),
+                padding: const EdgeInsets.all(24),
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: animeList.map((anime) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 20),
+                    child: Dismissible(
+                      key: ValueKey(anime.id),
+                      direction: DismissDirection.endToStart,
+                      onDismissed: (direction) async {
+                        final provider = Provider.of<Animelistprovider>(
+                          context,
+                          listen: false,
                         );
-                      }
-                    },
-                    background: ClipRRect(
-                      borderRadius: BorderRadiusGeometry.circular(14),
-                      child: Container(
-                        color: Colors.redAccent,
-                        alignment: Alignment.centerRight,
-                        padding: const EdgeInsets.only(right: 24),
-                        child: const Icon(
-                          Icons.delete,
-                          color: Colors.white,
-                          size: 32,
+                        await provider.removeAnime(anime, widget.loadStatus);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                "${anime.title} removed from ${widget.currentLabel}",
+                              ),
+                              duration: const Duration(seconds: 3),
+                            ),
+                          );
+                        }
+                      },
+                      background: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          color: Colors.redAccent,
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 24),
+                          child: const Icon(
+                            Icons.delete,
+                            color: Colors.white,
+                            size: 32,
+                          ),
                         ),
                       ),
-                    ),
-                    confirmDismiss: (DismissDirection direction) async {
-                      if (direction == DismissDirection.endToStart) {
-                        final bool? confirmed = await showDialog<bool>(
-                          context: context,
-                          barrierDismissible: true,
-                          builder: (BuildContext dialogContext) {
-                            return AlertDialog(
-                              title: const Text("Remove Anime?"),
-                              content: Text(
-                                "Are you sure you want to remove\n${anime.title}\nfrom ${widget.currentLabel}?",
-                                textAlign: TextAlign.center,
-                              ),
-                              actionsAlignment: MainAxisAlignment.spaceEvenly,
-                              actions: [
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.of(dialogContext).pop(false),
-                                  child: const Text(
-                                    "Cancel",
-                                    style: TextStyle(color: Colors.grey),
-                                  ),
+                      confirmDismiss: (direction) async {
+                        if (direction == DismissDirection.endToStart) {
+                          final bool? confirmed = await showDialog<bool>(
+                            context: context,
+                            barrierDismissible: true,
+                            builder: (BuildContext dialogContext) {
+                              return AlertDialog(
+                                title: const Text("Remove Anime?"),
+                                content: Text(
+                                  "Are you sure you want to remove\n${anime.title}\nfrom ${widget.currentLabel}?",
+                                  textAlign: TextAlign.center,
                                 ),
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.of(dialogContext).pop(true),
-                                  child: const Text(
-                                    "Remove",
-                                    style: TextStyle(color: Colors.redAccent),
+                                actionsAlignment: MainAxisAlignment.spaceEvenly,
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(dialogContext).pop(false),
+                                    child: const Text(
+                                      "Cancel",
+                                      style: TextStyle(color: Colors.grey),
+                                    ),
                                   ),
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                        return confirmed == true;
-                      }
-                      return false;
-                    },
-
-                    child: AnimeGridItem(
-                      anime: anime,
-                      onTap: () async {
-                        final synopsis = await provider.fetchSynopsis(
-                          anime.id,
-                        );
-                        if (!context.mounted) return;
-
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => AnimeDetailsScreen(
-                              anime: anime,
-                              synopsis: synopsis!,
-                              animeCategory: widget.currentLabel,
-                            ),
-                          ),
-                        );
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(dialogContext).pop(true),
+                                    child: const Text(
+                                      "Remove",
+                                      style: TextStyle(color: Colors.redAccent),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          );
+                          return confirmed == true;
+                        }
+                        return false;
                       },
+                      child: AnimeGridItem(
+                        anime: anime,
+                        onTap: () async {
+                          final synopsis = await provider.fetchSynopsis(
+                            anime.id,
+                          );
+                          if (!context.mounted) return;
+
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => AnimeDetailsScreen(
+                                anime: anime,
+                                synopsis: synopsis!,
+                                animeCategory: widget.currentLabel,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             );
           },
         ),
