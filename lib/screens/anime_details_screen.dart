@@ -71,39 +71,24 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     };
   }
 
-  // Add this method in _AnimeDetailsScreenState
   Future<void> _showAddToListMenu(int episode) async {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
 
     final selected = await showMenu<AnimeListStatus>(
       context: context,
-      position: const RelativeRect.fromLTRB(
-        100,
-        100,
-        0,
-        0,
-      ), // adjust position as needed
-      items: [
-        const PopupMenuItem(
-          value: AnimeListStatus.watching,
-          child: Text('Watching'),
-        ),
-        const PopupMenuItem(
+      position: const RelativeRect.fromLTRB(100, 100, 0, 0),
+      items: const [
+        PopupMenuItem(value: AnimeListStatus.watching, child: Text('Watching')),
+        PopupMenuItem(
           value: AnimeListStatus.plan_to_watch,
           child: Text('Plan to Watch'),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: AnimeListStatus.completed,
           child: Text('Completed'),
         ),
-        const PopupMenuItem(
-          value: AnimeListStatus.on_hold,
-          child: Text('On Hold'),
-        ),
-        const PopupMenuItem(
-          value: AnimeListStatus.dropped,
-          child: Text('Dropped'),
-        ),
+        PopupMenuItem(value: AnimeListStatus.on_hold, child: Text('On Hold')),
+        PopupMenuItem(value: AnimeListStatus.dropped, child: Text('Dropped')),
       ],
     );
 
@@ -136,10 +121,10 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       widget.anime.id,
       selected,
       widget.anime,
-      episode, // pass current anime snapshot
+      episode,
     );
 
-    if (success) {
+    if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -148,8 +133,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
           backgroundColor: Colors.green,
         ),
       );
-      setState(() {}); // refresh UI if needed (e.g. hide "Add" button)
-    } else {
+      setState(() {});
+    } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Failed to add to list'),
@@ -161,31 +146,38 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
   Future<void> _incrementEpisodeAndPop(int? episodeNumber) async {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
-    final status = _parseAnimeCategory(widget.animeCategory);
+
+    // Get the LATEST status from provider instead of using widget.animeCategory
+    final currentAnime = provider.getAnimeById(widget.anime.id) ?? widget.anime;
+    final status = _parseAnimeCategory(
+      currentAnime.currentList!,
+    ); // ← Key change
+
+    if (status == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Could not determine current status")),
+        );
+      }
+      return;
+    }
 
     final success = await provider.incrementEpisodeForAnime(
       widget.anime.id,
-      status!,
-      int.tryParse(controller.text),
+      status, // ← Now always uses latest status
+      episodeNumber,
       context,
     );
 
-    if (success) {
-      // Quick visual feedback in details screen
-      setState(
-        () {},
-      );
-      // if you show episodes directly from widget.anime → refresh UI
-      // or better: show snackbar
+    if (success && mounted) {
+      setState(() {}); // Force Consumer to rebuild with fresh data
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            "${widget.anime.title} episode updated!",
-          ),
+          content: Text("${widget.anime.title} episode updated!"),
           backgroundColor: Colors.green.shade700,
         ),
       );
-    } else {
+    } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Failed to update episode"),
@@ -212,10 +204,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   }
 
   Future<void> _navigateToCharacters() async {
-    final animeId = widget.anime.id; // adjust to your real field
+    final animeId = widget.anime.id;
 
     try {
-      // Show overlay loading while fetching (optional but nice UX)
       showDialog(
         context: context,
         barrierDismissible: false,
@@ -224,14 +215,12 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
       final characters = await _fetchCharacters(animeId);
 
-      // Close loading dialog
       if (mounted && Navigator.canPop(context)) {
         Navigator.pop(context);
       }
 
       if (!mounted) return;
 
-      // Now navigate with already loaded data
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -242,7 +231,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         ),
       );
     } catch (e) {
-      // Close loading if open
       if (mounted && Navigator.canPop(context)) {
         Navigator.pop(context);
       }
@@ -259,7 +247,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   Widget build(BuildContext context) {
     return Consumer<Animelistprovider>(
       builder: (context, provider, child) {
-        // This is the key line – always prefer the latest version from provider
+        // Always use the latest version from provider
         final displayAnime =
             provider.getAnimeById(widget.anime.id) ?? widget.anime;
 
@@ -284,7 +272,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                     ),
                   ),
                 ),
-                // Image + info row ────────────────────────────────────────────────
+
+                // Image + Info Row
                 SizedBox(
                   height: MediaQuery.sizeOf(context).height / 3,
                   child: Row(
@@ -311,19 +300,16 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                 ),
                               ),
                             ),
+                            // Score Badge - UNCHANGED as per your request
                             Positioned(
-                              top:
-                                  6, // Changed from 8 to 6 to align with image padding
-                              left:
-                                  6, // Changed from 10 to 6 to align with image padding
+                              top: 6,
+                              left: 6,
                               child: Material(
                                 color: Colors.transparent,
                                 elevation: 2,
                                 child: InkWell(
                                   borderRadius: const BorderRadius.only(
-                                    topLeft: Radius.circular(
-                                      10,
-                                    ), // Changed from 15 to 10 to match image borderRadius
+                                    topLeft: Radius.circular(10),
                                     bottomRight: Radius.circular(8),
                                   ),
                                   splashColor: Colors.white.withValues(
@@ -332,20 +318,44 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   highlightColor: Colors.white.withValues(
                                     alpha: 0.3,
                                   ),
-                                  onTap: () {
-                                    debugPrint(displayAnime.displayListName);
-                                    provider.scoreAnime(
+                                  onTap: () async {
+                                    final provider =
+                                        Provider.of<Animelistprovider>(
+                                          context,
+                                          listen: false,
+                                        );
+                                    final currentAnime =
+                                        provider.getAnimeById(
+                                          widget.anime.id,
+                                        ) ??
+                                        widget.anime;
+                                    final status = _parseAnimeCategory(
+                                      currentAnime.currentList!,
+                                    );
+                                    if (status == null) return;
+
+                                    // This now forces the score picker to show
+                                    final newScore = await provider.scoreAnime(
                                       context,
-                                      displayAnime.displayListName,
-                                      widget.anime.score,
+                                      status,
+                                      currentAnime, // Use fresh data from provider
+                                      forceShowPicker: true,
                                     );
 
-                                    // Isolate score function and return to incrementepisode if currentList is not Completed
-                                    // ← Change score logic here!!
-                                    print(
-                                      "Score tapped: ${displayAnime.score ?? '-'}",
-                                    );
-                                    // You can show dialog, update score via provider, etc.
+                                    // Optional feedback
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            newScore != null
+                                                ? 'Score updated'
+                                                : "Cancelled",
+                                          ),
+                                        ),
+                                      );
+                                    }
                                   },
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
@@ -353,16 +363,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       vertical: 6,
                                     ),
                                     decoration: const BoxDecoration(
-                                      color: Color.fromARGB(
-                                        180,
-                                        33,
-                                        149,
-                                        243,
-                                      ),
+                                      color: Color.fromARGB(180, 33, 149, 243),
                                       borderRadius: BorderRadius.only(
-                                        topLeft: Radius.circular(
-                                          10,
-                                        ), // Changed from topRight to topLeft and from 12 to 10
+                                        topLeft: Radius.circular(10),
                                         bottomRight: Radius.circular(8),
                                       ),
                                       boxShadow: [
@@ -392,7 +395,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                           ],
                         ),
                       ),
-                      // Right column
+
+                      // Right Column
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
@@ -400,14 +404,12 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Status / Add button – now using fresh data
+                              // Status / Add button
                               if (displayAnime.inList)
                                 TextButton(
-                                  onPressed: () {
-                                    _showAddToListMenu(
-                                      displayAnime.numEpisodesWatched!,
-                                    );
-                                  }, // can be used later for status change
+                                  onPressed: () => _showAddToListMenu(
+                                    displayAnime.numEpisodesWatched ?? 0,
+                                  ),
                                   child: Text(
                                     displayAnime.displayListName,
                                     style: TextStyle(
@@ -428,9 +430,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                 ElevatedButton.icon(
                                   icon: const Icon(Icons.add),
                                   label: const Text('Add to List'),
-                                  onPressed: () {
-                                    _showAddToListMenu(0);
-                                  },
+                                  onPressed: () => _showAddToListMenu(0),
                                 ),
 
                               // Episode input
@@ -442,17 +442,15 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     hintText: "Enter episode number",
                                   ),
                                   onSubmitted: (value) {
-                                    setState(() {
-                                      currentAnimeEpisode = value;
-                                    });
-                                    _incrementEpisodeAndPop(
-                                      int.tryParse(value),
-                                    );
+                                    final ep = int.tryParse(value);
+                                    if (ep != null) {
+                                      _incrementEpisodeAndPop(ep);
+                                    }
                                     controller.clear();
                                   },
                                 ),
 
-                              // Score (placeholder)
+                              // Score placeholder (kept exactly as you had it)
                               Text(
                                 "Score: 8.7",
                                 style: TextStyle(
@@ -461,7 +459,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                 ),
                               ),
 
-                              // Episodes watched / total – already using Consumer, but can simplify
+                              // Episodes watched / total
                               Text(
                                 "${displayAnime.numEpisodesWatched ?? "?"} / ${displayAnime.numTotalEpisodes == null || displayAnime.numTotalEpisodes == 0 ? "?" : displayAnime.numTotalEpisodes}",
                                 style: TextStyle(
@@ -477,19 +475,18 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                 ),
 
-                // Characters button
+                // Characters Button
                 SizedBox(
                   height: MediaQuery.sizeOf(context).height / 20,
                   width: MediaQuery.sizeOf(context).width / 2,
                   child: ElevatedButton(
                     onPressed: _navigateToCharacters,
-                    child: Row(
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.person),
-                        SizedBox(
-                          width: MediaQuery.sizeOf(context).width / 40,
-                        ),
-                        const Text("View Characters"),
+                        Icon(Icons.person),
+                        SizedBox(width: 8),
+                        Text("View Characters"),
                       ],
                     ),
                   ),

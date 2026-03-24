@@ -244,25 +244,7 @@ class Animelistprovider extends ChangeNotifier {
     final accessToken = await storage.read(key: 'access_token');
     if (accessToken == null) return false;
 
-    // Find the target list and anime
-    List<Anime> targetList;
-    switch (currentStatus) {
-      case AnimeListStatus.watching:
-        targetList = watching;
-        break;
-      case AnimeListStatus.plan_to_watch:
-        targetList = planToWatch;
-        break;
-      case AnimeListStatus.completed:
-        targetList = completed;
-        break;
-      case AnimeListStatus.on_hold:
-        targetList = onHold;
-        break;
-      case AnimeListStatus.dropped:
-        targetList = dropped;
-        break;
-    }
+    List<Anime> targetList = _getListByStatus(currentStatus);
 
     final index = targetList.indexWhere((a) => a.id == animeId);
     if (index == -1) {
@@ -272,45 +254,49 @@ class Animelistprovider extends ChangeNotifier {
 
     final anime = targetList[index];
     final newWatched = newEpisode ?? 0;
+    final totalEp = anime.numTotalEpisodes ?? 0;
 
     final url = Uri.parse(
       'https://api.myanimelist.net/v2/anime/$animeId/my_list_status',
     );
 
     try {
-      // Step 1: Update episodes on API
-      var body = 'num_watched_episodes=$newWatched';
+      bool shouldMoveToWatching = false;
+      bool shouldMoveToPlanToWatch = false;
+      bool shouldMoveToCompleted = false;
+      int? selectedScore;
 
+      final wouldBeCompleted = totalEp > 0 && newWatched >= totalEp;
+      final wouldMoveToPlanToWatch =
+          newWatched == 0 && currentStatus == AnimeListStatus.watching;
+      final wouldMoveToWatching =
+          newWatched > 0 && currentStatus != AnimeListStatus.watching;
+
+      // Step 1: Update episode count first
       final response = await http.patch(
         url,
         headers: {
           'Authorization': 'Bearer $accessToken',
           'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body: body,
+        body: 'num_watched_episodes=$newWatched',
       );
 
       if (response.statusCode != 200) {
         debugPrint(
-          "Episode update failed: ${response.statusCode} ${response.body}",
+          "Initial episode update failed: ${response.statusCode} ${response.body}",
         );
         return false;
       }
 
-      // Step 2: Check if this completes the anime
-      bool shouldMoveToCompleted = false;
-      int? selectedScore;
-
-      final totalEp = anime.numTotalEpisodes ?? 0;
-      final wouldBeCompleted = totalEp > 0 && newWatched >= totalEp;
-
+      // Step 2: Handle confirmations
       if (wouldBeCompleted) {
         await WidgetsBinding.instance.endOfFrame;
 
         final confirmed = await showDialog<bool>(
           context: context,
           barrierDismissible: true,
-          builder: (dialogContext) => AlertDialog(
+          builder: (ctx) => AlertDialog(
             title: const Text("Mark as Completed?"),
             content: Text(
               "You've watched all ${anime.numTotalEpisodes} episodes of ${anime.title}.\n"
@@ -318,11 +304,11 @@ class Animelistprovider extends ChangeNotifier {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
+                onPressed: () => Navigator.pop(ctx, false),
                 child: const Text("No"),
               ),
               TextButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
+                onPressed: () => Navigator.pop(ctx, true),
                 child: const Text("Yes", style: TextStyle(color: Colors.green)),
               ),
             ],
@@ -331,23 +317,23 @@ class Animelistprovider extends ChangeNotifier {
 
         shouldMoveToCompleted = confirmed == true;
 
-        // If user wants to complete → ask about scoring
         if (shouldMoveToCompleted) {
+          // === Ask if user wants to score ===
           final bool? wantToScore = await showDialog<bool>(
             context: context,
             barrierDismissible: true,
-            builder: (scoreContext) => AlertDialog(
+            builder: (ctx) => AlertDialog(
               title: const Text('Score this anime?'),
               content: const Text(
                 'Do you want to rate it now before marking as Completed?',
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(scoreContext, false),
+                  onPressed: () => Navigator.pop(ctx, false),
                   child: const Text('No'),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.pop(scoreContext, true),
+                  onPressed: () => Navigator.pop(ctx, true),
                   child: const Text('Yes'),
                 ),
               ],
@@ -355,86 +341,74 @@ class Animelistprovider extends ChangeNotifier {
           );
 
           if (wantToScore == true) {
-            // Show vertical list of thin grey buttons with white dividers
-            selectedScore = await showDialog<int>(
-              context: context,
-              barrierDismissible: true,
-              builder: (pickerContext) {
-                return AlertDialog(
-                  title: const Text('Your Score (1–10)'),
-                  content: SizedBox(
-                    width: double.maxFinite,
-                    height: 310, // enough for 10 thin buttons + some padding
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: List.generate(10, (index) {
-                        final scoreValue = index + 1;
-
-                        final button = Material(
-                          color: Colors.grey[800], // dark grey background
-                          child: InkWell(
-                            onTap: () {
-                              Navigator.pop(pickerContext, scoreValue);
-                            },
-                            child: SizedBox(
-                              height:
-                                  MediaQuery.sizeOf(context).height /
-                                  30, // thin height
-                              child: Center(
-                                child: Text(
-                                  '$scoreValue',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-
-                        // Add divider after every button except the last one
-                        if (index < 9) {
-                          return Column(
-                            children: [
-                              button,
-                              const Divider(
-                                height: 1,
-                                thickness: 1,
-                                color: Colors.white,
-                              ),
-                            ],
-                          );
-                        }
-
-                        return button;
-                      }),
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(pickerContext),
-                      child: const Text('Cancel'),
-                    ),
-                  ],
-                );
-              },
+            // Use your scoreAnime function — it will only show the picker
+            selectedScore = await scoreAnime(
+              context,
+              currentStatus,
+              anime,
+              forceShowPicker: true,
             );
           }
         }
+      } else if (wouldMoveToWatching) {
+        await WidgetsBinding.instance.endOfFrame;
+
+        final confirmed = await showDialog<bool>(
+          context: context,
+          barrierDismissible: true,
+          builder: (ctx) => AlertDialog(
+            title: const Text("Move to Watching?"),
+            content: Text('Do you want to move "${anime.title}" to Watching?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text("No"),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text("Yes", style: TextStyle(color: Colors.green)),
+              ),
+            ],
+          ),
+        );
+        shouldMoveToWatching = confirmed == true;
+      } else if (wouldMoveToPlanToWatch) {
+        await WidgetsBinding.instance.endOfFrame;
+
+        final confirmed = await showDialog<bool>(
+          context: context,
+          barrierDismissible: true,
+          builder: (ctx) => AlertDialog(
+            title: const Text("Move to Plan to Watch?"),
+            content: const Text(
+              'Do you want to set this anime to "Plan to Watch"?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text("No"),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text("Yes", style: TextStyle(color: Colors.green)),
+              ),
+            ],
+          ),
+        );
+        shouldMoveToPlanToWatch = confirmed == true;
       }
 
-      // Step 3: Cap displayed watched episodes if over total
-      int displayedWatched = newWatched;
-      if (totalEp > 0 && newWatched > totalEp) {
-        displayedWatched = totalEp;
-      }
+      // Step 3: Second API call if changing status
+      String? newStatus;
+      if (shouldMoveToCompleted)
+        newStatus = 'completed';
+      else if (shouldMoveToWatching)
+        newStatus = 'watching';
+      else if (shouldMoveToPlanToWatch)
+        newStatus = 'plan_to_watch';
 
-      // Step 4: If completing → update API with status + optional score
-      if (shouldMoveToCompleted) {
-        var moveBody = 'num_watched_episodes=$newWatched&status=completed';
-
+      if (newStatus != null) {
+        var moveBody = 'num_watched_episodes=$newWatched&status=$newStatus';
         if (selectedScore != null) {
           moveBody += '&score=$selectedScore';
         }
@@ -449,59 +423,139 @@ class Animelistprovider extends ChangeNotifier {
         );
 
         if (moveResponse.statusCode != 200) {
-          debugPrint(
-            "Complete+score update failed: ${moveResponse.statusCode} ${moveResponse.body}",
-          );
-          shouldMoveToCompleted = false;
+          debugPrint("Status update failed: ${moveResponse.statusCode}");
         }
       }
 
-      // Step 5: Create updated local anime object
+      // Step 4: Prepare updated anime
+      final displayedWatched = (totalEp > 0 && newWatched > totalEp)
+          ? totalEp
+          : newWatched;
+
       final updatedAnime = Anime(
         id: anime.id,
         title: anime.title,
         mainPicture: anime.mainPicture,
         numEpisodesWatched: displayedWatched,
         numTotalEpisodes: anime.numTotalEpisodes,
-        score: selectedScore ?? anime.score, // use new score if set
-        currentList: shouldMoveToCompleted ? 'completed' : anime.currentList,
+        score: selectedScore ?? anime.score,
+        currentList: newStatus ?? anime.currentList,
         inList: true,
       );
 
-      // Step 6: Update local lists
+      // Step 5: Update local lists
       targetList.removeAt(index);
 
       if (shouldMoveToCompleted) {
         completed.insert(0, updatedAnime);
+      } else if (shouldMoveToWatching) {
+        watching.insert(0, updatedAnime);
+      } else if (shouldMoveToPlanToWatch) {
+        planToWatch.insert(0, updatedAnime);
       } else {
         targetList.insert(0, updatedAnime);
       }
 
       notifyListeners();
 
-      // Optional user feedback
+      // Feedback
       if (shouldMoveToCompleted) {
         String msg = 'Moved to Completed';
-        if (selectedScore != null) {
+        if (selectedScore != null && selectedScore != anime.score) {
           msg += ' • Scored $selectedScore ★';
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(msg)));
+      } else if (shouldMoveToWatching) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Moved to Watching')));
+      } else if (shouldMoveToPlanToWatch) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Moved to Plan to Watch')));
       }
-
-      debugPrint(
-        "${anime.title} → $newWatched (API) / $displayedWatched (local) eps | "
-        "${shouldMoveToCompleted ? 'Moved to Completed' : 'Stays in $currentStatus'} "
-        "${selectedScore != null ? '(score: $selectedScore)' : ''}",
-      );
 
       return true;
     } catch (e) {
-      debugPrint("Exception in incrementEpisode: $e");
+      debugPrint("Exception in incrementEpisodeForAnime: $e");
       return false;
     }
   }
+
+  // Helper methods (keep these in your class)
+  List<Anime> _getListByStatus(AnimeListStatus status) {
+    switch (status) {
+      case AnimeListStatus.watching:
+        return watching;
+      case AnimeListStatus.plan_to_watch:
+        return planToWatch;
+      case AnimeListStatus.completed:
+        return completed;
+      case AnimeListStatus.on_hold:
+        return onHold;
+      case AnimeListStatus.dropped:
+        return dropped;
+    }
+  }
+
+  // Future<int?> _showScorePicker(BuildContext context) async {
+  //   return await showDialog<int>(
+  //     context: context,
+  //     barrierDismissible: true,
+  //     builder: (ctx) => AlertDialog(
+  //       title: const Text('Your Score (1–10)'),
+  //       content: SizedBox(
+  //         width: double.maxFinite,
+  //         height: 315,
+  //         child: Column(
+  //           mainAxisSize: MainAxisSize.min,
+  //           children: List.generate(10, (index) {
+  //             final scoreValue = index + 1;
+  //             final button = Material(
+  //               color: Colors.grey[800],
+  //               child: InkWell(
+  //                 onTap: () => Navigator.pop(ctx, scoreValue),
+  //                 child: SizedBox(
+  //                   height: MediaQuery.sizeOf(context).height / 30,
+  //                   child: Center(
+  //                     child: Text(
+  //                       '$scoreValue',
+  //                       style: const TextStyle(
+  //                         color: Colors.white,
+  //                         fontSize: 20,
+  //                         fontWeight: FontWeight.w600,
+  //                       ),
+  //                     ),
+  //                   ),
+  //                 ),
+  //               ),
+  //             );
+  //             return index < 9
+  //                 ? Column(
+  //                     children: [
+  //                       button,
+  //                       const Divider(
+  //                         height: 1,
+  //                         thickness: 1,
+  //                         color: Colors.white,
+  //                       ),
+  //                     ],
+  //                   )
+  //                 : button;
+  //           }),
+  //         ),
+  //       ),
+  //       actions: [
+  //         TextButton(
+  //           onPressed: () => Navigator.pop(ctx),
+  //           child: const Text('Cancel'),
+  //         ),
+  //       ],
+  //     ),
+  //   );
+  // }
 
   Anime? getAnimeById(int id) {
     for (final list in [watching, planToWatch, completed, onHold, dropped]) {
@@ -639,82 +693,151 @@ class Animelistprovider extends ChangeNotifier {
 
   Future<int?> scoreAnime(
     BuildContext context,
-    category,
-    animeScore,
-  ) async {
-    int? selectedScore;
+    AnimeListStatus currentStatus,
+    Anime anime, {
+    bool forceShowPicker = false,
+  }) async {
+    // Always show picker if forceShowPicker is true, OR if it's in completed list
+    final bool shouldShowPicker =
+        forceShowPicker || anime.currentList == "completed";
 
-    debugPrint(category);
+    if (!shouldShowPicker) {
+      debugPrint("Score picker skipped - not completed and not forced");
+      return anime.score;
+    }
 
-    if (category != "Completed") {
-      debugPrint("$category");
-      return animeScore;
-    } else if (category == "Completed") {
-      selectedScore = await showDialog<int>(
-        context: context,
-        barrierDismissible: true,
-        builder: (pickerContext) {
-          return AlertDialog(
-            title: const Text('Your Score (1–10)'),
-            content: SizedBox(
-              width: double.maxFinite,
-              height: 250, // enough for 10 thin buttons + some padding
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(10, (index) {
-                  final scoreValue = index + 1;
+    // Find the anime in the list using the CURRENT status passed
+    List<Anime> targetList = _getListByStatus(currentStatus);
+    final index = targetList.indexWhere((a) => a.id == anime.id);
 
-                  final button = Material(
-                    color: Colors.grey[800], // dark grey background
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.pop(pickerContext, scoreValue);
-                      },
-                      child: SizedBox(
-                        height:
-                            MediaQuery.sizeOf(context).height /
-                            38, // thin height
-                        child: Center(
-                          child: Text(
-                            '$scoreValue',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
-                            ),
+    if (index == -1) {
+      debugPrint("Anime ${anime.id} not found in $currentStatus");
+      return anime.score;
+    }
+
+    // Show the picker
+    final selectedScore = await showDialog<int>(
+      context: context,
+      barrierDismissible: true,
+      builder: (pickerContext) {
+        return AlertDialog(
+          title: const Text('Your Score (1–10)'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 315,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: List.generate(10, (i) {
+                final scoreValue = i + 1;
+                final button = Material(
+                  color: Colors.grey[800],
+                  child: InkWell(
+                    onTap: () => Navigator.pop(pickerContext, scoreValue),
+                    child: SizedBox(
+                      height: MediaQuery.sizeOf(context).height / 30,
+                      child: Center(
+                        child: Text(
+                          '$scoreValue',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                     ),
-                  );
+                  ),
+                );
 
-                  // Add divider after every button except the last one
-                  if (index < 9) {
-                    return Column(
-                      children: [
-                        button,
-                        const Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: Colors.white,
-                        ),
-                      ],
-                    );
-                  }
-
-                  return button;
-                }),
-              ),
+                return i < 9
+                    ? Column(
+                        children: [
+                          button,
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: Colors.white,
+                          ),
+                        ],
+                      )
+                    : button;
+              }),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(pickerContext),
-                child: const Text('Cancel'),
-              ),
-            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(pickerContext),
+              child: const Text('Cancel'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (selectedScore == null) return anime.score;
+    if (selectedScore == anime.score) {
+      debugPrint("Score unchanged");
+      return anime.score;
+    }
+
+    // === Always update MAL when we have a new score (this was the missing part) ===
+    final accessToken = await storage.read(key: 'access_token');
+    if (accessToken != null) {
+      final url = Uri.parse(
+        'https://api.myanimelist.net/v2/anime/${anime.id}/my_list_status',
+      );
+
+      final body =
+          'status=completed'
+          '&num_watched_episodes=${anime.numEpisodesWatched ?? 0}'
+          '&score=$selectedScore';
+
+      try {
+        final response = await http.patch(
+          url,
+          headers: {
+            'Authorization': 'Bearer $accessToken',
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: body,
+        );
+
+        if (response.statusCode == 200) {
+          debugPrint("✅ Score successfully updated to $selectedScore on MAL");
+        } else {
+          debugPrint(
+            "Score update failed: ${response.statusCode} ${response.body}",
           );
-        },
+        }
+      } catch (e) {
+        debugPrint("Exception updating score: $e");
+      }
+    }
+
+    // Update local list (use the list from currentStatus)
+    final updatedAnime = Anime(
+      id: anime.id,
+      title: anime.title,
+      mainPicture: anime.mainPicture,
+      numEpisodesWatched: anime.numEpisodesWatched,
+      numTotalEpisodes: anime.numTotalEpisodes,
+      score: selectedScore,
+      currentList: "completed", // force it to completed
+      inList: true,
+    );
+
+    targetList.removeAt(index);
+    targetList.insert(0, updatedAnime);
+    notifyListeners();
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("${anime.title} score changed to $selectedScore ★"),
+        ),
       );
     }
+
+    return selectedScore;
   }
 }
