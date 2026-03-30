@@ -406,7 +406,12 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                             children: [
                               // Status / Add button
                               if (displayAnime.inList)
-                                TextButton(
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.blue,
+                                    elevation: 5,
+                                  ),
+
                                   onPressed: () => _showAddToListMenu(
                                     displayAnime.numEpisodesWatched ?? 0,
                                   ),
@@ -476,18 +481,21 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                 ),
 
                 // Characters Button
-                SizedBox(
-                  height: MediaQuery.sizeOf(context).height / 20,
-                  width: MediaQuery.sizeOf(context).width / 2,
-                  child: ElevatedButton(
-                    onPressed: _navigateToCharacters,
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.person),
-                        SizedBox(width: 8),
-                        Text("View Characters"),
-                      ],
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: SizedBox(
+                    height: MediaQuery.sizeOf(context).height / 20,
+                    width: MediaQuery.sizeOf(context).width / 2,
+                    child: ElevatedButton(
+                      onPressed: _navigateToCharacters,
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.person),
+                          SizedBox(width: 8),
+                          Text("View Characters"),
+                        ],
+                      ),
                     ),
                   ),
                 ),
