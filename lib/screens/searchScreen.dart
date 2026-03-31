@@ -56,18 +56,6 @@ class _SearchScreenState extends State<searchScreen> {
     }
   }
 
-  void _performSearch() {
-    setState(() {
-      _searchTitle = _controller.text.trim();
-    });
-
-    // Clear the input field
-    _controller.clear();
-
-    // Here you would normally call your API search function
-    // e.g. _searchAnime(_searchTitle);
-  }
-
   /// Searches for anime using the MAL API and marks each result with inList flag
   /// based on whether the anime ID exists in any of the user's lists.
   Future<List<Anime>> searchAnime(

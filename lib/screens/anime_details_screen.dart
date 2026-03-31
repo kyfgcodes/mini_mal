@@ -5,6 +5,7 @@ import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/models/character.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/screens/character_screen.dart';
+import 'package:mini_mal/screens/studio_screen.dart';
 import 'package:provider/provider.dart';
 
 class AnimeDetailsScreen extends StatefulWidget {
@@ -435,12 +436,81 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               if (displayAnime.inList)
                                 Row(
                                   children: [
+                                    SizedBox(
+                                      width: 48,
+                                      height: 48,
+                                      child: ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          padding: EdgeInsets.zero,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                          backgroundColor: Colors.blue.shade700,
+                                        ),
+                                        onPressed: () {
+                                          _incrementEpisodeAndPop(
+                                            displayAnime.numEpisodesWatched! -
+                                                1,
+                                          );
+                                        },
+                                        child: Text(
+                                          "- 1",
+                                          style: TextStyle(
+                                            fontSize:
+                                                MediaQuery.sizeOf(
+                                                  context,
+                                                ).width /
+                                                22,
+                                            color: Colors.black,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
                                     Expanded(
                                       child: TextField(
                                         keyboardType: TextInputType.number,
                                         controller: controller,
-                                        decoration: const InputDecoration(
-                                          hintText: "Enter episode number",
+
+                                        decoration: InputDecoration(
+                                          hintText:
+                                              "${displayAnime.numEpisodesWatched}",
+                                          hintStyle: const TextStyle(
+                                            color: Colors.grey,
+                                            fontSize: 16,
+                                          ),
+                                          // Optional: better visual appearance
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                            borderSide: const BorderSide(
+                                              color: Colors.blue,
+                                            ),
+                                          ),
+                                          enabledBorder: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                            borderSide: const BorderSide(
+                                              color: Colors.blue,
+                                            ),
+                                          ),
+                                          focusedBorder: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                            borderSide: const BorderSide(
+                                              color: Colors.blue,
+                                              width: 2,
+                                            ),
+                                          ),
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                vertical: 12,
+                                              ),
                                         ),
                                         onSubmitted: (value) {
                                           final ep = int.tryParse(value);
@@ -495,6 +565,17 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   fontSize:
                                       MediaQuery.sizeOf(context).width / 22,
                                 ),
+                              ),
+
+                              TextButton(
+                                onPressed: () {
+                                  Navigator.of(context).pushReplacement(
+                                    MaterialPageRoute(
+                                      builder: (ctx) => StudioScreen(),
+                                    ),
+                                  );
+                                },
+                                child: Text("Studio test"),
                               ),
 
                               // Episodes watched / total
