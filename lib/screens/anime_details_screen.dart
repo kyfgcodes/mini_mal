@@ -431,7 +431,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   label: const Text('Add to List'),
                                   onPressed: () => _showAddToListMenu(0),
                                 ),
-
+                              const SizedBox(
+                                height: 15,
+                              ),
                               // Episode input with square button
                               if (displayAnime.inList)
                                 Row(
@@ -447,7 +449,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                               8,
                                             ),
                                           ),
-                                          backgroundColor: Colors.blue.shade700,
+                                          backgroundColor: Colors.blue,
                                         ),
                                         onPressed: () {
                                           _incrementEpisodeAndPop(
@@ -534,7 +536,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                               8,
                                             ),
                                           ),
-                                          backgroundColor: Colors.blue.shade700,
+                                          backgroundColor: Colors.blue,
                                         ),
                                         onPressed: () {
                                           _incrementEpisodeAndPop(
