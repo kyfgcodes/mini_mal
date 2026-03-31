@@ -147,11 +147,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   Future<void> _incrementEpisodeAndPop(int? episodeNumber) async {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
 
-    // Get the LATEST status from provider instead of using widget.animeCategory
     final currentAnime = provider.getAnimeById(widget.anime.id) ?? widget.anime;
-    final status = _parseAnimeCategory(
-      currentAnime.currentList!,
-    ); // ← Key change
+    final status = _parseAnimeCategory(currentAnime.currentList!);
 
     if (status == null) {
       if (mounted) {
@@ -164,13 +161,13 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
     final success = await provider.incrementEpisodeForAnime(
       widget.anime.id,
-      status, // ← Now always uses latest status
+      status,
       episodeNumber,
       context,
     );
 
     if (success && mounted) {
-      setState(() {}); // Force Consumer to rebuild with fresh data
+      setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text("${widget.anime.title} episode updated!"),
@@ -247,7 +244,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   Widget build(BuildContext context) {
     return Consumer<Animelistprovider>(
       builder: (context, provider, child) {
-        // Always use the latest version from provider
         final displayAnime =
             provider.getAnimeById(widget.anime.id) ?? widget.anime;
 
@@ -300,7 +296,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                 ),
                               ),
                             ),
-                            // Score Badge - UNCHANGED as per your request
+                            // Score Badge
                             Positioned(
                               top: 6,
                               left: 6,
@@ -334,15 +330,13 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     );
                                     if (status == null) return;
 
-                                    // This now forces the score picker to show
                                     final newScore = await provider.scoreAnime(
                                       context,
                                       status,
-                                      currentAnime, // Use fresh data from provider
+                                      currentAnime,
                                       forceShowPicker: true,
                                     );
 
-                                    // Optional feedback
                                     if (mounted) {
                                       ScaffoldMessenger.of(
                                         context,
@@ -411,7 +405,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     backgroundColor: Colors.blue,
                                     elevation: 5,
                                   ),
-
                                   onPressed: () => _showAddToListMenu(
                                     displayAnime.numEpisodesWatched ?? 0,
                                   ),
@@ -438,24 +431,64 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   onPressed: () => _showAddToListMenu(0),
                                 ),
 
-                              // Episode input
+                              // Episode input with square button
                               if (displayAnime.inList)
-                                TextField(
-                                  keyboardType: TextInputType.number,
-                                  controller: controller,
-                                  decoration: const InputDecoration(
-                                    hintText: "Enter episode number",
-                                  ),
-                                  onSubmitted: (value) {
-                                    final ep = int.tryParse(value);
-                                    if (ep != null) {
-                                      _incrementEpisodeAndPop(ep);
-                                    }
-                                    controller.clear();
-                                  },
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        keyboardType: TextInputType.number,
+                                        controller: controller,
+                                        decoration: const InputDecoration(
+                                          hintText: "Enter episode number",
+                                        ),
+                                        onSubmitted: (value) {
+                                          final ep = int.tryParse(value);
+                                          if (ep != null) {
+                                            _incrementEpisodeAndPop(ep);
+                                          }
+                                          controller.clear();
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    // Small square button
+                                    SizedBox(
+                                      width: 48,
+                                      height: 48,
+                                      child: ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          padding: EdgeInsets.zero,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                          backgroundColor: Colors.blue.shade700,
+                                        ),
+                                        onPressed: () {
+                                          _incrementEpisodeAndPop(
+                                            displayAnime.numEpisodesWatched! +
+                                                1,
+                                          );
+                                        },
+                                        child: Text(
+                                          "+ 1",
+                                          style: TextStyle(
+                                            fontSize:
+                                                MediaQuery.sizeOf(
+                                                  context,
+                                                ).width /
+                                                22,
+                                            color: Colors.black,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
 
-                              // Score placeholder (kept exactly as you had it)
+                              // Score placeholder
                               Text(
                                 "Score: 8.7",
                                 style: TextStyle(
