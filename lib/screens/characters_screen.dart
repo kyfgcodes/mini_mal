@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:mini_mal/screens/character_details_screen.dart';
 import '../models/character.dart';
 
-class CharactersScreen extends StatelessWidget {
+class CharactersScreen extends StatefulWidget {
   final List<Character> characters;
   final String animeTitle;
 
@@ -14,98 +14,175 @@ class CharactersScreen extends StatelessWidget {
   });
 
   @override
+  State<CharactersScreen> createState() => _CharactersScreenState();
+}
+
+class _CharactersScreenState extends State<CharactersScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  // Filtered list based on search
+  List<Character> get filteredCharacters {
+    if (_searchQuery.isEmpty) {
+      return widget.characters;
+    }
+    return widget.characters.where((char) {
+      return char.name.toLowerCase().contains(_searchQuery.toLowerCase());
+    }).toList();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 2, 2, 2),
       appBar: AppBar(
-        title: Text('$animeTitle - Characters'),
+        title: Text('${widget.animeTitle} - Characters'),
       ),
-      body: GridView.builder(
-        padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          childAspectRatio: 0.65,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 16,
-        ),
-        itemCount: characters.length,
-        itemBuilder: (context, index) {
-          final char = characters[index];
-
-          // Create a unique tag for each character
-          final heroTag = 'character-${char.name}-${index}';
-
-          return InkWell(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => CharacterDetailScreen(
-                    character: char,
-                    heroTag: heroTag, // Pass the tag
+      body: Column(
+        children: [
+          // Simple Search Bar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) {
+                setState(() {
+                  _searchQuery = value;
+                });
+              },
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                hintText: "Search characters...",
+                hintStyle: const TextStyle(
+                  color: Color.fromARGB(255, 255, 254, 254),
+                ),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: Color.fromARGB(255, 255, 255, 255),
+                ),
+                suffixIcon: IconButton(
+                  onPressed: () {
+                    _searchController.clear();
+                  },
+                  icon: Icon(
+                    Icons.close,
+                    color: Colors.white,
                   ),
                 ),
-              );
-            },
-            borderRadius: BorderRadius.circular(12),
-            child: Card(
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                filled: true,
+                fillColor: const Color(0xFF1F1F1F),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              clipBehavior: Clip.hardEdge,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: Hero(
-                      tag: heroTag,
-                      child: char.imageUrl != null
-                          ? Image.network(
-                              char.imageUrl!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
-                                color: Colors.grey[800],
-                                child: const Icon(
-                                  Icons.person,
-                                  size: 50,
-                                  color: Colors.white54,
-                                ),
-                              ),
-                            )
-                          : Container(
-                              color: Colors.grey[800],
-                              child: const Icon(
-                                Icons.person,
-                                size: 50,
-                                color: Colors.white54,
-                              ),
-                            ),
+            ),
+          ),
+
+          // Results count (optional but helpful)
+          if (_searchQuery.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 16, bottom: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  "${filteredCharacters.length} results found",
+                  style: const TextStyle(color: Colors.grey, fontSize: 14),
+                ),
+              ),
+            ),
+
+          // GridView with filtered characters
+          Expanded(
+            child: GridView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: 0.65,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 16,
+              ),
+              itemCount: filteredCharacters.length,
+              itemBuilder: (context, index) {
+                final char = filteredCharacters[index];
+                final heroTag = 'character-${char.name}-${index}';
+
+                return InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => CharacterDetailScreen(
+                          character: char,
+                          heroTag: heroTag,
+                        ),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Card(
+                    elevation: 4,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
+                    clipBehavior: Clip.hardEdge,
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          char.name,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                        Expanded(
+                          child: Hero(
+                            tag: heroTag,
+                            child: char.imageUrl != null
+                                ? Image.network(
+                                    char.imageUrl!,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Container(
+                                      color: Colors.grey[800],
+                                      child: const Icon(
+                                        Icons.person,
+                                        size: 50,
+                                        color: Colors.white54,
+                                      ),
+                                    ),
+                                  )
+                                : Container(
+                                    color: Colors.grey[800],
+                                    child: const Icon(
+                                      Icons.person,
+                                      size: 50,
+                                      color: Colors.white54,
+                                    ),
+                                  ),
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: Text(
+                            char.name,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                );
+              },
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
