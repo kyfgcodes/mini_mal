@@ -6,10 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/models/character.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
-import 'package:mini_mal/screens/characters_screen.dart'; // Your CharactersScreen
-import 'package:mini_mal/screens/longpress_button.dart';
+import 'package:mini_mal/screens/characters_screen.dart';
 import 'package:mini_mal/screens/studio_screen.dart';
-import 'package:mini_mal/services/jikan_service.dart'; // ← New service
+import 'package:mini_mal/services/jikan_service.dart';
 import 'package:provider/provider.dart';
 
 class AnimeDetailsScreen extends StatefulWidget {
@@ -30,7 +29,6 @@ class AnimeDetailsScreen extends StatefulWidget {
 
 class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   late TextEditingController controller;
-  String currentAnimeEpisode = '';
   late int currentWatchedEpisode;
   late Timer timer;
 
@@ -156,7 +154,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
   Future<void> _incrementEpisodeAndPop(int? episodeNumber) async {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
-
     final currentAnime = provider.getAnimeById(widget.anime.id) ?? widget.anime;
     final status = _parseAnimeCategory(currentAnime.currentList!);
 
@@ -194,7 +191,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
-  // Updated navigation using JikanService
   Future<void> _navigateToCharacters() async {
     final animeId = widget.anime.id;
 
@@ -207,10 +203,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
       final characters = await _jikanService.fetchAnimeCharacters(animeId);
 
-      if (mounted && Navigator.canPop(context)) {
-        Navigator.pop(context);
-      }
-
+      if (mounted && Navigator.canPop(context)) Navigator.pop(context);
       if (!mounted) return;
 
       Navigator.push(
@@ -223,10 +216,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         ),
       );
     } catch (e) {
-      if (mounted && Navigator.canPop(context)) {
-        Navigator.pop(context);
-      }
-
+      if (mounted && Navigator.canPop(context)) Navigator.pop(context);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error loading characters: $e')),
@@ -270,7 +260,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Image with tappable score badge
                       Expanded(
                         child: Stack(
                           clipBehavior: Clip.hardEdge,
@@ -286,12 +275,11 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   fit: BoxFit.cover,
                                   width: double.infinity,
                                   height: double.infinity,
-                                  errorBuilder: (context, error, stackTrace) =>
+                                  errorBuilder: (_, __, ___) =>
                                       const Icon(Icons.image_not_supported),
                                 ),
                               ),
                             ),
-                            // Score Badge
                             Positioned(
                               top: 6,
                               left: 6,
@@ -303,18 +291,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     topLeft: Radius.circular(10),
                                     bottomRight: Radius.circular(8),
                                   ),
-                                  splashColor: Colors.white.withValues(
-                                    alpha: 0.5,
-                                  ),
-                                  highlightColor: Colors.white.withValues(
-                                    alpha: 0.3,
-                                  ),
                                   onTap: () async {
-                                    final provider =
-                                        Provider.of<Animelistprovider>(
-                                          context,
-                                          listen: false,
-                                        );
                                     final currentAnime =
                                         provider.getAnimeById(
                                           widget.anime.id,
@@ -357,13 +334,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                         topLeft: Radius.circular(10),
                                         bottomRight: Radius.circular(8),
                                       ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black26,
-                                          blurRadius: 4,
-                                          offset: Offset(1, 2),
-                                        ),
-                                      ],
                                     ),
                                     child: Text(
                                       displayAnime.score != null &&
@@ -373,7 +343,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 20,
-                                        fontStyle: FontStyle.italic,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -388,12 +357,12 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                       // Right Column
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+                          padding: const EdgeInsets.fromLTRB(10, 0, 16, 0),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Status / Add button
+                              // Add to List Button
                               if (displayAnime.inList)
                                 ElevatedButton(
                                   style: ElevatedButton.styleFrom(
@@ -406,12 +375,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   child: Text(
                                     displayAnime.displayListName,
                                     style: TextStyle(
-                                      backgroundColor: const Color.fromARGB(
-                                        141,
-                                        68,
-                                        137,
-                                        255,
-                                      ),
                                       color: Colors.black,
                                       fontSize:
                                           MediaQuery.sizeOf(context).width / 21,
@@ -425,181 +388,176 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   label: const Text('Add to List'),
                                   onPressed: () => _showAddToListMenu(0),
                                 ),
-                              const SizedBox(
-                                height: 15,
-                              ),
-                              // Episode input with square button
+
+                              const SizedBox(height: 20),
+
                               if (displayAnime.inList)
-                                Row(
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    // -1 Button
-                                    SizedBox(
-                                      width: 55,
-                                      height: 48,
-                                      child: GestureDetector(
-                                        onTapDown: (TapDownDetails details) {
-                                          timer = Timer.periodic(
-                                            Duration(milliseconds: 300),
-                                            (t) {
-                                              setState(() {
-                                                if (currentWatchedEpisode > 0) {
-                                                  currentWatchedEpisode--;
-                                                }
-                                              });
+                                    // Row: TextField + Total Episodes (as normal text)
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        // Reduced width textfield - changed from Expanded to SizedBox with fixed width
+                                        SizedBox(
+                                          width: 70, // Reduced width
+                                          child: TextField(
+                                            keyboardType: TextInputType.number,
+                                            controller: controller,
+                                            style: const TextStyle(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                            decoration: InputDecoration(
+                                              hintText: currentWatchedEpisode
+                                                  .toString(),
+                                              contentPadding:
+                                                  const EdgeInsets.symmetric(
+                                                    vertical: 5,
+                                                  ),
+                                            ),
+                                            onSubmitted: (value) {
+                                              final ep = int.tryParse(value);
+                                              if (ep != null) {
+                                                setState(
+                                                  () => currentWatchedEpisode =
+                                                      ep,
+                                                );
+                                                _incrementEpisodeAndPop(ep);
+                                              }
+                                              controller.clear();
                                             },
-                                          );
-                                        },
-                                        onTapUp: (TapUpDetails details) {
-                                          setState(() {
-                                            currentWatchedEpisode--;
-                                          });
-
-                                          final episodeToSave =
-                                              currentWatchedEpisode < 0
-                                              ? 0
-                                              : currentWatchedEpisode;
-
-                                          _incrementEpisodeAndPop(
-                                            episodeToSave,
-                                          );
-                                          timer.cancel();
-                                        },
-                                        onTapCancel: () {
-                                          timer.cancel();
-                                        },
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: Colors.blue,
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                          ),
-                                          child: Center(
-                                            child: Text(
-                                              '- 1',
-                                              style: TextStyle(
-                                                fontSize:
-                                                    MediaQuery.sizeOf(
-                                                      context,
-                                                    ).width /
-                                                    22,
-                                                color: Colors.black,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: TextField(
-                                        keyboardType: TextInputType.number,
-                                        controller: controller,
-                                        decoration: InputDecoration(
-                                          hintText: currentWatchedEpisode < 0
-                                              ? "0"
-                                              : "$currentWatchedEpisode",
-                                          hintStyle: const TextStyle(
-                                            color: Colors.grey,
-                                            fontSize: 16,
+
+                                        const SizedBox(
+                                          width: 4,
+                                        ), // Reduced from 12 to 4
+                                        // Total episodes as normal text widget
+                                        Text(
+                                          "/ ${displayAnime.numTotalEpisodes == null || displayAnime.numTotalEpisodes == 0 ? "?" : displayAnime.numTotalEpisodes}",
+                                          style: const TextStyle(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.black87,
                                           ),
-                                          border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                            borderSide: const BorderSide(
-                                              color: Colors.blue,
-                                            ),
-                                          ),
-                                          enabledBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                            borderSide: const BorderSide(
-                                              color: Colors.blue,
-                                            ),
-                                          ),
-                                          focusedBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                            borderSide: const BorderSide(
-                                              color: Colors.blue,
-                                              width: 2,
-                                            ),
-                                          ),
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                vertical: 12,
-                                              ),
                                         ),
-                                        onSubmitted: (value) {
-                                          final ep = int.tryParse(value);
-                                          if (ep != null) {
-                                            _incrementEpisodeAndPop(ep);
-                                          }
-                                          setState(() {
-                                            currentWatchedEpisode = ep!;
-                                          });
-                                          controller.clear();
-                                        },
-                                      ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 8),
-                                    // +1 Button
-                                    SizedBox(
-                                      width: 55,
-                                      height: 48,
-                                      child: GestureDetector(
-                                        onTapDown: (TapDownDetails details) {
-                                          timer = Timer.periodic(
-                                            Duration(milliseconds: 300),
-                                            (t) {
-                                              setState(() {
-                                                currentWatchedEpisode++;
-                                              });
+
+                                    const SizedBox(height: 12),
+
+                                    // -1 and +1 buttons underneath
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.start,
+                                      children: [
+                                        SizedBox(
+                                          width: 70,
+                                          height: 45,
+                                          child: GestureDetector(
+                                            onTapDown: (details) {
+                                              timer = Timer.periodic(
+                                                const Duration(
+                                                  milliseconds: 200,
+                                                ),
+                                                (t) {
+                                                  setState(() {
+                                                    if (currentWatchedEpisode >
+                                                        0)
+                                                      currentWatchedEpisode--;
+                                                  });
+                                                },
+                                              );
                                             },
-                                          );
-                                        },
-                                        onTapUp: (TapUpDetails details) {
-                                          setState(() {
-                                            currentWatchedEpisode++;
-                                          });
-                                          _incrementEpisodeAndPop(
-                                            currentWatchedEpisode,
-                                          );
-                                          timer.cancel();
-                                        },
-                                        onTapCancel: () {
-                                          timer.cancel();
-                                        },
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: Colors.blue,
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                          ),
-                                          child: Center(
-                                            child: Text(
-                                              '+ 1',
-                                              style: TextStyle(
-                                                fontSize:
-                                                    MediaQuery.sizeOf(
-                                                      context,
-                                                    ).width /
-                                                    22,
-                                                color: Colors.black,
-                                                fontWeight: FontWeight.bold,
+                                            onTapUp: (details) {
+                                              setState(() {
+                                                currentWatchedEpisode =
+                                                    (currentWatchedEpisode - 1)
+                                                        .clamp(0, 999);
+                                              });
+                                              _incrementEpisodeAndPop(
+                                                currentWatchedEpisode,
+                                              );
+                                              timer.cancel();
+                                            },
+                                            onTapCancel: () => timer.cancel(),
+                                            child: Container(
+                                              decoration: BoxDecoration(
+                                                color: Colors.blue,
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: const Center(
+                                                child: Text(
+                                                  '-1',
+                                                  style: TextStyle(
+                                                    fontSize: 18,
+                                                    color: Colors.black,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                           ),
                                         ),
-                                      ),
+
+                                        const SizedBox(width: 15),
+
+                                        SizedBox(
+                                          width: 70,
+                                          height: 45,
+                                          child: GestureDetector(
+                                            onTapDown: (details) {
+                                              timer = Timer.periodic(
+                                                const Duration(
+                                                  milliseconds: 200,
+                                                ),
+                                                (t) {
+                                                  setState(
+                                                    () =>
+                                                        currentWatchedEpisode++,
+                                                  );
+                                                },
+                                              );
+                                            },
+                                            onTapUp: (details) {
+                                              setState(
+                                                () => currentWatchedEpisode++,
+                                              );
+                                              _incrementEpisodeAndPop(
+                                                currentWatchedEpisode,
+                                              );
+                                              timer.cancel();
+                                            },
+                                            onTapCancel: () => timer.cancel(),
+                                            child: Container(
+                                              decoration: BoxDecoration(
+                                                color: Colors.blue,
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: const Center(
+                                                child: Text(
+                                                  '+1',
+                                                  style: TextStyle(
+                                                    fontSize: 18,
+                                                    color: Colors.black,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
+
+                              const SizedBox(height: 15),
 
                               Text(
                                 "Score: 8.7",
@@ -617,16 +575,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     ),
                                   );
                                 },
-                                child: Text("Studio test"),
-                              ),
-
-                              // Episodes watched / total
-                              Text(
-                                "${displayAnime.numEpisodesWatched ?? "?"} / ${displayAnime.numTotalEpisodes == null || displayAnime.numTotalEpisodes == 0 ? "?" : displayAnime.numTotalEpisodes}",
-                                style: TextStyle(
-                                  fontSize:
-                                      MediaQuery.sizeOf(context).width / 22,
-                                ),
+                                child: const Text("Studio test"),
                               ),
                             ],
                           ),
@@ -638,7 +587,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
                 // Characters Button
                 Padding(
-                  padding: const EdgeInsets.only(left: 6),
+                  padding: const EdgeInsets.only(left: 6, top: 20),
                   child: SizedBox(
                     height: MediaQuery.sizeOf(context).height / 20,
                     width: MediaQuery.sizeOf(context).width / 2,
@@ -658,7 +607,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
                 // Synopsis
                 Padding(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(16),
                   child: Text(
                     widget.synopsis,
                     style: TextStyle(
