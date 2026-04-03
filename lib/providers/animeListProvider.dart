@@ -35,6 +35,22 @@ class Animelistprovider extends ChangeNotifier {
   List<Anime> onHold = [];
   List<Anime> dropped = [];
 
+  // Inside Animelistprovider class
+
+  String? _username;
+  String? get username => _username;
+
+  void setUsername(String username) {
+    _username = username;
+    notifyListeners();
+  }
+
+  // Optional: Clear username on logout
+  void clearUsername() {
+    _username = null;
+    notifyListeners();
+  }
+
   Future<void> getList(AnimeListStatus category) async {
     final String status = category.name;
     final String? accessToken = await storage.read(key: 'access_token');
@@ -651,6 +667,9 @@ class Animelistprovider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    clearUsername(); // ← Add this
+    const storage = FlutterSecureStorage();
+    await storage.delete(key: 'username');
     await storage.delete(key: 'access_token');
     await storage.delete(key: 'refresh_token');
     await storage.delete(key: 'expires_in');

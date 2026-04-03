@@ -26,6 +26,32 @@ class _logInScreenState extends State<logInScreen> {
   // IMPORTANT: For 'plain' method, challenge MUST equal verifier
   final String _verifier = generatePkcePair()["code_verifier"]!;
 
+  Future<void> _fetchAndSetUsername(
+    String accessToken,
+    Animelistprovider provider,
+  ) async {
+    try {
+      final response = await http.get(
+        Uri.parse('https://api.myanimelist.net/v2/users/@me'),
+        headers: {'Authorization': 'Bearer $accessToken'},
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final username = data['name'] as String?;
+
+        if (username != null) {
+          provider.setUsername(username);
+          print("✅ Username fetched: $username");
+        }
+      } else {
+        print("Failed to fetch username: ${response.statusCode}");
+      }
+    } catch (e) {
+      print("Error fetching username: $e");
+    }
+  }
+
   // Constants - Double check these in your MAL Dashboard
   final String _clientId = "d0bc225b046cdf15a2fb29f7d36c513c";
   final String _redirectUri =
@@ -83,16 +109,13 @@ class _logInScreenState extends State<logInScreen> {
                       final Map<String, dynamic> data = json.decode(
                         response.body,
                       );
-                      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-                      String tokenType = data['token_type']; // Always "Bearer"
-                      int expiresIn = data['expires_in'];
-                      String accessToken = data['access_token'];
-                      String refreshToken = data['refresh_token'];
-                      await storage.write(
-                        key: 'token_timestamp',
-                        value: now.toString(),
-                      );
+                      final accessToken = data['access_token'];
+                      final refreshToken = data['refresh_token'];
+                      final expiresIn = data['expires_in'];
+
+                      const storage = FlutterSecureStorage();
+                      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
                       await storage.write(
                         key: 'access_token',
@@ -106,15 +129,18 @@ class _logInScreenState extends State<logInScreen> {
                         key: 'expires_in',
                         value: expiresIn.toString(),
                       );
-
-                      // To get your saved access token later
-                      //String? accessToken = await storage.read(key: 'access_token');
+                      await storage.write(
+                        key: 'token_timestamp',
+                        value: now.toString(),
+                      );
 
                       print("Token exchange successful!");
 
-                      // Fetch the list right here, now that the token is saved
+                      // Fetch username here
                       final provider = context.read<Animelistprovider>();
+                      await _fetchAndSetUsername(accessToken, provider);
 
+                      // Load anime lists
                       await Future.wait([
                         if (provider.watching.isEmpty)
                           provider.getList(AnimeListStatus.watching),
@@ -128,10 +154,8 @@ class _logInScreenState extends State<logInScreen> {
                           provider.getList(AnimeListStatus.dropped),
                       ]);
 
-                      // if (provider.watching.isEmpty) {
-                      //   provider.getList(AnimeListStatus.watching);
-                      // }
                       if (!context.mounted) return;
+
                       Navigator.of(context).pushReplacement(
                         MaterialPageRoute(
                           builder: (ctx) => CategoryPage(

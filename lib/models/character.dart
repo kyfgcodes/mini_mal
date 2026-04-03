@@ -1,15 +1,32 @@
 // lib/models/character.dart
 class Character {
-  final int malId;
+  final int id;
   final String name;
   final String role; // "Main" or "Supporting"
   final String? imageUrl;
+  String? age;
+  String? birthday;
+  String? height;
+  String? about;
+
+  String? japaneseVoiceActor;
+  String? englishVoiceActor;
+  String? englishVoiceActorImage;
+  String? japaneseVoiceActorImage;
 
   Character({
-    required this.malId,
+    required this.id,
     required this.name,
     required this.role,
     this.imageUrl,
+    this.age,
+    this.about,
+    this.height,
+    this.birthday,
+    this.englishVoiceActor,
+    this.japaneseVoiceActor,
+    this.englishVoiceActorImage,
+    this.japaneseVoiceActorImage,
   });
 
   factory Character.fromJson(Map<String, dynamic> json) {
@@ -18,7 +35,7 @@ class Character {
     final jpg = images?['jpg'] as Map<String, dynamic>?;
 
     return Character(
-      malId: characterData['mal_id'] as int,
+      id: characterData['mal_id'] as int,
       name: characterData['name'] as String? ?? 'Unknown',
       role: json['role'] as String? ?? 'Unknown',
       imageUrl: jpg?['image_url'] as String?,

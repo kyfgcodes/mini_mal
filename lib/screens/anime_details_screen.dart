@@ -1,3 +1,4 @@
+// lib/screens/anime_details_screen.dart
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -5,9 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/models/character.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
-import 'package:mini_mal/screens/character_screen.dart';
+import 'package:mini_mal/screens/characters_screen.dart'; // Your CharactersScreen
 import 'package:mini_mal/screens/longpress_button.dart';
 import 'package:mini_mal/screens/studio_screen.dart';
+import 'package:mini_mal/services/jikan_service.dart'; // ← New service
 import 'package:provider/provider.dart';
 
 class AnimeDetailsScreen extends StatefulWidget {
@@ -31,6 +33,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   String currentAnimeEpisode = '';
   late int currentWatchedEpisode;
   late Timer timer;
+
+  final JikanService _jikanService = JikanService();
 
   @override
   void initState() {
@@ -190,22 +194,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
-  Future<List<Character>> _fetchCharacters(int animeId) async {
-    final url = Uri.parse('https://api.jikan.moe/v4/anime/$animeId/characters');
-    final response = await http.get(url);
-
-    if (response.statusCode == 200) {
-      final jsonData = jsonDecode(response.body) as Map<String, dynamic>;
-      final List<dynamic> dataList = jsonData['data'] as List<dynamic>;
-
-      return dataList
-          .map((item) => Character.fromJson(item as Map<String, dynamic>))
-          .toList();
-    } else {
-      throw Exception('Failed to load characters (${response.statusCode})');
-    }
-  }
-
+  // Updated navigation using JikanService
   Future<void> _navigateToCharacters() async {
     final animeId = widget.anime.id;
 
@@ -216,7 +205,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         builder: (_) => const Center(child: CircularProgressIndicator()),
       );
 
-      final characters = await _fetchCharacters(animeId);
+      final characters = await _jikanService.fetchAnimeCharacters(animeId);
 
       if (mounted && Navigator.canPop(context)) {
         Navigator.pop(context);
@@ -449,19 +438,14 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       height: 48,
                                       child: GestureDetector(
                                         onTapDown: (TapDownDetails details) {
-                                          print('down');
                                           timer = Timer.periodic(
                                             Duration(milliseconds: 300),
                                             (t) {
                                               setState(() {
-                                                // Prevent going below 0
                                                 if (currentWatchedEpisode > 0) {
                                                   currentWatchedEpisode--;
                                                 }
                                               });
-                                              print(
-                                                'Episode ${currentWatchedEpisode}',
-                                              );
                                             },
                                           );
                                         },
@@ -478,14 +462,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                           _incrementEpisodeAndPop(
                                             episodeToSave,
                                           );
-
-                                          print(
-                                            'Up Episode ${currentWatchedEpisode}',
-                                          );
                                           timer.cancel();
                                         },
                                         onTapCancel: () {
-                                          print('cancel');
                                           timer.cancel();
                                         },
                                         child: Container(
@@ -517,7 +496,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       child: TextField(
                                         keyboardType: TextInputType.number,
                                         controller: controller,
-
                                         decoration: InputDecoration(
                                           hintText: currentWatchedEpisode < 0
                                               ? "0"
@@ -569,33 +547,21 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    // +1 Button - GestureDetector with same style as -1 button
+                                    // +1 Button
                                     SizedBox(
                                       width: 55,
                                       height: 48,
                                       child: GestureDetector(
                                         onTapDown: (TapDownDetails details) {
-                                          print('down');
                                           timer = Timer.periodic(
                                             Duration(milliseconds: 300),
                                             (t) {
                                               setState(() {
                                                 currentWatchedEpisode++;
                                               });
-                                              print(
-                                                'Episode ${currentWatchedEpisode}',
-                                              );
                                             },
                                           );
                                         },
-                                        // onTap: () {
-                                        //   setState(() {
-                                        //     currentWatchedEpisode++;
-                                        //   });
-                                        //   _incrementEpisodeAndPop(
-                                        //     currentWatchedEpisode,
-                                        //   );
-                                        // },
                                         onTapUp: (TapUpDetails details) {
                                           setState(() {
                                             currentWatchedEpisode++;
@@ -603,13 +569,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                           _incrementEpisodeAndPop(
                                             currentWatchedEpisode,
                                           );
-                                          print(
-                                            'Up Episode ${currentWatchedEpisode}',
-                                          );
                                           timer.cancel();
                                         },
                                         onTapCancel: () {
-                                          print('cancel');
                                           timer.cancel();
                                         },
                                         child: Container(
@@ -639,7 +601,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   ],
                                 ),
 
-                              // Score placeholder
                               Text(
                                 "Score: 8.7",
                                 style: TextStyle(
@@ -652,7 +613,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                 onPressed: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
-                                      builder: (ctx) => StudioScreen(),
+                                      builder: (ctx) => StudioPrinterPage(),
                                     ),
                                   );
                                 },

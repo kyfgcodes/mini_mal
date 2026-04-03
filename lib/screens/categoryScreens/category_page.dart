@@ -1,15 +1,12 @@
+// lib/screens/categoryScreens/category_page.dart
 import 'package:flutter/material.dart';
 import 'package:mini_mal/Widgets/anime_grid_item.dart';
 import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
-import 'package:mini_mal/providers/page_storage_bucket.dart'; // ← your shared bucket
+import 'package:mini_mal/providers/page_storage_bucket.dart';
 import 'package:mini_mal/screens/anime_details_screen.dart';
 import 'package:mini_mal/screens/searchScreen.dart';
-
 import 'package:provider/provider.dart';
-
-// Make sure you import your AnimeListStatus enum here
-// import 'package:mini_mal/enums.dart';   // adjust path if needed
 
 class CategoryPage extends StatefulWidget {
   final String currentLabel;
@@ -30,14 +27,6 @@ class CategoryPage extends StatefulWidget {
 }
 
 class _CategoryPageState extends State<CategoryPage> {
-  final List<Map<String, String>> categories = [
-    {'label': 'Watching', 'route': '/watching'},
-    {'label': 'Plan to Watch', 'route': '/plantowatch'},
-    {'label': 'Completed', 'route': '/completed'},
-    {'label': 'On Hold', 'route': '/onhold'},
-    {'label': 'Dropped', 'route': '/dropped'},
-  ];
-
   late ScrollController _tabScrollController;
 
   Future<bool> showLogoutConfirmation(BuildContext context) async {
@@ -69,6 +58,7 @@ class _CategoryPageState extends State<CategoryPage> {
   void initState() {
     super.initState();
     _tabScrollController = ScrollController();
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final provider = Provider.of<Animelistprovider>(context, listen: false);
       if (widget.animeListGetter(provider).isEmpty) {
@@ -91,6 +81,14 @@ class _CategoryPageState extends State<CategoryPage> {
       }
     });
   }
+
+  final List<Map<String, String>> categories = [
+    {'label': 'Watching', 'route': '/watching'},
+    {'label': 'Plan to Watch', 'route': '/plantowatch'},
+    {'label': 'Completed', 'route': '/completed'},
+    {'label': 'On Hold', 'route': '/onhold'},
+    {'label': 'Dropped', 'route': '/dropped'},
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -181,13 +179,29 @@ class _CategoryPageState extends State<CategoryPage> {
       backgroundColor: const Color(0xFF0D1117),
 
       drawer: Drawer(
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.zero,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
         width: MediaQuery.sizeOf(context).width / 1.8,
         backgroundColor: const Color.fromARGB(255, 2, 34, 26),
         child: ListView(
           children: [
+            // Simple Username Display
+            Consumer<Animelistprovider>(
+              builder: (context, provider, child) {
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 40, 16, 20),
+                  child: Text(
+                    provider.username ?? "MyAnimeList User",
+                    style: const TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                );
+              },
+            ),
+
+            // Switch to Manga
             ListTile(
               leading: const Icon(Icons.arrow_forward, color: Colors.white),
               title: Text(
@@ -199,6 +213,7 @@ class _CategoryPageState extends State<CategoryPage> {
               ),
               onTap: () {},
             ),
+
             ListTile(
               leading: const Icon(Icons.search, color: Colors.white),
               title: const Text(
@@ -213,6 +228,7 @@ class _CategoryPageState extends State<CategoryPage> {
                 );
               },
             ),
+
             ListTile(
               leading: const Icon(Icons.logout, color: Colors.white),
               title: const Text(
