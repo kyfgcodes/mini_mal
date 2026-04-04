@@ -1,5 +1,9 @@
 // lib/screens/categoryScreens/category_page.dart
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 import 'package:mini_mal/Widgets/anime_grid_item.dart';
 import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
@@ -28,6 +32,52 @@ class CategoryPage extends StatefulWidget {
 
 class _CategoryPageState extends State<CategoryPage> {
   late ScrollController _tabScrollController;
+
+  String? _username;
+  bool _isLoadingUsername = false;
+
+  Future<String?> fetchUsername() async {
+    try {
+      const storage = FlutterSecureStorage();
+      final accessToken = await storage.read(key: 'access_token');
+
+      if (accessToken == null) {
+        print("No access token found");
+        return null;
+      }
+
+      final response = await http.get(
+        Uri.parse('https://api.myanimelist.net/v2/users/@me'),
+        headers: {'Authorization': 'Bearer $accessToken'},
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final username = data['name'] as String?;
+        print("✅ Username fetched: $username");
+        return username;
+      } else {
+        print("Failed to fetch username: ${response.statusCode}");
+        return null;
+      }
+    } catch (e) {
+      print("Error fetching username: $e");
+      return null;
+    }
+  }
+
+  Future<void> loadUsername() async {
+    setState(() {
+      _isLoadingUsername = true;
+    });
+
+    final username = await fetchUsername();
+
+    setState(() {
+      _username = username;
+      _isLoadingUsername = false;
+    });
+  }
 
   Future<bool> showLogoutConfirmation(BuildContext context) async {
     return await showDialog<bool>(
@@ -58,6 +108,7 @@ class _CategoryPageState extends State<CategoryPage> {
   void initState() {
     super.initState();
     _tabScrollController = ScrollController();
+    loadUsername();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final provider = Provider.of<Animelistprovider>(context, listen: false);
@@ -99,7 +150,9 @@ class _CategoryPageState extends State<CategoryPage> {
           builder: (context) => IconButton(
             icon: const Icon(Icons.menu),
             color: Colors.white,
-            onPressed: () => Scaffold.of(context).openDrawer(),
+            onPressed: () {
+              Scaffold.of(context).openDrawer();
+            },
           ),
         ),
         backgroundColor: const Color(0xFF0D1117),
@@ -185,20 +238,34 @@ class _CategoryPageState extends State<CategoryPage> {
         child: ListView(
           children: [
             // Simple Username Display
-            Consumer<Animelistprovider>(
-              builder: (context, provider, child) {
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 40, 16, 20),
-                  child: Text(
-                    provider.username ?? "MyAnimeList User",
-                    style: const TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 40, 16, 20),
+              child: _isLoadingUsername
+                  ? const Row(
+                      children: [
+                        SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        ),
+                        SizedBox(width: 12),
+                        Text(
+                          "Loading...",
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                      ],
+                    )
+                  : Text(
+                      _username ?? "MyAnimeList User",
+                      style: const TextStyle(
+                        fontSize: 25,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
-                  ),
-                );
-              },
             ),
 
             // Switch to Manga
