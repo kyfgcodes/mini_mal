@@ -52,7 +52,7 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SizedBox(
-                        width: MediaQuery.sizeOf(context).width / 1.7,
+                        width: MediaQuery.sizeOf(context).width / 1.5,
                         child: Hero(
                           tag: widget.heroTag,
                           child: widget.character.imageUrl != null
@@ -86,27 +86,6 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                                     color: Colors.white54,
                                   ),
                                 ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SizedBox(height: 8),
-                            _buildInfoText(
-                              "Age",
-                              widget.character.age ?? "Unknown",
-                            ),
-                            _buildInfoText(
-                              "Birthday",
-                              widget.character.birthday ?? "Unknown",
-                            ),
-                            _buildInfoText(
-                              "Height",
-                              widget.character.height ?? "Unknown",
-                            ),
-                          ],
                         ),
                       ),
                     ],
