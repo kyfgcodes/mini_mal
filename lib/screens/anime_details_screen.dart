@@ -9,6 +9,7 @@ import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/screens/characters_screen.dart';
 import 'package:mini_mal/screens/studio_screen.dart';
 import 'package:mini_mal/services/jikan_service.dart';
+import 'package:mini_mal/services/sub_dub_service.dart';
 import 'package:provider/provider.dart';
 
 class AnimeDetailsScreen extends StatefulWidget {
@@ -34,11 +35,27 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
   final JikanService _jikanService = JikanService();
 
+  // Add these variables
+  bool _isLoadingDubStatus = true;
+  bool _hasEnglishDub = false;
+
   @override
   void initState() {
     super.initState();
     controller = TextEditingController();
     currentWatchedEpisode = widget.anime.numEpisodesWatched ?? 0;
+    _checkDubStatus(); // Fetch dub status when screen loads
+  }
+
+  // Add this method
+  Future<void> _checkDubStatus() async {
+    final hasDub = await SubDubService.hasEnglishDub(widget.anime.id);
+    if (mounted) {
+      setState(() {
+        _hasEnglishDub = hasDub;
+        _isLoadingDubStatus = false;
+      });
+    }
   }
 
   @override
@@ -402,7 +419,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       children: [
                                         // Reduced width textfield - changed from Expanded to SizedBox with fixed width
                                         SizedBox(
-                                          width: 70, // Reduced width
+                                          width: 70,
                                           child: TextField(
                                             keyboardType: TextInputType.number,
                                             controller: controller,
@@ -432,9 +449,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                           ),
                                         ),
 
-                                        const SizedBox(
-                                          width: 4,
-                                        ), // Reduced from 12 to 4
+                                        const SizedBox(width: 4),
                                         // Total episodes as normal text widget
                                         Text(
                                           "/ ${displayAnime.numTotalEpisodes == null || displayAnime.numTotalEpisodes == 0 ? "?" : displayAnime.numTotalEpisodes}",
@@ -585,23 +600,72 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                 ),
 
-                // Characters Button
+                // Characters Button + Sub/Dub Tag
                 Padding(
                   padding: const EdgeInsets.only(left: 6, top: 20),
-                  child: SizedBox(
-                    height: MediaQuery.sizeOf(context).height / 20,
-                    width: MediaQuery.sizeOf(context).width / 2,
-                    child: ElevatedButton(
-                      onPressed: _navigateToCharacters,
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.person),
-                          SizedBox(width: 8),
-                          Text("View Characters"),
-                        ],
+                  child: Row(
+                    children: [
+                      // Characters Button
+                      SizedBox(
+                        height: MediaQuery.sizeOf(context).height / 20,
+                        width: MediaQuery.sizeOf(context).width / 2,
+                        child: ElevatedButton(
+                          onPressed: _navigateToCharacters,
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.person),
+                              SizedBox(width: 8),
+                              Text("View Characters"),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+
+                      // Sub/Dub Tag with loading state
+                      if (!_isLoadingDubStatus)
+                        Container(
+                          margin: const EdgeInsets.only(left: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _hasEnglishDub ? Colors.purple : Colors.blue,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            _hasEnglishDub ? "Sub + Dub" : "Sub",
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+
+                      // Loading indicator while checking
+                      if (_isLoadingDubStatus)
+                        Container(
+                          margin: const EdgeInsets.only(left: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.grey,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
 

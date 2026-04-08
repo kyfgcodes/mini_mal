@@ -6,8 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
-import 'package:provider/provider.dart';
-// import 'package:mini_mal/screens/categoryScreens/watchingScreen.dart';  // ← probably not needed here
+import 'package:path_provider/path_provider.dart';
 
 enum AnimeListStatus {
   watching,
@@ -859,4 +858,24 @@ class Animelistprovider extends ChangeNotifier {
 
     return selectedScore;
   }
+
+  // void clearImageCache() {
+  //   PaintingBinding.instance.imageCache.clear();
+  //   PaintingBinding.instance.imageCache.clearLiveImages();
+  //   print("Image cache cleared.");
+  // }
+
+  // Future<void> clearAllCache() async {
+  //   // 1. Clear the image cache (as shown above)
+  //   clearImageCache();
+
+  //   // 2. Clear the app's temporary and cache directories
+  //   final tempDir = await getTemporaryDirectory();
+  //   final cacheDir = await getApplicationCacheDirectory();
+
+  //   await tempDir.delete(recursive: true);
+  //   await cacheDir.delete(recursive: true);
+
+  //   print("All temporary and cache directories cleared.");
+  // }
 }

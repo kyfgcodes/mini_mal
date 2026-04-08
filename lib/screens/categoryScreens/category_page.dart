@@ -10,6 +10,7 @@ import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/providers/page_storage_bucket.dart';
 import 'package:mini_mal/screens/anime_details_screen.dart';
 import 'package:mini_mal/screens/searchScreen.dart';
+import 'package:mini_mal/services/sub_dub_service.dart';
 import 'package:provider/provider.dart';
 
 class CategoryPage extends StatefulWidget {
@@ -343,6 +344,9 @@ class _CategoryPageState extends State<CategoryPage> {
             return RefreshIndicator(
               onRefresh: () async {
                 try {
+                  await SubDubService.clearCache();
+
+                  print("🧹 Dub cache cleared on refresh");
                   await provider.getList(widget.loadStatus);
                 } catch (e) {
                   if (context.mounted) {
