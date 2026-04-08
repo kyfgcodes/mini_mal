@@ -32,9 +32,29 @@ class _CharactersScreenState extends State<CharactersScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    // Add listener to handle text changes
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text;
+      });
+    });
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    // The listener will automatically update _searchQuery
+    // But we need to manually trigger setState to rebuild
+    setState(() {
+      _searchQuery = '';
+    });
   }
 
   @override
@@ -67,9 +87,7 @@ class _CharactersScreenState extends State<CharactersScreen> {
                   color: Color.fromARGB(255, 255, 255, 255),
                 ),
                 suffixIcon: IconButton(
-                  onPressed: () {
-                    _searchController.clear();
-                  },
+                  onPressed: _clearSearch, // Use the clear method
                   icon: Icon(
                     Icons.close,
                     color: Colors.white,
