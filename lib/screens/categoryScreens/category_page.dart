@@ -11,6 +11,7 @@ import 'package:mini_mal/providers/page_storage_bucket.dart';
 import 'package:mini_mal/screens/anime_details_screen.dart';
 import 'package:mini_mal/screens/searchScreen.dart';
 import 'package:mini_mal/services/sub_dub_service.dart';
+import 'package:mini_mal/utils/navigation_mixin.dart';
 import 'package:provider/provider.dart';
 
 class CategoryPage extends StatefulWidget {
@@ -31,7 +32,7 @@ class CategoryPage extends StatefulWidget {
   State<CategoryPage> createState() => _CategoryPageState();
 }
 
-class _CategoryPageState extends State<CategoryPage> {
+class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
   late ScrollController _tabScrollController;
 
   String? _username;
@@ -444,21 +445,23 @@ class _CategoryPageState extends State<CategoryPage> {
                       child: AnimeGridItem(
                         anime: anime,
                         onTap: () async {
-                          final synopsis = await provider.fetchSynopsis(
-                            anime.id,
-                          );
-                          if (!context.mounted) return;
+                          await navigateOnce(() async {
+                            final synopsis = await provider.fetchSynopsis(
+                              anime.id,
+                            );
+                            if (!context.mounted) return;
 
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => AnimeDetailsScreen(
-                                anime: anime,
-                                synopsis: synopsis!,
-                                animeCategory: widget.currentLabel,
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => AnimeDetailsScreen(
+                                  anime: anime,
+                                  synopsis: synopsis!,
+                                  animeCategory: widget.currentLabel,
+                                ),
                               ),
-                            ),
-                          );
+                            );
+                          });
                         },
                       ),
                     ),

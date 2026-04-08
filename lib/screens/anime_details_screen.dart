@@ -394,7 +394,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     style: TextStyle(
                                       color: Colors.black,
                                       fontSize:
-                                          MediaQuery.sizeOf(context).width / 21,
+                                          MediaQuery.sizeOf(context).width / 22,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/screens/anime_details_screen.dart';
+import 'package:mini_mal/utils/navigation_mixin.dart';
 import 'package:provider/provider.dart';
 
 class searchScreen extends StatefulWidget {
@@ -15,7 +16,7 @@ class searchScreen extends StatefulWidget {
   State<searchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends State<searchScreen> {
+class _SearchScreenState extends State<searchScreen> with NavigationMixin {
   final TextEditingController _controller = TextEditingController();
   String _searchTitle = '';
   List<Anime> _results = [];
@@ -286,27 +287,33 @@ class _SearchScreenState extends State<searchScreen> {
 
                               return GestureDetector(
                                 onTap: () async {
-                                  final provider =
-                                      Provider.of<Animelistprovider>(
-                                        context,
-                                        listen: false,
-                                      );
-                                  final synopsis =
-                                      await provider.fetchSynopsis(anime.id) ??
-                                      'No synopsis available';
+                                  await navigateOnce(() async {
+                                    final provider =
+                                        Provider.of<Animelistprovider>(
+                                          context,
+                                          listen: false,
+                                        );
+                                    final synopsis =
+                                        await provider.fetchSynopsis(
+                                          anime.id,
+                                        ) ??
+                                        'No synopsis available';
 
-                                  if (!context.mounted) return;
+                                    if (!context.mounted) return;
 
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => AnimeDetailsScreen(
-                                        anime: anime,
-                                        synopsis: synopsis,
-                                        animeCategory: anime.displayListName,
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            AnimeDetailsScreen(
+                                              anime: anime,
+                                              synopsis: synopsis,
+                                              animeCategory:
+                                                  anime.displayListName,
+                                            ),
                                       ),
-                                    ),
-                                  );
+                                    );
+                                  });
                                 },
                                 child: Card(
                                   elevation: 4,
