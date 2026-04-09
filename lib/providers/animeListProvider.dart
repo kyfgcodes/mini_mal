@@ -792,7 +792,7 @@ class Animelistprovider extends ChangeNotifier {
       },
     );
 
-    if (selectedScore == null) return anime.score;
+    if (selectedScore == null) return null;
     if (selectedScore == anime.score) {
       debugPrint("Score unchanged");
       return anime.score;

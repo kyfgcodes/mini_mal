@@ -325,20 +325,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       currentAnime,
                                       forceShowPicker: true,
                                     );
-
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            newScore != null
-                                                ? 'Score updated'
-                                                : "Cancelled",
-                                          ),
-                                        ),
-                                      );
-                                    }
                                   },
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
