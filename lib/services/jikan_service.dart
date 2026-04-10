@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
+import 'package:mini_mal/models/voice_actor.dart';
 import '../models/character.dart';
 
 class JikanService {
@@ -41,8 +42,11 @@ class JikanService {
         character.height = data['height'] as String?;
         character.about = data['about'] as String?;
 
-        // Voice Actors
+        // Voice Actors - Add all to the single list
         final voiceActors = data['voices'] as List<dynamic>? ?? [];
+
+        // Clear existing list
+        character.voiceActors.clear();
 
         for (var va in voiceActors) {
           final vaMap = va as Map<String, dynamic>;
@@ -54,17 +58,242 @@ class JikanService {
           final name = person['name'] as String?;
           final imageUrl = person['images']?['jpg']?['image_url'] as String?;
 
-          if (language?.toLowerCase() == 'japanese') {
-            character.japaneseVoiceActor = name;
-            character.japaneseVoiceActorImage = imageUrl;
-          } else if (language?.toLowerCase() == 'english') {
-            character.englishVoiceActor = name;
-            character.englishVoiceActorImage = imageUrl;
-          }
+          character.voiceActors.add(
+            VoiceActor(
+              name: name ?? 'Unknown',
+              imageUrl: imageUrl,
+              language: language ?? 'Unknown',
+            ),
+          );
         }
       }
     } catch (e) {
       debugPrint('Failed to load full details for ${character.name}: $e');
     }
+  }
+
+  // lib/services/jikan_service.dart (add this method)
+
+  // Fetch voice actor details including anime they worked on
+  // lib/services/jikan_service.dart (updated fetchVoiceActorDetails)
+
+  // Future<VoiceActorDetails> fetchVoiceActorDetails(
+  //   String voiceActorName,
+  // ) async {
+  //   debugPrint('Searching for voice actor: $voiceActorName');
+
+  //   try {
+  //     // First, search for the person by name
+  //     final searchUrl = Uri.parse(
+  //       '$_baseUrl/people?q=${Uri.encodeComponent(voiceActorName)}&limit=1',
+  //     );
+  //     final searchResponse = await http.get(searchUrl);
+
+  //     debugPrint('Search response status: ${searchResponse.statusCode}');
+
+  //     if (searchResponse.statusCode != 200) {
+  //       throw Exception(
+  //         'Failed to find voice actor (Status: ${searchResponse.statusCode})',
+  //       );
+  //     }
+
+  //     final searchData =
+  //         jsonDecode(searchResponse.body) as Map<String, dynamic>;
+  //     final people = searchData['data'] as List<dynamic>? ?? [];
+
+  //     if (people.isEmpty) {
+  //       throw Exception('Voice actor "$voiceActorName" not found');
+  //     }
+
+  //     final personId = people[0]['mal_id'] as int;
+  //     debugPrint('Found person ID: $personId for $voiceActorName');
+
+  //     // Fetch full details for the person
+  //     final detailsUrl = Uri.parse('$_baseUrl/people/$personId/full');
+  //     final detailsResponse = await http.get(detailsUrl);
+
+  //     debugPrint('Details response status: ${detailsResponse.statusCode}');
+
+  //     if (detailsResponse.statusCode != 200) {
+  //       throw Exception(
+  //         'Failed to load voice actor details (Status: ${detailsResponse.statusCode})',
+  //       );
+  //     }
+
+  //     final detailsData =
+  //         jsonDecode(detailsResponse.body) as Map<String, dynamic>;
+  //     final voiceActorDetails = VoiceActorDetails.fromJson(detailsData);
+  //     debugPrint(
+  //       'Found ${voiceActorDetails.animeWorks.length} anime works for $voiceActorName',
+  //     );
+
+  //     return voiceActorDetails;
+  //   } catch (e) {
+  //     debugPrint('Error in fetchVoiceActorDetails: $e');
+  //     rethrow;
+  //   }
+  // }
+
+  // Future<VoiceActorDetails> fetchVoiceActorDetailsPaginated(
+  //   String voiceActorName, {
+  //   int page = 1,
+  //   int limit = 20, // Load 20 at a time
+  // }) async {
+  //   debugPrint('Searching for voice actor: $voiceActorName (Page $page)');
+
+  //   try {
+  //     // First, search for the person by name
+  //     final searchUrl = Uri.parse(
+  //       '$_baseUrl/people?q=${Uri.encodeComponent(voiceActorName)}&limit=1',
+  //     );
+  //     final searchResponse = await http.get(searchUrl);
+
+  //     if (searchResponse.statusCode != 200) {
+  //       throw Exception('Failed to find voice actor');
+  //     }
+
+  //     final searchData =
+  //         jsonDecode(searchResponse.body) as Map<String, dynamic>;
+  //     final people = searchData['data'] as List<dynamic>? ?? [];
+
+  //     if (people.isEmpty) {
+  //       throw Exception('Voice actor "$voiceActorName" not found');
+  //     }
+
+  //     final personId = people[0]['mal_id'] as int;
+  //     debugPrint('Found person ID: $personId for $voiceActorName');
+
+  //     // Fetch paginated anime for the person
+  //     final detailsUrl = Uri.parse(
+  //       '$_baseUrl/people/$personId/voices?page=$page&limit=$limit',
+  //     );
+  //     final detailsResponse = await http.get(detailsUrl);
+
+  //     if (detailsResponse.statusCode != 200) {
+  //       throw Exception('Failed to load voice actor details');
+  //     }
+
+  //     final detailsData =
+  //         jsonDecode(detailsResponse.body) as Map<String, dynamic>;
+  //     final data = detailsData['data'] as List<dynamic>? ?? [];
+  //     final pagination =
+  //         detailsData['pagination'] as Map<String, dynamic>? ?? {};
+
+  //     final animeList = <VoiceActorAnime>[];
+
+  //     for (var voice in data) {
+  //       final anime = voice['anime'] as Map<String, dynamic>?;
+  //       if (anime != null) {
+  //         animeList.add(
+  //           VoiceActorAnime(
+  //             id: anime['mal_id'] as int,
+  //             title: anime['title'] as String? ?? 'Unknown Title',
+  //             imageUrl: anime['images']?['jpg']?['image_url'] as String?,
+  //             role: voice['role'] as String? ?? 'Voice Actor',
+  //           ),
+  //         );
+  //       }
+  //     }
+
+  //     return VoiceActorDetails(
+  //       id: personId,
+  //       name: voiceActorName,
+  //       imageUrl: people[0]['images']?['jpg']?['image_url'] as String?,
+  //       animeWorks: animeList,
+  //       hasNextPage: pagination['has_next_page'] ?? false,
+  //       currentPage: page,
+  //     );
+  //   } catch (e) {
+  //     debugPrint('Error in fetchVoiceActorDetailsPaginated: $e');
+  //     rethrow;
+  //   }
+  // }
+  Future<VoiceActorBasicInfo> fetchVoiceActorBasicInfo(
+    String voiceActorName,
+  ) async {
+    debugPrint('Searching for voice actor: $voiceActorName');
+
+    final searchUrl = Uri.parse(
+      '$_baseUrl/people?q=${Uri.encodeComponent(voiceActorName)}&limit=1',
+    );
+    final searchResponse = await http.get(searchUrl);
+
+    if (searchResponse.statusCode != 200) {
+      throw Exception('Failed to find voice actor');
+    }
+
+    final searchData = jsonDecode(searchResponse.body) as Map<String, dynamic>;
+    final people = searchData['data'] as List<dynamic>? ?? [];
+
+    if (people.isEmpty) {
+      throw Exception('Voice actor "$voiceActorName" not found');
+    }
+
+    final person = people[0] as Map<String, dynamic>;
+
+    return VoiceActorBasicInfo(
+      id: person['mal_id'] as int,
+      name: person['name'] as String,
+      imageUrl: person['images']?['jpg']?['image_url'] as String?,
+    );
+  }
+
+  // Fetch paginated anime for a voice actor by ID
+  // lib/services/jikan_service.dart
+
+  // Fetch paginated anime for a voice actor by ID
+  Future<List<VoiceActorAnime>> fetchVoiceActorAnimePaginated(
+    int voiceActorId, {
+    int page = 1,
+    int limit = 20,
+  }) async {
+    debugPrint('Fetching anime for voice actor ID: $voiceActorId (Page $page)');
+
+    final url = Uri.parse(
+      '$_baseUrl/people/$voiceActorId/voices?page=$page&limit=$limit',
+    );
+    final response = await http.get(url);
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load anime for voice actor');
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final animeListData = data['data'] as List<dynamic>? ?? [];
+    final pagination = data['pagination'] as Map<String, dynamic>? ?? {};
+
+    final animeList = <VoiceActorAnime>[];
+
+    for (var voice in animeListData) {
+      final anime = voice['anime'] as Map<String, dynamic>?;
+      if (anime != null) {
+        // Get English title if available
+        String displayTitle = anime['title'] as String? ?? 'Unknown Title';
+
+        // Check for alternative titles
+        final altTitles = anime['alternative_titles'] as Map<String, dynamic>?;
+        if (altTitles != null) {
+          final enTitle = altTitles['en'] as String?;
+          if (enTitle != null && enTitle.isNotEmpty) {
+            displayTitle = enTitle;
+          }
+        }
+
+        animeList.add(
+          VoiceActorAnime(
+            id: anime['mal_id'] as int,
+            title: displayTitle,
+            imageUrl: anime['images']?['jpg']?['image_url'] as String?,
+            role: voice['role'] as String? ?? 'Voice Actor',
+          ),
+        );
+      }
+    }
+
+    debugPrint(
+      'Fetched ${animeList.length} anime entries with English titles where available',
+    );
+
+    return animeList;
   }
 }

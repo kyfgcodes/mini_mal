@@ -1,5 +1,6 @@
 // lib/screens/character_detail_screen.dart
 import 'package:flutter/material.dart';
+import 'package:mini_mal/screens/voice_actor_screen.dart';
 import '../models/character.dart';
 import '../services/jikan_service.dart';
 
@@ -24,7 +25,6 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
   @override
   void initState() {
     super.initState();
-    // Store the future in initState to avoid calling it multiple times
     _characterDetailsFuture = _jikanService.fetchCharacterFullDetails(
       widget.character,
     );
@@ -38,7 +38,6 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
       body: FutureBuilder(
         future: _characterDetailsFuture,
         builder: (context, snapshot) {
-          // Check if data is still loading
           final isLoading = snapshot.connectionState == ConnectionState.waiting;
 
           return SingleChildScrollView(
@@ -92,7 +91,6 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                   ),
                 ),
 
-                // Show loading indicator or actual content
                 if (isLoading)
                   const Padding(
                     padding: EdgeInsets.all(32.0),
@@ -145,7 +143,6 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                     ),
                   )
                 else
-                  // Successfully loaded - show all the additional content
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -164,28 +161,47 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              children: [
-                                // Japanese VA
-                                if (widget.character.japaneseVoiceActor != null)
-                                  _buildVoiceActorCard(
-                                    name: widget.character.japaneseVoiceActor!,
-                                    imageUrl: widget
-                                        .character
-                                        .japaneseVoiceActorImage,
-                                    language: "Japanese",
+
+                            // View Voice Actors Button
+                            if (widget.character.voiceActors.isNotEmpty)
+                              Center(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              VoiceActorsScreen(
+                                                voiceActors: widget
+                                                    .character
+                                                    .voiceActors,
+                                                characterName:
+                                                    widget.character.name,
+                                              ),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.people),
+                                    label: const Text("View Voice Actors"),
+                                    style: ElevatedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 20,
+                                        vertical: 12,
+                                      ),
+                                    ),
                                   ),
-                                // English VA
-                                if (widget.character.englishVoiceActor != null)
-                                  _buildVoiceActorCard(
-                                    name: widget.character.englishVoiceActor!,
-                                    imageUrl:
-                                        widget.character.englishVoiceActorImage,
-                                    language: "English",
-                                  ),
-                              ],
-                            ),
+                                ),
+                              )
+                            else
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 8),
+                                child: Text(
+                                  "No voice actor information available",
+                                  style: TextStyle(color: Colors.white70),
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -224,82 +240,6 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildInfoText(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        "$label: $value",
-        style: const TextStyle(
-          fontSize: 17,
-          color: Colors.white,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildVoiceActorCard({
-    required String name,
-    String? imageUrl,
-    required String language,
-  }) {
-    return Expanded(
-      child: Column(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: imageUrl != null
-                ? Image.network(
-                    imageUrl,
-                    width: 100,
-                    height: 100,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      width: 100,
-                      height: 100,
-                      color: Colors.grey[700],
-                      child: const Icon(
-                        Icons.person,
-                        size: 40,
-                        color: Colors.white54,
-                      ),
-                    ),
-                  )
-                : Container(
-                    width: 100,
-                    height: 100,
-                    color: Colors.grey[700],
-                    child: const Icon(
-                      Icons.person,
-                      size: 40,
-                      color: Colors.white54,
-                    ),
-                  ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          Text(
-            language,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Color.fromARGB(255, 255, 255, 255),
-            ),
-          ),
-        ],
       ),
     );
   }

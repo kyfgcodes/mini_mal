@@ -47,7 +47,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     _checkDubStatus(); // Fetch dub status when screen loads
   }
 
-  // Add this method
   Future<void> _checkDubStatus() async {
     final hasDub = await SubDubService.hasEnglishDub(widget.anime.id);
     if (mounted) {

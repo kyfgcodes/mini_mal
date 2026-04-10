@@ -859,23 +859,71 @@ class Animelistprovider extends ChangeNotifier {
     return selectedScore;
   }
 
-  // void clearImageCache() {
-  //   PaintingBinding.instance.imageCache.clear();
-  //   PaintingBinding.instance.imageCache.clearLiveImages();
-  //   print("Image cache cleared.");
-  // }
+  // In animeListProvider.dart, add this method:
 
-  // Future<void> clearAllCache() async {
-  //   // 1. Clear the image cache (as shown above)
-  //   clearImageCache();
+  Future<Anime?> fetchSingleAnimeDetails(int animeId) async {
+    final String? accessToken = await storage.read(key: 'access_token');
+    if (accessToken == null) {
+      debugPrint('No access token found');
+      return null;
+    }
 
-  //   // 2. Clear the app's temporary and cache directories
-  //   final tempDir = await getTemporaryDirectory();
-  //   final cacheDir = await getApplicationCacheDirectory();
+    try {
+      final Uri uri = Uri.https(
+        'api.myanimelist.net',
+        '/v2/anime/$animeId',
+        {
+          'fields':
+              'id,title,main_picture,num_episodes,alternative_titles,list_status',
+          'nsfw': 'true',
+        },
+      );
 
-  //   await tempDir.delete(recursive: true);
-  //   await cacheDir.delete(recursive: true);
+      final response = await http.get(
+        uri,
+        headers: {'Authorization': 'Bearer $accessToken'},
+      );
 
-  //   print("All temporary and cache directories cleared.");
-  // }
+      if (response.statusCode != 200) {
+        debugPrint('Failed to fetch anime details: ${response.statusCode}');
+        return null;
+      }
+
+      final data = json.decode(response.body);
+      final node = data as Map<String, dynamic>;
+
+      // Get list status if the anime is in user's list
+      final listStatus = node['list_status'] as Map<String, dynamic>?;
+      final userScore = listStatus?['score'] as int?;
+      final numEpisodesWatched = listStatus?['num_episodes_watched'] as int?;
+      final status = listStatus?['status'] as String?;
+
+      // Get title (prefer English title if available)
+      String displayTitle = node['title'] as String? ?? 'Unknown Title';
+      final altTitles = node['alternative_titles'] as Map<String, dynamic>?;
+      if (altTitles != null) {
+        final enTitle = altTitles['en'] as String?;
+        if (enTitle != null && enTitle.isNotEmpty) {
+          displayTitle = enTitle;
+        }
+      }
+
+      final anime = Anime(
+        id: node['id'] as int,
+        title: displayTitle,
+        mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
+        numTotalEpisodes: node['num_episodes'] as int?,
+        numEpisodesWatched: numEpisodesWatched,
+        score: userScore,
+        currentList: status,
+        inList: status != null,
+      );
+
+      debugPrint('Successfully fetched anime: ${anime.title}');
+      return anime;
+    } catch (e) {
+      debugPrint('Error fetching single anime details: $e');
+      return null;
+    }
+  }
 }

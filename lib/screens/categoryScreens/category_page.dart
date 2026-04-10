@@ -345,7 +345,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
             return RefreshIndicator(
               onRefresh: () async {
                 try {
-                  await SubDubService.clearCache();
+                  SubDubService.clearCache();
 
                   print("🧹 Dub cache cleared on refresh");
                   await provider.getList(widget.loadStatus);
