@@ -12,6 +12,7 @@ class Anime {
 
     required this.inList,
     this.hasDub = false,
+    this.globalScore,
 
     // required this.altTitles,
 
@@ -35,6 +36,7 @@ class Anime {
   int? numEpisodesWatched; // from list_status
   final int? numTotalEpisodes;
   bool hasDub;
+  final double? globalScore;
 
   // final List<String> altTitles;
 

@@ -72,7 +72,7 @@ class Animelistprovider extends ChangeNotifier {
               'limit': '1000',
               'nsfw': 'true',
               'fields':
-                  'list_status,{score,num_episodes},title,alternative_titles,main_picture',
+                  'list_status,{score,num_episodes},title,alternative_titles,main_picture,mean',
               'sort': 'list_updated_at',
             });
 
@@ -103,6 +103,8 @@ class Animelistprovider extends ChangeNotifier {
           final listStatus = entry['list_status'] as Map<String, dynamic>?;
           final userScore = listStatus?['score'] as int?;
 
+          final globalScore = node['mean'] as double?;
+
           String displayTitle = node['title'] as String? ?? 'Unknown';
 
           final altTitles = node['alternative_titles'] as Map<String, dynamic>?;
@@ -121,6 +123,7 @@ class Animelistprovider extends ChangeNotifier {
               numEpisodesWatched: listStatus?['num_episodes_watched'] as int?,
               numTotalEpisodes: node['num_episodes'] as int?,
               score: userScore,
+              globalScore: globalScore,
               currentList: status,
               inList: true,
             ),
