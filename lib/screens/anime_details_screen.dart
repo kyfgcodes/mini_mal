@@ -391,7 +391,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   onPressed: () => _showAddToListMenu(0),
                                 ),
 
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 5),
 
                               if (displayAnime.inList)
                                 Column(
@@ -565,6 +565,30 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   fontSize:
                                       MediaQuery.sizeOf(context).width / 22,
                                 ),
+                              ),
+
+                              Row(
+                                children: [
+                                  Text(
+                                    "Rank:",
+                                    style: TextStyle(
+                                      fontSize:
+                                          MediaQuery.sizeOf(context).width / 22,
+                                    ),
+                                  ),
+                                  TextButton(
+                                    //Add a ranking page later
+                                    onPressed: () {},
+                                    child: Text(
+                                      "# ${displayAnime.rank}",
+                                      style: TextStyle(
+                                        fontSize:
+                                            MediaQuery.sizeOf(context).width /
+                                            22,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
 
                               TextButton(

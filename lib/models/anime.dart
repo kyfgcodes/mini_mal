@@ -13,6 +13,7 @@ class Anime {
     required this.inList,
     this.hasDub = false,
     this.globalScore,
+    this.rank,
 
     // required this.altTitles,
 
@@ -32,6 +33,7 @@ class Anime {
   final String? currentList;
   final Map<String, dynamic> mainPicture;
   final bool inList;
+  final int? rank;
 
   int? numEpisodesWatched; // from list_status
   final int? numTotalEpisodes;

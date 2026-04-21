@@ -72,7 +72,7 @@ class Animelistprovider extends ChangeNotifier {
               'limit': '1000',
               'nsfw': 'true',
               'fields':
-                  'list_status,{score,num_episodes},title,alternative_titles,main_picture,mean',
+                  'list_status,{score,num_episodes},title,alternative_titles,main_picture,mean,rank',
               'sort': 'list_updated_at',
             });
 
@@ -124,6 +124,7 @@ class Animelistprovider extends ChangeNotifier {
               numTotalEpisodes: node['num_episodes'] as int?,
               score: userScore,
               globalScore: globalScore,
+              rank: node['rank'] as int?,
               currentList: status,
               inList: true,
             ),
