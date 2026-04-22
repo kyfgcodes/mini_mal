@@ -10,7 +10,7 @@ class SubDubService {
   static const _storage = FlutterSecureStorage();
 
   // Cache for 30 days
-  static const int _cacheDurationDays = 10;
+  static const int _cacheDurationDays = 7;
 
   // Track pending requests to prevent duplicate simultaneous calls
   static final Map<int, Future<bool>> _pendingRequests = {};

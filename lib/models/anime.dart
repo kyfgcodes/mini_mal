@@ -14,6 +14,11 @@ class Anime {
     this.hasDub = false,
     this.globalScore,
     this.rank,
+    this.mediaType,
+    this.airingStatus,
+    this.start_date,
+    this.end_date,
+    this.studio,
 
     // required this.altTitles,
 
@@ -34,11 +39,16 @@ class Anime {
   final Map<String, dynamic> mainPicture;
   final bool inList;
   final int? rank;
+  final String? mediaType;
+  final String? airingStatus;
+  final String? studio;
 
   int? numEpisodesWatched; // from list_status
   final int? numTotalEpisodes;
   bool hasDub;
   final double? globalScore;
+  final String? start_date;
+  final String? end_date;
 
   // final List<String> altTitles;
 

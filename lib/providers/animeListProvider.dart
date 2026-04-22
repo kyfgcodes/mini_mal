@@ -72,7 +72,7 @@ class Animelistprovider extends ChangeNotifier {
               'limit': '1000',
               'nsfw': 'true',
               'fields':
-                  'list_status,{score,num_episodes},title,alternative_titles,main_picture,mean,rank',
+                  'list_status,{score,num_episodes},title,alternative_titles,main_picture,mean,rank,media_type,status, start_date, end_date,studios',
               'sort': 'list_updated_at',
             });
 
@@ -103,7 +103,14 @@ class Animelistprovider extends ChangeNotifier {
           final listStatus = entry['list_status'] as Map<String, dynamic>?;
           final userScore = listStatus?['score'] as int?;
 
-          final globalScore = node['mean'] as double?;
+          final dynamic meanValue = node['mean'];
+          final double? globalScore = meanValue != null
+              ? (meanValue is int ? meanValue.toDouble() : meanValue as double)
+              : null;
+
+          final mediaType = node['media_type'];
+          final startDate = node['start_date'] as String?;
+          final endDate = node['end_date'] as String?;
 
           String displayTitle = node['title'] as String? ?? 'Unknown';
 
@@ -115,6 +122,11 @@ class Animelistprovider extends ChangeNotifier {
             }
           }
 
+          final studios = node['studios'] as List<dynamic>?;
+          final mainStudio = studios != null && studios.isNotEmpty
+              ? studios[0]['name'] as String
+              : null;
+
           fetchedItems.add(
             Anime(
               id: node['id'] as int,
@@ -125,7 +137,12 @@ class Animelistprovider extends ChangeNotifier {
               score: userScore,
               globalScore: globalScore,
               rank: node['rank'] as int?,
+              mediaType: mediaType,
+              airingStatus: node['status'],
+              start_date: startDate,
+              end_date: endDate,
               currentList: status,
+              studio: mainStudio,
               inList: true,
             ),
           );
@@ -459,6 +476,13 @@ class Animelistprovider extends ChangeNotifier {
         numTotalEpisodes: anime.numTotalEpisodes,
         score: selectedScore ?? anime.score,
         currentList: newStatus ?? anime.currentList,
+        globalScore: anime.globalScore,
+        studio: anime.studio,
+        rank: anime.rank,
+        mediaType: anime.mediaType,
+        airingStatus: anime.airingStatus,
+        start_date: anime.start_date,
+        end_date: anime.end_date,
         inList: true,
       );
 
@@ -519,63 +543,6 @@ class Animelistprovider extends ChangeNotifier {
     }
   }
 
-  // Future<int?> _showScorePicker(BuildContext context) async {
-  //   return await showDialog<int>(
-  //     context: context,
-  //     barrierDismissible: true,
-  //     builder: (ctx) => AlertDialog(
-  //       title: const Text('Your Score (1–10)'),
-  //       content: SizedBox(
-  //         width: double.maxFinite,
-  //         height: 315,
-  //         child: Column(
-  //           mainAxisSize: MainAxisSize.min,
-  //           children: List.generate(10, (index) {
-  //             final scoreValue = index + 1;
-  //             final button = Material(
-  //               color: Colors.grey[800],
-  //               child: InkWell(
-  //                 onTap: () => Navigator.pop(ctx, scoreValue),
-  //                 child: SizedBox(
-  //                   height: MediaQuery.sizeOf(context).height / 30,
-  //                   child: Center(
-  //                     child: Text(
-  //                       '$scoreValue',
-  //                       style: const TextStyle(
-  //                         color: Colors.white,
-  //                         fontSize: 20,
-  //                         fontWeight: FontWeight.w600,
-  //                       ),
-  //                     ),
-  //                   ),
-  //                 ),
-  //               ),
-  //             );
-  //             return index < 9
-  //                 ? Column(
-  //                     children: [
-  //                       button,
-  //                       const Divider(
-  //                         height: 1,
-  //                         thickness: 1,
-  //                         color: Colors.white,
-  //                       ),
-  //                     ],
-  //                   )
-  //                 : button;
-  //           }),
-  //         ),
-  //       ),
-  //       actions: [
-  //         TextButton(
-  //           onPressed: () => Navigator.pop(ctx),
-  //           child: const Text('Cancel'),
-  //         ),
-  //       ],
-  //     ),
-  //   );
-  // }
-
   Anime? getAnimeById(int id) {
     for (final list in [watching, planToWatch, completed, onHold, dropped]) {
       try {
@@ -628,6 +595,13 @@ class Animelistprovider extends ChangeNotifier {
         numEpisodesWatched: newEpisode,
         numTotalEpisodes: anime.numTotalEpisodes,
         currentList: rawStatus,
+        globalScore: anime.globalScore,
+        mediaType: anime.mediaType,
+        airingStatus: anime.airingStatus,
+        start_date: anime.start_date,
+        end_date: anime.end_date,
+        rank: anime.rank,
+        studio: anime.studio,
         inList: true,
       );
 
@@ -844,6 +818,13 @@ class Animelistprovider extends ChangeNotifier {
       numEpisodesWatched: anime.numEpisodesWatched,
       numTotalEpisodes: anime.numTotalEpisodes,
       score: selectedScore,
+      globalScore: anime.globalScore,
+      rank: anime.rank,
+      mediaType: anime.mediaType,
+      airingStatus: anime.airingStatus,
+      start_date: anime.start_date,
+      end_date: anime.end_date,
+      studio: anime.studio,
       currentList: "completed", // force it to completed
       inList: true,
     );

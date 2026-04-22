@@ -80,7 +80,8 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
         {
           'q': query.trim(),
           'limit': '100',
-          'fields': 'id,title,main_picture,num_episodes,alternative_titles',
+          'fields':
+              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status, start_date, end_date,studios',
           'nsfw': 'true',
         },
       );
@@ -101,21 +102,24 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
       if (animeItems.isEmpty) return [];
 
       // ───────────────────────────────────────────────
-      // Build a map: animeId → list name (raw API style)
+      // Build a map: animeId → {status, episodesWatched}
       // ───────────────────────────────────────────────
-      final Map<int, String> idToListStatus = {};
+      final Map<int, Map<String, dynamic>> animeDataMap = {};
 
-      void addToMap(List<Anime> list, String status) {
+      void addToListData(List<Anime> list, String status) {
         for (final a in list) {
-          idToListStatus[a.id] = status;
+          animeDataMap[a.id] = {
+            'status': status,
+            'episodesWatched': a.numEpisodesWatched,
+          };
         }
       }
 
-      addToMap(provider.watching, 'watching');
-      addToMap(provider.planToWatch, 'plan_to_watch');
-      addToMap(provider.completed, 'completed');
-      addToMap(provider.onHold, 'on_hold');
-      addToMap(provider.dropped, 'dropped');
+      addToListData(provider.watching, 'watching');
+      addToListData(provider.planToWatch, 'plan_to_watch');
+      addToListData(provider.completed, 'completed');
+      addToListData(provider.onHold, 'on_hold');
+      addToListData(provider.dropped, 'dropped');
 
       // ───────────────────────────────────────────────
 
@@ -123,6 +127,17 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
 
       for (final item in animeItems) {
         final node = item['node'] as Map<String, dynamic>;
+
+        final dynamic meanValue = node['mean'];
+        final double? globalScore = meanValue != null
+            ? (meanValue is int ? meanValue.toDouble() : meanValue as double)
+            : null;
+
+        final mediaType = node['media_type'];
+        final startDate = node['start_date'] as String?;
+        final endDate = node['end_date'] as String?;
+        final rank = node['rank'] as int?;
+        final airingStatus = node['status'] as String?;
 
         String displayTitle = node['title'] as String? ?? 'Unknown Title';
         final alt = node['alternative_titles'] as Map<String, dynamic>?;
@@ -132,16 +147,31 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
         }
 
         final animeId = node['id'] as int;
-        final rawStatus = idToListStatus[animeId]; // null if not in any list
+        final animeData = animeDataMap[animeId];
+        final rawStatus = animeData?['status'] as String?;
+        final episodesWatched = animeData?['episodesWatched'] as int? ?? 0;
+
+        final studios = node['studios'] as List<dynamic>?;
+        final mainStudio = studios != null && studios.isNotEmpty
+            ? studios[0]['name'] as String
+            : null;
 
         results.add(
           Anime(
             id: animeId,
             title: displayTitle,
             mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
+            numEpisodesWatched: episodesWatched, // Now properly passed
             numTotalEpisodes: node['num_episodes'] as int?,
             currentList: rawStatus,
+            globalScore: globalScore,
+            mediaType: mediaType,
+            airingStatus: airingStatus,
+            start_date: startDate,
+            end_date: endDate,
+            rank: rank,
             inList: rawStatus != null,
+            studio: mainStudio,
           ),
         );
       }

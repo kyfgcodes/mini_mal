@@ -282,7 +282,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
               ),
               onTap: () {},
             ),
-
             ListTile(
               leading: const Icon(Icons.search, color: Colors.white),
               title: const Text(
