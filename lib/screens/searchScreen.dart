@@ -21,6 +21,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
   String _searchTitle = '';
   List<Anime> _results = [];
   bool _isLoading = false;
+  String? _errorMessage;
 
   Color _getListColor(String? status) {
     switch (status) {
@@ -44,6 +45,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
 
     setState(() {
       _isLoading = true;
+      _errorMessage = null;
     });
 
     final provider = Provider.of<Animelistprovider>(context, listen: false);
@@ -161,7 +163,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
             id: animeId,
             title: displayTitle,
             mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
-            numEpisodesWatched: episodesWatched, // Now properly passed
+            numEpisodesWatched: episodesWatched,
             numTotalEpisodes: node['num_episodes'] as int?,
             currentList: rawStatus,
             globalScore: globalScore,
@@ -202,7 +204,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
           "Search for Anime",
           style: TextStyle(color: Colors.white),
         ),
-
         backgroundColor: const Color.fromARGB(255, 2, 34, 26),
       ),
       body: Column(
@@ -210,54 +211,79 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
           // Search bar row (stays at the top)
           Padding(
             padding: const EdgeInsets.all(16.0),
-            child: Row(
+            child: Column(
               children: [
-                const Icon(Icons.search, size: 28),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    decoration: InputDecoration(
-                      hintText: 'Anime title...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
+                Row(
+                  children: [
+                    const Icon(Icons.search, size: 28),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        decoration: InputDecoration(
+                          hintText: 'Anime title...',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          errorText: _errorMessage,
+                        ),
+                        textInputAction: TextInputAction.search,
+                        onChanged: (value) {
+                          // Clear error when user starts typing
+                          if (_errorMessage != null) {
+                            setState(() {
+                              _errorMessage = null;
+                            });
+                          }
+                        },
+                        onSubmitted: (value) async {
+                          final provider = Provider.of<Animelistprovider>(
+                            context,
+                            listen: false,
+                          );
+
+                          final query = value.trim();
+
+                          // Validate minimum length
+                          if (query.length < 3) {
+                            setState(() {
+                              _errorMessage =
+                                  "Search query must be at least 3 characters long";
+                              _results = [];
+                              _isLoading = false;
+                            });
+                            return;
+                          }
+
+                          if (query.isEmpty) return;
+
+                          setState(() {
+                            _searchTitle = query;
+                            _isLoading = true;
+                            _errorMessage = null;
+                          });
+                          _controller.clear();
+
+                          final results = await searchAnime(query, provider);
+
+                          if (mounted) {
+                            setState(() {
+                              _results = results;
+                              _isLoading = false;
+                            });
+                          }
+
+                          print('Keyboard submit → ${results.length} results');
+                        },
                       ),
                     ),
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (value) async {
-                      final provider = Provider.of<Animelistprovider>(
-                        context,
-                        listen: false,
-                      );
-
-                      final query = value.trim();
-                      if (query.isEmpty) return;
-
-                      setState(() {
-                        _searchTitle = query.trim();
-                        _isLoading = true;
-                      });
-                      _controller.clear();
-
-                      final results = await searchAnime(query, provider);
-
-                      if (mounted) {
-                        setState(() {
-                          _results = results;
-                          _isLoading = false;
-                        });
-                      }
-
-                      // Use results...
-                      print('Keyboard submit → ${results.length} results');
-                    },
-                  ),
+                    const SizedBox(width: 12),
+                  ],
                 ),
-                const SizedBox(width: 12),
               ],
             ),
           ),

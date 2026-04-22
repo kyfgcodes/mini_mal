@@ -17,8 +17,7 @@ class AnimeGridItem extends StatelessWidget {
 
     return Center(
       child: SizedBox(
-        // You might want to make this more responsive later (aspect ratio?)
-        width: screenWidth / 1.2, // ← adjust this divisor to taste
+        width: screenWidth / 1.2,
         child: Card(
           elevation: 0,
           margin: EdgeInsets.zero,
@@ -42,7 +41,7 @@ class AnimeGridItem extends StatelessWidget {
                     Stack(
                       children: [
                         SizedBox(
-                          width: screenWidth / 2.8, // ← tune this too
+                          width: screenWidth / 2.8,
                           height: double.infinity,
                           child:
                               anime.mainPicture != null &&
@@ -90,26 +89,21 @@ class AnimeGridItem extends StatelessWidget {
                                 topRight: Radius.circular(12),
                               ),
                             ),
-
                             alignment: AlignmentDirectional.center,
                             height: MediaQuery.sizeOf(context).height / 32,
                             width: MediaQuery.sizeOf(context).width / 10,
-
                             padding: const EdgeInsets.only(left: 0),
-
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
                                 anime.score != null && anime.score != 0
                                     ? "${anime.score}"
                                     : "-",
-
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize:
                                       MediaQuery.sizeOf(context).width / 20,
                                   fontStyle: FontStyle.italic,
-
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -133,8 +127,7 @@ class AnimeGridItem extends StatelessWidget {
                                 color: Colors.white,
                                 fontSize: screenWidth / 21,
                                 fontWeight: FontWeight.bold,
-                                height:
-                                    1.15, // ← helps with multi-line readability
+                                height: 1.15,
                               ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -142,22 +135,18 @@ class AnimeGridItem extends StatelessWidget {
 
                             const SizedBox(height: 6),
 
-                            //Thin separator line
+                            // Thin separator line
                             const Divider(
                               color: Colors.white38,
                               thickness: 3,
                               height: 12,
                             ),
 
-                            // Score line (you'll probably replace this later)
                             Expanded(
                               child: Align(
                                 alignment: Alignment.bottomLeft,
-
                                 child: Text(
-                                  anime.currentList == "completed"
-                                      ? "${anime.numTotalEpisodes ?? "?"} / ${anime.numTotalEpisodes ?? "?"}"
-                                      : "${anime.numEpisodesWatched ?? 0} / ${anime.numTotalEpisodes == null || anime.numTotalEpisodes == 0 ? "?" : anime.numTotalEpisodes}",
+                                  _getEpisodeText(),
                                   style: const TextStyle(
                                     color: Color.fromARGB(255, 255, 255, 255),
                                     fontSize: 35,
@@ -178,5 +167,19 @@ class AnimeGridItem extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _getEpisodeText() {
+    final watched = anime.numEpisodesWatched ?? 0;
+    final total = anime.numTotalEpisodes;
+
+    // If total episodes is unknown or 0, just show watched count
+    if (total == null || total == 0) {
+      return "$watched";
+    }
+
+    // For all lists (including completed), show actual watched / total
+    // For completed shows, this should be total/total, but we're using the actual watched value
+    return "$watched / $total";
   }
 }
