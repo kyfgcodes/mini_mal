@@ -173,13 +173,12 @@ class AnimeGridItem extends StatelessWidget {
     final watched = anime.numEpisodesWatched ?? 0;
     final total = anime.numTotalEpisodes;
 
-    // If total episodes is unknown or 0, just show watched count
+    // If total episodes is unknown or 0, show watched / ?
     if (total == null || total == 0) {
-      return "$watched";
+      return "$watched / ?";
     }
 
     // For all lists (including completed), show actual watched / total
-    // For completed shows, this should be total/total, but we're using the actual watched value
     return "$watched / $total";
   }
 }
