@@ -1,151 +1,565 @@
+// lib/screens/studio_anime_screen.dart
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:mini_mal/models/anime.dart';
+import 'package:mini_mal/screens/anime_details_screen.dart';
+import 'package:mini_mal/providers/animeListProvider.dart';
+import 'package:provider/provider.dart';
+import 'package:mini_mal/utils/navigation_mixin.dart';
 
-void main() {
-  runApp(const MyApp());
-}
+class StudioAnimeScreen extends StatefulWidget {
+  final String studioName;
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const StudioAnimeScreen({
+    super.key,
+    required this.studioName,
+  });
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Jikan Studio Printer',
-      theme: ThemeData.dark(),
-      home: const StudioPrinterPage(),
-      debugShowCheckedModeBanner: false,
-    );
+  State<StudioAnimeScreen> createState() => _StudioAnimeScreenState();
+}
+
+class _StudioAnimeScreenState extends State<StudioAnimeScreen>
+    with NavigationMixin {
+  List<Anime> _animeList = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+  int _currentPage = 1;
+  bool _hasMore = true;
+  bool _isLoadingMore = false;
+  final ScrollController _scrollController = ScrollController();
+  int? _producerId;
+  int _totalResults = 0;
+
+  // Hardcoded studio IDs for problematic studios
+  final Map<String, int> _hardcodedStudioIds = {
+    'gainax': 6,
+    'toei animation': 18,
+    'toei': 18,
+    'olm': 28,
+    'oriental light and magic': 28,
+    'lidenfilms': 839,
+    'signal.md': 1278,
+    'signal md': 1278,
+    'signal-md': 1278,
+    'aic': 48,
+    'orange': 1109,
+    'bones': 4,
+  };
+
+  Color _getListColor(String? status) {
+    switch (status) {
+      case 'watching':
+        return Colors.blue.shade700;
+      case 'plan_to_watch':
+        return Colors.purple.shade700;
+      case 'completed':
+        return Colors.green.shade700;
+      case 'on_hold':
+        return Colors.orange.shade700;
+      case 'dropped':
+        return Colors.red.shade700;
+      default:
+        return Colors.grey.shade700;
+    }
   }
-}
-
-class StudioPrinterPage extends StatefulWidget {
-  const StudioPrinterPage({super.key});
 
   @override
-  State<StudioPrinterPage> createState() => _StudioPrinterPageState();
-}
+  void initState() {
+    super.initState();
+    _fetchStudioId();
+    _scrollController.addListener(() {
+      if (_scrollController.position.pixels >=
+              _scrollController.position.maxScrollExtent - 200 &&
+          !_isLoadingMore &&
+          _hasMore &&
+          _producerId != null) {
+        _loadMore();
+      }
+    });
+  }
 
-class _StudioPrinterPageState extends State<StudioPrinterPage> {
-  final TextEditingController _idController = TextEditingController(
-    text: "314",
-  ); // Default to White Fox
-  bool _isLoading = false;
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
-  Future<void> fetchStudioAnime() async {
-    String idText = _idController.text.trim();
-
-    if (idText.isEmpty) {
-      print("❌ Please enter a Studio ID");
-      return;
-    }
-
-    final int? producerId = int.tryParse(idText);
-    if (producerId == null) {
-      print("❌ Please enter a valid number only");
-      return;
-    }
-
-    setState(() => _isLoading = true);
-
-    final url = Uri.parse(
-      'https://api.jikan.moe/v4/producers/$producerId/anime',
-    );
-
-    print('\n🔍 Fetching anime for Studio ID: $producerId');
-    print('URL: $url\n');
-
+  Future<void> _fetchStudioId() async {
     try {
-      final response = await http.get(url);
+      String lowerStudioName = widget.studioName.toLowerCase().trim();
 
-      print('Status Code: ${response.statusCode}');
+      // Check if we have a hardcoded ID for this studio
+      if (_hardcodedStudioIds.containsKey(lowerStudioName)) {
+        _producerId = _hardcodedStudioIds[lowerStudioName];
+        debugPrint(
+          'Using hardcoded studio ID for ${widget.studioName}: $_producerId',
+        );
+        await _fetchStudioAnime();
+        return;
+      }
+
+      // If not hardcoded, search via Jikan API
+      String encodedStudio = Uri.encodeComponent(widget.studioName);
+      final searchUrl = Uri.parse(
+        'https://api.jikan.moe/v4/producers?q=$encodedStudio&limit=5',
+      );
+
+      debugPrint('Searching for studio: $searchUrl');
+
+      final response = await http.get(searchUrl);
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        final List<dynamic> animeList = data['data'] ?? [];
+        final List<dynamic> producers = data['data'] ?? [];
 
-        print("✅ Success! Found ${animeList.length} anime(s)\n");
+        if (producers.isNotEmpty) {
+          int? bestMatchId;
+          String? bestMatchName;
 
-        if (animeList.isEmpty) {
-          print("This studio has no anime listed.");
-        } else {
-          for (var anime in animeList) {
-            String title = anime['title'] ?? 'Unknown';
-            int? year = anime['year'];
-            int? episodes = anime['episodes'];
-            String status = anime['status'] ?? 'Unknown';
-
-            print(
-              "• $title ${year != null ? '($year)' : ''} "
-              "- ${episodes ?? '?'} episodes - $status",
-            );
+          for (final producer in producers) {
+            final name = producer['name'] as String?;
+            if (name != null &&
+                name.toLowerCase() == widget.studioName.toLowerCase()) {
+              bestMatchId = producer['mal_id'] as int?;
+              bestMatchName = name;
+              break;
+            }
           }
+
+          if (bestMatchId == null && producers.isNotEmpty) {
+            bestMatchId = producers[0]['mal_id'] as int?;
+            bestMatchName = producers[0]['name'] as String?;
+          }
+
+          if (bestMatchId != null) {
+            debugPrint('Found studio: $bestMatchName (ID: $bestMatchId)');
+            setState(() {
+              _producerId = bestMatchId;
+            });
+            await _fetchStudioAnime();
+          } else {
+            setState(() {
+              _errorMessage = "Studio '${widget.studioName}' not found.";
+              _isLoading = false;
+            });
+          }
+        } else {
+          setState(() {
+            _errorMessage = "Studio '${widget.studioName}' not found.";
+            _isLoading = false;
+          });
         }
-      } else if (response.statusCode == 404) {
-        print("❌ 404 Not Found");
-        print("This usually means:");
-        print("   • The Studio ID does not exist on MyAnimeList");
-        print("   • Or the studio has no anime entries");
-        print("Try these working IDs:");
-        print("   314  → White Fox");
-        print("   1    → Studio Pierrot");
-        print("   2    → Kyoto Animation");
-        print("   7    → J.C.Staff");
       } else {
-        print("❌ Error ${response.statusCode}");
-        print(response.body);
+        setState(() {
+          _errorMessage = "Failed to find studio. Please try again.";
+          _isLoading = false;
+        });
       }
     } catch (e) {
-      print("❌ Network / Connection Error: $e");
-      print("Make sure you have internet and try again.");
+      debugPrint('Error finding studio: $e');
+      setState(() {
+        _errorMessage = "Error finding studio: ${e.toString()}";
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _fetchStudioAnime({bool isLoadMore = false}) async {
+    if (_producerId == null) return;
+
+    if (isLoadMore) {
+      setState(() {
+        _isLoadingMore = true;
+      });
+    } else {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+        _currentPage = 1;
+        _animeList = [];
+        _totalResults = 0;
+      });
     }
 
-    setState(() => _isLoading = false);
+    try {
+      final url = Uri.parse(
+        'https://api.jikan.moe/v4/anime?producer=${_producerId}&page=${_currentPage}&limit=25&order_by=start_date&sort=desc',
+      );
+
+      debugPrint('Fetching anime from Jikan (most recent first): $url');
+
+      final response = await http.get(url);
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final List<dynamic> animeData = data['data'] ?? [];
+        final pagination = data['pagination'];
+
+        if (pagination != null) {
+          _hasMore = pagination['has_next_page'] == true;
+          // Get total count if available
+          if (pagination['items'] != null &&
+              pagination['items']['total'] != null) {
+            _totalResults = pagination['items']['total'] as int;
+          }
+        } else {
+          _hasMore = false;
+        }
+
+        if (animeData.isEmpty && !isLoadMore) {
+          setState(() {
+            _errorMessage = "No anime found for studio: ${widget.studioName}";
+            _isLoading = false;
+            _isLoadingMore = false;
+          });
+          return;
+        }
+
+        final Set<int> existingIds = _animeList.map((a) => a.id).toSet();
+        final List<Anime> newAnimeList = [];
+
+        for (final item in animeData) {
+          final node = item as Map<String, dynamic>;
+          final animeId = node['mal_id'] as int;
+
+          if (existingIds.contains(animeId)) {
+            debugPrint('Skipping duplicate anime ID: $animeId');
+            continue;
+          }
+
+          existingIds.add(animeId);
+
+          // Get the main studio name
+          final producers = node['producers'] as List<dynamic>?;
+          String? mainStudio;
+          if (producers != null && producers.isNotEmpty) {
+            mainStudio = producers[0]['name'] as String?;
+          }
+
+          // Get title (prefer English title)
+          String title =
+              node['title_english'] ?? node['title'] ?? 'Unknown Title';
+
+          // Check if anime is in user's list (just for the badge)
+          final provider = Provider.of<Animelistprovider>(
+            context,
+            listen: false,
+          );
+          final existingAnime = provider.getAnimeById(animeId);
+
+          // Safely get image URL
+          Map<String, dynamic> mainPicture = {};
+          final images = node['images'] as Map<String, dynamic>?;
+          if (images != null) {
+            final jpg = images['jpg'] as Map<String, dynamic>?;
+            if (jpg != null) {
+              mainPicture = {
+                'large': jpg['large_image_url'] ?? '',
+                'medium': jpg['large_image_url'] ?? '',
+              };
+            }
+          }
+
+          // Create lightweight anime object for display only
+          newAnimeList.add(
+            Anime(
+              id: animeId,
+              title: title,
+              mainPicture: mainPicture,
+              numEpisodesWatched: existingAnime?.numEpisodesWatched ?? 0,
+              numTotalEpisodes: node['episodes'] as int?,
+              currentList: existingAnime?.currentList,
+              globalScore: node['score'] != null
+                  ? (node['score'] as num).toDouble()
+                  : null,
+              mediaType: node['type'] as String?,
+              airingStatus: null,
+              start_date: null,
+              end_date: null,
+              rank: node['rank'] as int?,
+              inList: existingAnime != null,
+              studio: mainStudio ?? widget.studioName,
+            ),
+          );
+        }
+
+        if (isLoadMore) {
+          setState(() {
+            _animeList.addAll(newAnimeList);
+            _isLoadingMore = false;
+          });
+        } else {
+          setState(() {
+            _animeList = newAnimeList;
+            _isLoading = false;
+          });
+        }
+
+        // Update AppBar title with count
+        if (mounted && _totalResults > 0) {
+          setState(() {});
+        }
+
+        debugPrint(
+          'Fetched ${newAnimeList.length} new anime (total: ${_animeList.length})',
+        );
+      } else {
+        debugPrint('HTTP Error: ${response.statusCode} - ${response.body}');
+        setState(() {
+          _errorMessage = "Failed to fetch anime. Please try again.";
+          _isLoading = false;
+          _isLoadingMore = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error: $e');
+      setState(() {
+        _errorMessage = "Error: ${e.toString()}";
+        _isLoading = false;
+        _isLoadingMore = false;
+      });
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (!_hasMore || _isLoadingMore) return;
+
+    _currentPage++;
+    await _fetchStudioAnime(isLoadMore: true);
+  }
+
+  Future<void> _navigateToAnimeDetails(Anime lightweightAnime) async {
+    await navigateOnce(() async {
+      final provider = Provider.of<Animelistprovider>(
+        context,
+        listen: false,
+      );
+
+      // Show loading indicator
+      if (mounted) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => const Center(
+            child: CircularProgressIndicator(),
+          ),
+        );
+      }
+
+      // Fetch COMPLETE anime details only when clicked
+      final completeAnime = await provider.fetchSingleAnimeDetails(
+        lightweightAnime.id,
+      );
+
+      // Close loading dialog
+      if (mounted && Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
+
+      if (!mounted) return;
+
+      if (completeAnime == null) {
+        // Fallback: use the lightweight anime object but fetch synopsis
+        final synopsis =
+            await provider.fetchSynopsis(lightweightAnime.id) ??
+            'No synopsis available';
+
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => AnimeDetailsScreen(
+              anime: lightweightAnime,
+              synopsis: synopsis,
+              animeCategory: lightweightAnime.displayListName,
+            ),
+          ),
+        );
+      } else {
+        // Fetch synopsis for the complete anime
+        final synopsis =
+            await provider.fetchSynopsis(lightweightAnime.id) ??
+            'No synopsis available';
+
+        if (!mounted) return;
+
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => AnimeDetailsScreen(
+              anime: completeAnime,
+              synopsis: synopsis,
+              animeCategory: completeAnime.displayListName,
+            ),
+          ),
+        );
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Jikan Studio Anime Printer')),
-      body: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _idController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Studio ID',
-                hintText: '314 for White Fox',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: _isLoading ? null : fetchStudioAnime,
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 3,
-                      ),
-                    )
-                  : const Text('Fetch & Print to Terminal'),
-            ),
-            const SizedBox(height: 30),
-            const Text(
-              "Open your IDE terminal (VS Code / Android Studio)\n"
-              "and look for the printed list of anime.",
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 14),
-            ),
-          ],
+      backgroundColor: const Color.fromARGB(255, 2, 2, 2),
+      appBar: AppBar(
+        title: Text(
+          _totalResults > 0
+              ? '${widget.studioName} - ($_totalResults)'
+              : widget.studioName,
+          style: const TextStyle(
+            fontStyle: FontStyle.italic,
+          ),
         ),
+        backgroundColor: const Color.fromARGB(255, 255, 255, 255),
       ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.error_outline,
+                    size: 64,
+                    color: Colors.red,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    _errorMessage!,
+                    style: const TextStyle(color: Colors.white),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        _producerId = null;
+                        _isLoading = true;
+                        _errorMessage = null;
+                      });
+                      _fetchStudioId();
+                    },
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            )
+          : _animeList.isEmpty
+          ? const Center(
+              child: Text(
+                "No anime found",
+                style: TextStyle(color: Colors.white),
+              ),
+            )
+          : GridView.builder(
+              controller: _scrollController,
+              padding: const EdgeInsets.all(16),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: 0.65,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 16,
+              ),
+              itemCount: _animeList.length + (_isLoadingMore ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index == _animeList.length && _isLoadingMore) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(16.0),
+                      child: CircularProgressIndicator(),
+                    ),
+                  );
+                }
+
+                final anime = _animeList[index];
+
+                return GestureDetector(
+                  onTap: () => _navigateToAnimeDetails(anime),
+                  child: Card(
+                    elevation: 4,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    clipBehavior: Clip.hardEdge,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Image takes most of the space
+                        Expanded(
+                          child:
+                              anime.mainPicture != null &&
+                                  anime.mainPicture!['large'] != null &&
+                                  (anime.mainPicture!['large'] as String)
+                                      .isNotEmpty
+                              ? Image.network(
+                                  anime.mainPicture!['large'] as String,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    color: Colors.grey[800],
+                                    child: const Icon(
+                                      Icons.movie,
+                                      size: 50,
+                                      color: Colors.white54,
+                                    ),
+                                  ),
+                                )
+                              : Container(
+                                  color: Colors.grey[800],
+                                  child: const Icon(
+                                    Icons.movie,
+                                    size: 50,
+                                    color: Colors.white54,
+                                  ),
+                                ),
+                        ),
+
+                        // Title below the image
+                        Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: Text(
+                            anime.title,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+
+                        // Optional: small badge if in user's list
+                        if (anime.inList)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _getListColor(anime.currentList),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  anime.displayListName,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 }

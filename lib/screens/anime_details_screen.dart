@@ -778,11 +778,13 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
                               GestureDetector(
                                 onTap: () {
-                                  // Navigator.of(context).push(
-                                  //   MaterialPageRoute(
-                                  //     builder: (ctx) => StudioPrinterPage(),
-                                  //   ),
-                                  // );
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (ctx) => StudioAnimeScreen(
+                                        studioName: displayAnime.studio!,
+                                      ),
+                                    ),
+                                  );
                                 },
                                 child: Text(
                                   "${displayAnime.studio}",

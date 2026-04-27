@@ -844,8 +844,10 @@ class Animelistprovider extends ChangeNotifier {
     return selectedScore;
   }
 
-  // In animeListProvider.dart, add this method:
+  // Add this to your Animelistprovider class
 
+  /// Fetches complete details for a single anime, similar to how getList fetches list items
+  /// This includes all fields like studio, rank, dates, etc.
   Future<Anime?> fetchSingleAnimeDetails(int animeId) async {
     final String? accessToken = await storage.read(key: 'access_token');
     if (accessToken == null) {
@@ -859,10 +861,12 @@ class Animelistprovider extends ChangeNotifier {
         '/v2/anime/$animeId',
         {
           'fields':
-              'id,title,main_picture,num_episodes,alternative_titles,list_status',
+              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,list_status',
           'nsfw': 'true',
         },
       );
+
+      debugPrint('Fetching anime details for ID: $animeId');
 
       final response = await http.get(
         uri,
@@ -870,7 +874,9 @@ class Animelistprovider extends ChangeNotifier {
       );
 
       if (response.statusCode != 200) {
-        debugPrint('Failed to fetch anime details: ${response.statusCode}');
+        debugPrint(
+          'Failed to fetch anime details: ${response.statusCode} - ${response.body}',
+        );
         return null;
       }
 
@@ -883,6 +889,19 @@ class Animelistprovider extends ChangeNotifier {
       final numEpisodesWatched = listStatus?['num_episodes_watched'] as int?;
       final status = listStatus?['status'] as String?;
 
+      // Get global score
+      final dynamic meanValue = node['mean'];
+      final double? globalScore = meanValue != null
+          ? (meanValue is int ? meanValue.toDouble() : meanValue as double)
+          : null;
+
+      // Get media type and dates
+      final mediaType = node['media_type'];
+      final startDate = node['start_date'] as String?;
+      final endDate = node['end_date'] as String?;
+      final airingStatus = node['status'] as String?;
+      final rank = node['rank'] as int?;
+
       // Get title (prefer English title if available)
       String displayTitle = node['title'] as String? ?? 'Unknown Title';
       final altTitles = node['alternative_titles'] as Map<String, dynamic>?;
@@ -893,21 +912,42 @@ class Animelistprovider extends ChangeNotifier {
         }
       }
 
+      // Get main studio (first one in the list)
+      final studios = node['studios'] as List<dynamic>?;
+      final mainStudio = studios != null && studios.isNotEmpty
+          ? studios[0]['name'] as String
+          : null;
+
       final anime = Anime(
         id: node['id'] as int,
         title: displayTitle,
         mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
+        numEpisodesWatched: numEpisodesWatched ?? 0,
         numTotalEpisodes: node['num_episodes'] as int?,
-        numEpisodesWatched: numEpisodesWatched,
         score: userScore,
+        globalScore: globalScore,
+        rank: rank,
+        mediaType: mediaType,
+        airingStatus: airingStatus,
+        start_date: startDate,
+        end_date: endDate,
         currentList: status,
+        studio: mainStudio,
         inList: status != null,
       );
 
-      debugPrint('Successfully fetched anime: ${anime.title}');
+      debugPrint(
+        'Successfully fetched complete anime: ${anime.title} (ID: ${anime.id})',
+      );
+      debugPrint('  - Studio: ${anime.studio ?? "Unknown"}');
+      debugPrint(
+        '  - Episodes: ${anime.numEpisodesWatched}/${anime.numTotalEpisodes ?? "?"}',
+      );
+      debugPrint('  - Status: ${anime.currentList ?? "Not in list"}');
+
       return anime;
     } catch (e) {
-      debugPrint('Error fetching single anime details: $e');
+      debugPrint('Error fetching single anime: $e');
       return null;
     }
   }
