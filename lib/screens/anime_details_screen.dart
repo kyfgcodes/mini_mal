@@ -80,6 +80,49 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
+  void _showCopyConfirmation() {
+    final overlay = Overlay.of(context);
+    final overlayEntry = OverlayEntry(
+      builder: (context) => Positioned(
+        top: MediaQuery.of(context).size.height / 2.5,
+        left: 0,
+        right: 0,
+        child: Material(
+          color: Colors.transparent,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.black87,
+                borderRadius: BorderRadius.circular(30),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.2),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: const Text(
+                'Copied to clipboard!',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    overlay.insert(overlayEntry);
+
+    Future.delayed(const Duration(milliseconds: 1000), () {
+      overlayEntry.remove();
+    });
+  }
+
   String _formatAiringStatus(String? status) {
     if (status == null || status.isEmpty) return "Not Yet Aired";
 
@@ -460,15 +503,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                       Clipboard.setData(
                         ClipboardData(text: displayAnime.title),
                       );
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Copied "${displayAnime.title}" to clipboard',
-                          ),
-                          duration: const Duration(seconds: 1),
-                          backgroundColor: Colors.green,
-                        ),
-                      );
+                      _showCopyConfirmation();
                     },
                     child: Text(
                       displayAnime.title,
