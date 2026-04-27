@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/models/character.dart';
@@ -95,6 +96,20 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   }
 
   String _formatDate(String? date) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     if (date == null || date.isEmpty) return "?";
 
     try {
@@ -112,42 +127,12 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         final month = int.parse(parts[1]);
         final day = int.parse(parts[2]);
 
-        const months = [
-          'Jan',
-          'Feb',
-          'Mar',
-          'Apr',
-          'May',
-          'Jun',
-          'Jul',
-          'Aug',
-          'Sep',
-          'Oct',
-          'Nov',
-          'Dec',
-        ];
-
         final monthName = months[month - 1];
         return "$monthName $day, $year";
       } else if (parts.length == 2) {
         // Year and month only: YYYY-MM
         final year = parts[0];
         final month = int.parse(parts[1]);
-
-        const months = [
-          'Jan',
-          'Feb',
-          'Mar',
-          'Apr',
-          'May',
-          'Jun',
-          'Jul',
-          'Aug',
-          'Sep',
-          'Oct',
-          'Nov',
-          'Dec',
-        ];
 
         final monthName = months[month - 1];
         return "$monthName $year";
@@ -470,11 +455,27 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                 // Title
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: Text(
-                    displayAnime.title,
-                    style: TextStyle(
-                      fontSize: MediaQuery.sizeOf(context).width / 18,
-                      fontStyle: FontStyle.italic,
+                  child: GestureDetector(
+                    onTap: () {
+                      Clipboard.setData(
+                        ClipboardData(text: displayAnime.title),
+                      );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Copied "${displayAnime.title}" to clipboard',
+                          ),
+                          duration: const Duration(seconds: 1),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    },
+                    child: Text(
+                      displayAnime.title,
+                      style: TextStyle(
+                        fontSize: MediaQuery.sizeOf(context).width / 18,
+                        fontStyle: FontStyle.italic,
+                      ),
                     ),
                   ),
                 ),
