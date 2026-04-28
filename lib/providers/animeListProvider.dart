@@ -72,7 +72,7 @@ class Animelistprovider extends ChangeNotifier {
               'limit': '1000',
               'nsfw': 'true',
               'fields':
-                  'list_status,{score,num_episodes},title,alternative_titles,main_picture,mean,rank,media_type,status, start_date, end_date,studios',
+                  'list_status,{score,num_episodes},title,alternative_titles,main_picture,mean,rank,media_type,status, start_date, end_date,studios, genres',
               'sort': 'list_updated_at',
             });
 
@@ -111,6 +111,7 @@ class Animelistprovider extends ChangeNotifier {
           final mediaType = node['media_type'];
           final startDate = node['start_date'] as String?;
           final endDate = node['end_date'] as String?;
+          final genresList = node['genres'] as List? ?? [];
 
           String displayTitle = node['title'] as String? ?? 'Unknown';
 
@@ -143,6 +144,7 @@ class Animelistprovider extends ChangeNotifier {
               end_date: endDate,
               currentList: status,
               studio: mainStudio,
+              genres: genresList,
               inList: true,
             ),
           );
@@ -949,6 +951,38 @@ class Animelistprovider extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error fetching single anime: $e');
       return null;
+    }
+  }
+
+  Future<List<String>> fetchGenres(int animeId) async {
+    final accessToken = await storage.read(key: 'access_token');
+    if (accessToken == null) return [];
+
+    final url = Uri.parse(
+      'https://api.myanimelist.net/v2/anime/$animeId?fields=genres',
+    );
+
+    try {
+      final response = await http.get(
+        url,
+        headers: {'Authorization': 'Bearer $accessToken'},
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final genresList = data['genres'] as List?;
+
+        if (genresList != null) {
+          return genresList.map((genre) => genre['name'] as String).toList();
+        }
+        return [];
+      } else {
+        debugPrint('Failed to fetch genres: ${response.statusCode}');
+        return [];
+      }
+    } catch (e) {
+      debugPrint('Error fetching genres: $e');
+      return [];
     }
   }
 }

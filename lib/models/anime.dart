@@ -19,6 +19,7 @@ class Anime {
     this.start_date,
     this.end_date,
     this.studio,
+    this.genres = const [],
 
     // required this.altTitles,
 
@@ -49,7 +50,7 @@ class Anime {
   final double? globalScore;
   final String? start_date;
   final String? end_date;
-
+  final List<dynamic> genres;
   // final List<String> altTitles;
 
   // final String rank;
@@ -60,6 +61,21 @@ class Anime {
   // final String userListStatus;
   // final String numEpisodes;
   // final String rating;
+
+  // Helper method to get genre names as strings
+  List<String> get genreNames {
+    return genres
+        .map((genre) {
+          if (genre is Map<String, dynamic>) {
+            return genre['name'] as String? ?? '';
+          } else if (genre is String) {
+            return genre;
+          }
+          return '';
+        })
+        .where((name) => name.isNotEmpty)
+        .toList();
+  }
 
   String get displayListName {
     if (currentList == null) return 'Not in list';

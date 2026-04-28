@@ -296,19 +296,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             Text(
               "Are you sure you want to move ${widget.anime.title} to ${_getDisplayName(selected)}?",
             ),
-            // if (selected == AnimeListStatus.completed &&
-            //     widget.anime.numTotalEpisodes != null &&
-            //     widget.anime.numTotalEpisodes! > 0)
-            //   Padding(
-            //     padding: const EdgeInsets.only(top: 8.0),
-            //     child: Text(
-            //       "This will set episodes watched to ${widget.anime.numTotalEpisodes} (total episodes).",
-            //       style: const TextStyle(
-            //         fontSize: 12,
-            //         color: Colors.grey,
-            //       ),
-            //     ),
-            //   ),
           ],
         ),
         actions: [
@@ -841,18 +828,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                           MediaQuery.sizeOf(context).width / 22,
                                     ),
                                   ),
-                                  // TextButton(
-                                  //   //Add a ranking page later
-                                  //   onPressed: () {},
-                                  //   child: Text(
-                                  //     "# ${displayAnime.rank}",
-                                  //     style: TextStyle(
-                                  //       fontSize:
-                                  //           MediaQuery.sizeOf(context).width /
-                                  //           22,
-                                  //     ),
-                                  //   ),
-                                  // ),
                                 ],
                               ),
                             ],
@@ -863,7 +838,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                 ),
 
-                // Characters Button + Sub/Dub Tag
+                // Media Type + Airing Status Row
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                   child: Row(
@@ -899,6 +874,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                     thickness: 1,
                   ),
                 ),
+
                 // Airing Dates
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -913,6 +889,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                 ),
 
+                // Characters Button + Sub/Dub Tag Row
                 Padding(
                   padding: const EdgeInsets.only(left: 6, top: 20),
                   child: Row(
@@ -981,9 +958,50 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                 ),
 
+                // ==========================================
+                // GENRES SECTION
+                // ==========================================
+                if (displayAnime.genreNames.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 12,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: displayAnime.genreNames.map((genreName) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color.fromARGB(255, 255, 255, 255),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                genreName,
+                                style: const TextStyle(
+                                  color: Color.fromARGB(255, 0, 0, 0),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
+                  ),
+
                 // Synopsis
                 Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(10),
                   child: Text(
                     widget.synopsis,
                     style: TextStyle(
