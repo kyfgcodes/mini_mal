@@ -984,7 +984,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               const SizedBox(height: 10),
 
                               Text(
-                                "Score: ${displayAnime.globalScore}",
+                                "Score: ${displayAnime.globalScore}" ?? "NA",
                                 style: TextStyle(
                                   fontSize:
                                       MediaQuery.sizeOf(context).width / 22,

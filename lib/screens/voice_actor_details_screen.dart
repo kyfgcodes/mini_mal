@@ -155,7 +155,7 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
         MaterialPageRoute(
           builder: (context) => AnimeDetailsScreen(
             anime: completeAnime,
-            episodeLength: episodeLength!,
+            episodeLength: episodeLength,
             synopsis: synopsis,
             animeCategory: completeAnime.currentList ?? 'Not in list',
           ),

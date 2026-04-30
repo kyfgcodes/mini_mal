@@ -457,7 +457,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                               MaterialPageRoute(
                                 builder: (context) => AnimeDetailsScreen(
                                   anime: anime,
-                                  episodeLength: episodeLength!,
+                                  episodeLength: episodeLength,
                                   synopsis: synopsis!,
                                   animeCategory: widget.currentLabel,
                                 ),

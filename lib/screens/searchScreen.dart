@@ -693,7 +693,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                         builder: (context) =>
                                             AnimeDetailsScreen(
                                               anime: anime,
-                                              episodeLength: episodeLength!,
+                                              episodeLength: episodeLength,
                                               synopsis: synopsis,
                                               animeCategory:
                                                   anime.displayListName,
