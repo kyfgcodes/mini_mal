@@ -19,11 +19,13 @@ class AnimeDetailsScreen extends StatefulWidget {
     required this.anime,
     required this.animeCategory,
     required this.synopsis,
+    this.episodeLength,
   });
 
   final Anime anime;
   final String animeCategory;
   final String synopsis;
+  final String? episodeLength;
 
   @override
   State<AnimeDetailsScreen> createState() => _AnimeDetailsScreenState();
@@ -122,6 +124,196 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       overlayEntry.remove();
     });
   }
+
+  // Add this method to check if studio has anime
+  Future<bool> _checkStudioHasAnime() async {
+    final String studioName = widget.anime.studio ?? '';
+    if (studioName.isEmpty) return false;
+
+    try {
+      String lowerStudioName = studioName.toLowerCase().trim();
+
+      // Hardcoded studio IDs that we know work
+      final Map<String, int> hardcodedStudioIds = {
+        'gainax': 6,
+        'toei animation': 18,
+        'toei': 18,
+        'olm': 28,
+        'oriental light and magic': 28,
+        'lidenfilms': 839,
+        'signal.md': 1278,
+        'aic': 48,
+        'orange': 1109,
+        'bones': 4,
+        'kyoto animation': 2,
+        'madhouse': 11,
+        'studio ghibli': 21,
+        'ghibli': 21,
+        'ufotable': 43,
+        'wit studio': 858,
+        'mappa': 1123,
+        'a-1 pictures': 56,
+        'cloverworks': 1993,
+        'trigger': 1258,
+      };
+
+      int? studioId;
+
+      // Check hardcoded IDs first
+      if (hardcodedStudioIds.containsKey(lowerStudioName)) {
+        studioId = hardcodedStudioIds[lowerStudioName];
+        debugPrint('Found studio ID from hardcoded list: $studioId');
+      } else {
+        // Try Jikan API to find studio ID
+        String encodedStudio = Uri.encodeComponent(studioName);
+        final searchUrl = Uri.parse(
+          'https://api.jikan.moe/v4/producers?q=$encodedStudio&limit=5',
+        );
+
+        debugPrint('Searching for studio ID: $searchUrl');
+
+        final response = await http.get(searchUrl);
+
+        if (response.statusCode == 200) {
+          final data = json.decode(response.body);
+          final List<dynamic> producers = data['data'] ?? [];
+
+          if (producers.isNotEmpty) {
+            studioId = producers[0]['mal_id'] as int?;
+            debugPrint('Found studio ID from Jikan: $studioId');
+          }
+        }
+      }
+
+      // If we found a studio ID, check if it actually HAS any anime
+      if (studioId != null) {
+        debugPrint('Checking if studio $studioId has any anime...');
+
+        // Check if studio has any anime (get just 1 item to test)
+        final animeCheckUrl = Uri.parse(
+          'https://api.jikan.moe/v4/anime?producer=$studioId&limit=1',
+        );
+
+        final animeResponse = await http.get(animeCheckUrl);
+
+        if (animeResponse.statusCode == 200) {
+          final animeData = json.decode(animeResponse.body);
+          final List<dynamic> animeList = animeData['data'] ?? [];
+
+          if (animeList.isNotEmpty) {
+            debugPrint('Studio HAS anime! Found ${animeList.length}+ items');
+            return true;
+          } else {
+            debugPrint('Studio has NO anime');
+            return false;
+          }
+        } else {
+          debugPrint(
+            'Failed to check anime for studio: ${animeResponse.statusCode}',
+          );
+          return false;
+        }
+      }
+
+      debugPrint('Studio ID not found for: $studioName');
+      return false;
+    } catch (e) {
+      debugPrint('Error checking studio: $e');
+      return false;
+    }
+  }
+
+  // Modified studio tap handler
+  // Add this method to check if studio has any anime
+
+  // Modified studio tap handler - stays on details screen if no anime found
+  Future<void> _navigateToStudio() async {
+    final String? studioName = widget.anime.studio;
+    if (studioName == null || studioName.isEmpty) {
+      _showStudioErrorMessage(
+        'No studio information available for this anime.',
+      );
+      return;
+    }
+
+    // Show loading indicator while checking
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      final bool hasAnime = await _checkStudioHasAnime();
+
+      if (mounted) {
+        Navigator.pop(context); // Close loading dialog
+      }
+
+      if (hasAnime) {
+        // Studio has anime, navigate
+        debugPrint('Studio has anime, navigating to studio screen');
+        if (mounted) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (ctx) => StudioAnimeScreen(
+                studioName: studioName,
+              ),
+            ),
+          );
+        }
+      } else {
+        // Studio doesn't have anime - stay on details screen and show error
+        debugPrint('Studio has NO anime, showing error message and staying');
+        _showStudioErrorMessage(
+          '"$studioName" doesn\'t have any anime listed or is not recognized as a studio or the API service is experiencing issues',
+        );
+      }
+    } catch (e) {
+      debugPrint('Error in _navigateToStudio: $e');
+      if (mounted) {
+        Navigator.pop(context); // Close loading dialog
+        _showStudioErrorMessage(
+          'Unable to check studio availability. Please check your connection and try again.',
+        );
+      }
+    }
+  }
+
+  // Show error message without navigating
+  void _showStudioErrorMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: const TextStyle(fontSize: 14),
+        ),
+        backgroundColor: Colors.red,
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+      ),
+    );
+  }
+
+  // String _formatDuration(String? duration) {
+  //   if (duration == null || duration.isEmpty) return '';
+
+  //   // Clean up the duration string
+  //   if (duration.contains('per ep')) {
+  //     return duration.replaceAll('per ep', '');
+  //   }
+  //   return duration;
+  // }
 
   String _formatAiringStatus(String? status) {
     if (status == null || status.isEmpty) return "Not Yet Aired";
@@ -800,15 +992,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               ),
 
                               GestureDetector(
-                                onTap: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (ctx) => StudioAnimeScreen(
-                                        studioName: displayAnime.studio!,
-                                      ),
-                                    ),
-                                  );
-                                },
+                                onTap: _navigateToStudio,
                                 child: Text(
                                   "${displayAnime.studio}",
                                   style: TextStyle(
@@ -883,6 +1067,18 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                   child: Text(
                     _getDisplayDate(displayAnime),
+                    style: TextStyle(
+                      fontSize: MediaQuery.sizeOf(context).width / 24,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    "${widget.episodeLength}.",
                     style: TextStyle(
                       fontSize: MediaQuery.sizeOf(context).width / 24,
                     ),

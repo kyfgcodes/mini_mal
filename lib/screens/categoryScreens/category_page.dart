@@ -445,6 +445,8 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                         anime: anime,
                         onTap: () async {
                           await navigateOnce(() async {
+                            final episodeLength = await provider
+                                .fetchEpisodeLengthJikan(anime.id);
                             final synopsis = await provider.fetchSynopsis(
                               anime.id,
                             );
@@ -455,6 +457,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                               MaterialPageRoute(
                                 builder: (context) => AnimeDetailsScreen(
                                   anime: anime,
+                                  episodeLength: episodeLength!,
                                   synopsis: synopsis!,
                                   animeCategory: widget.currentLabel,
                                 ),

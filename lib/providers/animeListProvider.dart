@@ -72,7 +72,7 @@ class Animelistprovider extends ChangeNotifier {
               'limit': '1000',
               'nsfw': 'true',
               'fields':
-                  'list_status,{score,num_episodes},title,alternative_titles,main_picture,mean,rank,media_type,status, start_date, end_date,studios, genres',
+                  'list_status,{score,num_episodes},title,alternative_titles,main_picture,mean,rank,media_type,status, start_date, end_date,studios, genres,',
               'sort': 'list_updated_at',
             });
 
@@ -983,6 +983,63 @@ class Animelistprovider extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error fetching genres: $e');
       return [];
+    }
+  }
+
+  Future<String?> fetchEpisodeLengthJikan(int animeId) async {
+    final accessToken = await storage.read(key: 'access_token');
+    if (accessToken == null) {
+      debugPrint('No access token for episode length fetch');
+      return null;
+    }
+
+    final url = Uri.parse(
+      'https://api.myanimelist.net/v2/anime/$animeId?fields=average_episode_duration',
+    );
+
+    try {
+      final response = await http.get(
+        url,
+        headers: {'Authorization': 'Bearer $accessToken'},
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final durationInSeconds = data['average_episode_duration'] as int?;
+
+        if (durationInSeconds == null || durationInSeconds == 0) {
+          debugPrint('No duration available for anime $animeId');
+          return null;
+        }
+
+        // Convert seconds to minutes
+        final totalMinutes = durationInSeconds ~/ 60;
+
+        // Format the duration
+        String formattedDuration;
+        if (totalMinutes >= 60) {
+          final hours = totalMinutes ~/ 60;
+          final minutes = totalMinutes % 60;
+          if (minutes > 0) {
+            formattedDuration = '$hours hr $minutes min';
+          } else {
+            formattedDuration = '$hours hr';
+          }
+        } else {
+          formattedDuration = '$totalMinutes min';
+        }
+
+        debugPrint(
+          'MAL duration for anime $animeId: $formattedDuration per ep',
+        );
+        return formattedDuration;
+      } else {
+        debugPrint('MAL API failed: ${response.statusCode}');
+        return null;
+      }
+    } catch (e) {
+      debugPrint('Error fetching episode length: $e');
+      return null;
     }
   }
 }

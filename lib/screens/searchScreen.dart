@@ -677,6 +677,8 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                           context,
                                           listen: false,
                                         );
+                                    final episodeLength = await provider
+                                        .fetchEpisodeLengthJikan(anime.id);
                                     final synopsis =
                                         await provider.fetchSynopsis(
                                           anime.id,
@@ -691,6 +693,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                         builder: (context) =>
                                             AnimeDetailsScreen(
                                               anime: anime,
+                                              episodeLength: episodeLength!,
                                               synopsis: synopsis,
                                               animeCategory:
                                                   anime.displayListName,

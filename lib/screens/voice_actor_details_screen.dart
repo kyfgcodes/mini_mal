@@ -144,7 +144,7 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
       if (completeAnime == null) {
         throw Exception('Failed to load anime details');
       }
-
+      final episodeLength = await provider.fetchEpisodeLengthJikan(anime.id);
       final synopsis =
           await provider.fetchSynopsis(anime.id) ?? 'No synopsis available';
 
@@ -155,6 +155,7 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
         MaterialPageRoute(
           builder: (context) => AnimeDetailsScreen(
             anime: completeAnime,
+            episodeLength: episodeLength!,
             synopsis: synopsis,
             animeCategory: completeAnime.currentList ?? 'Not in list',
           ),
