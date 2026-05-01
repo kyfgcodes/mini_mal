@@ -984,7 +984,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               const SizedBox(height: 10),
 
                               Text(
-                                "Score: ${displayAnime.globalScore}" ?? "NA",
+                                displayAnime.globalScore != null
+                                    ? "Score: ${displayAnime.globalScore}"
+                                    : "Score: N/A",
                                 style: TextStyle(
                                   fontSize:
                                       MediaQuery.sizeOf(context).width / 22,
@@ -994,7 +996,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               GestureDetector(
                                 onTap: _navigateToStudio,
                                 child: Text(
-                                  "${displayAnime.studio}",
+                                  displayAnime.studio != null
+                                      ? "${displayAnime.studio}"
+                                      : "N/A",
                                   style: TextStyle(
                                     fontSize:
                                         MediaQuery.sizeOf(context).width / 22,
@@ -1006,7 +1010,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               Row(
                                 children: [
                                   Text(
-                                    "Rank: # ${displayAnime.rank}",
+                                    displayAnime.rank != null
+                                        ? "Rank: # ${displayAnime.rank}"
+                                        : "Rank: N/A",
                                     style: TextStyle(
                                       fontSize:
                                           MediaQuery.sizeOf(context).width / 22,
@@ -1078,7 +1084,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                     vertical: 4,
                   ),
                   child: Text(
-                    "${widget.episodeLength}.",
+                    widget.episodeLength != null
+                        ? "${widget.episodeLength}"
+                        : "? min. per ep.",
                     style: TextStyle(
                       fontSize: MediaQuery.sizeOf(context).width / 24,
                     ),
