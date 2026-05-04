@@ -22,6 +22,7 @@ class Anime {
     this.genres = const [],
     this.episodeLength,
     this.relatedAnime,
+    this.updatedAt,
 
     // required this.altTitles,
 
@@ -55,6 +56,8 @@ class Anime {
   final List<dynamic> genres;
   final int? episodeLength;
   final List<RelatedAnime>? relatedAnime;
+  final DateTime? updatedAt;
+
   // final List<String> altTitles;
 
   // final String rank;

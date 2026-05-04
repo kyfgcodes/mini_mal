@@ -10,10 +10,10 @@ import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/providers/page_storage_bucket.dart';
 import 'package:mini_mal/screens/anime_details_screen.dart';
 import 'package:mini_mal/screens/searchScreen.dart';
+import 'package:mini_mal/screens/settingsScreen.dart';
 import 'package:mini_mal/services/sub_dub_service.dart';
 import 'package:mini_mal/utils/navigation_mixin.dart';
 import 'package:provider/provider.dart';
-// import 'package:flutter/foundation.dart' show kDebugMode;
 
 class CategoryPage extends StatefulWidget {
   final String currentLabel;
@@ -35,9 +35,125 @@ class CategoryPage extends StatefulWidget {
 
 class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
   late ScrollController _tabScrollController;
+  final storage = const FlutterSecureStorage();
 
   String? _username;
   bool _isLoadingUsername = false;
+  String _defaultSortOption = 'Last Updated';
+
+  Future<void> _loadDefaultSortPreference() async {
+    try {
+      final savedSort = await storage.read(key: 'default_sort_option');
+      debugPrint('📱 CategoryPage: Loading sort preference: $savedSort');
+      if (savedSort != null && savedSort != _defaultSortOption && mounted) {
+        setState(() {
+          _defaultSortOption = savedSort;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading sort preference: $e');
+    }
+  }
+
+  List<Anime> _getSortedAnimeList(List<Anime> originalList) {
+    final sortedList = List<Anime>.from(originalList);
+
+    switch (_defaultSortOption) {
+      case 'Title':
+        sortedList.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        );
+        break;
+
+      case 'Release Date':
+        sortedList.sort((a, b) {
+          // Parse release dates (newest first)
+          final dateA = a.start_date != null ? _parseDate(a.start_date!) : null;
+          final dateB = b.start_date != null ? _parseDate(b.start_date!) : null;
+
+          if (dateA != null && dateB != null) {
+            return dateB.compareTo(dateA); // Newest first
+          }
+          if (dateA != null) return -1;
+          if (dateB != null) return 1;
+          return 0;
+        });
+        break;
+
+      case 'Progress':
+        sortedList.sort((a, b) {
+          final progressA = a.numEpisodesWatched ?? 0;
+          final totalA = a.numTotalEpisodes ?? 0;
+          final percentA = totalA > 0 ? (progressA / totalA) : 0;
+
+          final progressB = b.numEpisodesWatched ?? 0;
+          final totalB = b.numTotalEpisodes ?? 0;
+          final percentB = totalB > 0 ? (progressB / totalB) : 0;
+
+          return percentB.compareTo(percentA);
+        });
+        break;
+
+      case 'Score':
+        sortedList.sort((a, b) {
+          // User score only counts if > 0 (user actually rated it)
+          // Otherwise fall back to global score
+          final scoreA = (a.score != null && a.score! > 0)
+              ? a.score!.toDouble()
+              : (a.globalScore ?? 0.0);
+          final scoreB = (b.score != null && b.score! > 0)
+              ? b.score!.toDouble()
+              : (b.globalScore ?? 0.0);
+          return scoreB.compareTo(scoreA);
+        });
+        break;
+
+      case 'Last Updated':
+      default:
+        // Sort by the actual last updated date (newest first)
+        sortedList.sort((a, b) {
+          final dateA = a.updatedAt;
+          final dateB = b.updatedAt;
+
+          // If both have dates, compare them
+          if (dateA != null && dateB != null) {
+            return dateB.compareTo(dateA); // Newest first
+          }
+          // If only A has a date, A comes first
+          if (dateA != null) return -1;
+          // If only B has a date, B comes first
+          if (dateB != null) return 1;
+          // If neither has a date, fall back to ID
+          return b.id.compareTo(a.id);
+        });
+        break;
+    }
+
+    return sortedList;
+  }
+
+  DateTime? _parseDate(String dateString) {
+    try {
+      // Handle format like "2024-01-15"
+      if (dateString.contains('-')) {
+        final parts = dateString.split('-');
+        if (parts.length >= 3) {
+          return DateTime(
+            int.parse(parts[0]),
+            int.parse(parts[1]),
+            int.parse(parts[2]),
+          );
+        } else if (parts.length == 2) {
+          return DateTime(int.parse(parts[0]), int.parse(parts[1]));
+        } else if (parts.length == 1) {
+          return DateTime(int.parse(parts[0]));
+        }
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
 
   Future<String?> fetchUsername() async {
     try {
@@ -70,16 +186,20 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
   }
 
   Future<void> loadUsername() async {
+    if (!mounted) return;
+
     setState(() {
       _isLoadingUsername = true;
     });
 
     final username = await fetchUsername();
 
-    setState(() {
-      _username = username;
-      _isLoadingUsername = false;
-    });
+    if (mounted) {
+      setState(() {
+        _username = username;
+        _isLoadingUsername = false;
+      });
+    }
   }
 
   Future<bool> showLogoutConfirmation(BuildContext context) async {
@@ -110,6 +230,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
   @override
   void initState() {
     super.initState();
+    _loadDefaultSortPreference();
     _tabScrollController = ScrollController();
     loadUsername();
 
@@ -240,7 +361,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
         backgroundColor: const Color.fromARGB(255, 2, 34, 26),
         child: ListView(
           children: [
-            // Simple Username Display
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 40, 16, 20),
               child: _isLoadingUsername
@@ -270,8 +390,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                       ),
                     ),
             ),
-
-            // Switch to Manga
             ListTile(
               leading: const Icon(Icons.arrow_forward, color: Colors.white),
               title: Text(
@@ -297,7 +415,27 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                 );
               },
             ),
-
+            ListTile(
+              leading: const Icon(Icons.settings, color: Colors.white),
+              title: const Text(
+                "Settings",
+                style: TextStyle(color: Colors.white),
+              ),
+              onTap: () async {
+                Navigator.pop(context); // Close drawer
+                // Navigate to settings and wait for it to return
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (ctx) => const SettingsScreen()),
+                );
+                // Refresh the sort preference when coming back
+                await _loadDefaultSortPreference();
+                // Force rebuild to apply sort
+                if (mounted) {
+                  setState(() {});
+                }
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.logout, color: Colors.white),
               title: const Text(
@@ -306,21 +444,18 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
               ),
               onTap: () async {
                 final confirmed = await showLogoutConfirmation(context);
-
                 if (confirmed) {
                   final provider = Provider.of<Animelistprovider>(
                     context,
                     listen: false,
                   );
                   await provider.logout();
-
                   if (context.mounted) {
                     Navigator.pushNamedAndRemoveUntil(
                       context,
                       '/start',
                       (route) => false,
                     );
-
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Logged out successfully')),
                     );
@@ -328,104 +463,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                 }
               },
             ),
-            // Add this to the debug section in your drawer
-            // if (kDebugMode)
-            //   ListTile(
-            //     leading: const Icon(Icons.warning, color: Colors.orange),
-            //     title: const Text(
-            //       "Test Invalid Grant (Force Re-login)",
-            //       style: TextStyle(color: Colors.white),
-            //     ),
-            //     onTap: () async {
-            //       final provider = Provider.of<Animelistprovider>(
-            //         context,
-            //         listen: false,
-            //       );
-
-            //       // Show confirmation dialog first
-            //       final confirm = await showDialog<bool>(
-            //         context: context,
-            //         builder: (dialogContext) => AlertDialog(
-            //           title: const Text('Test Invalid Grant'),
-            //           content: const Text(
-            //             'This will corrupt your refresh token to simulate expiration.\n'
-            //             'You will need to log in again after this test.\n\n'
-            //             'Continue?',
-            //           ),
-            //           actions: [
-            //             TextButton(
-            //               onPressed: () => Navigator.pop(dialogContext, false),
-            //               child: const Text('Cancel'),
-            //             ),
-            //             TextButton(
-            //               onPressed: () => Navigator.pop(dialogContext, true),
-            //               child: const Text(
-            //                 'Continue',
-            //                 style: TextStyle(color: Colors.red),
-            //               ),
-            //             ),
-            //           ],
-            //         ),
-            //       );
-
-            //       if (confirm != true) return;
-
-            //       // Show loading
-            //       ScaffoldMessenger.of(context).showSnackBar(
-            //         const SnackBar(
-            //           content: Text('Testing invalid grant scenario...'),
-            //         ),
-            //       );
-
-            //       // Reset the invalid flag before test
-            //       provider.resetTokenInvalidFlag();
-
-            //       // Corrupt the refresh token
-            //       await provider.debugExpireRefreshToken();
-
-            //       // Try to get a valid token - should fail and trigger logout
-            //       debugPrint(
-            //         '🧪 Attempting to get valid token with corrupted refresh...',
-            //       );
-            //       final token = await provider.getValidAccessToken();
-            //       debugPrint(
-            //         '🧪 Got token: ${token != null ? "Yes (unexpected)" : "No (expected)"}',
-            //       );
-
-            //       // Check login status
-            //       final isLoggedIn = await provider.isLoggedIn();
-            //       debugPrint(
-            //         '🧪 Is logged in after refresh attempt: $isLoggedIn',
-            //       );
-
-            //       if (!isLoggedIn) {
-            //         ScaffoldMessenger.of(context).showSnackBar(
-            //           const SnackBar(
-            //             content: Text(
-            //               '✅ Invalid grant detected! Redirecting to login...',
-            //             ),
-            //             backgroundColor: Colors.orange,
-            //           ),
-            //         );
-
-            //         // Clear any pending navigation and force navigation to start
-            //         await Future.delayed(const Duration(milliseconds: 500));
-            //         if (context.mounted) {
-            //           Navigator.of(context).pushNamedAndRemoveUntil(
-            //             '/start',
-            //             (route) => false,
-            //           );
-            //         }
-            //       } else {
-            //         ScaffoldMessenger.of(context).showSnackBar(
-            //           const SnackBar(
-            //             content: Text('❌ Something went wrong with the test'),
-            //             backgroundColor: Colors.red,
-            //           ),
-            //         );
-            //       }
-            //     },
-            //   )
           ],
         ),
       ),
@@ -434,7 +471,8 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
         bucket: categoryPageBucket,
         child: Consumer<Animelistprovider>(
           builder: (context, provider, child) {
-            final animeList = widget.animeListGetter(provider);
+            final rawAnimeList = widget.animeListGetter(provider);
+            final animeList = _getSortedAnimeList(rawAnimeList);
 
             if (animeList.isEmpty) {
               return const Center(child: CircularProgressIndicator());
@@ -444,9 +482,10 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
               onRefresh: () async {
                 try {
                   SubDubService.clearCache();
-
                   print("🧹 Dub cache cleared on refresh");
                   await provider.getList(widget.loadStatus);
+                  // Refresh sort preference after refresh
+                  await _loadDefaultSortPreference();
                 } catch (e) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -558,7 +597,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                                   anime: anime,
                                   synopsis: synopsis!,
                                   episodeLength: episodeLength,
-
                                   animeCategory: widget.currentLabel,
                                 ),
                               ),

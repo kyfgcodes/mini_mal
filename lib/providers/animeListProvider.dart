@@ -34,8 +34,6 @@ class Animelistprovider extends ChangeNotifier {
   List<Anime> onHold = [];
   List<Anime> dropped = [];
 
-  // Inside Animelistprovider class
-
   String? _username;
   String? get username => _username;
   bool _isRefreshing = false;
@@ -46,7 +44,6 @@ class Animelistprovider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Optional: Clear username on logout
   void clearUsername() {
     _username = null;
     notifyListeners();
@@ -74,7 +71,7 @@ class Animelistprovider extends ChangeNotifier {
               'limit': '1000',
               'nsfw': 'true',
               'fields':
-                  'list_status,{score,num_episodes},title,alternative_titles,main_picture,mean,rank,media_type,status, start_date, end_date,studios, genres,',
+                  'list_status,{score,num_episodes,updated_at},title,alternative_titles,main_picture,mean,rank,media_type,status,start_date,end_date,studios,genres,',
               'sort': 'list_updated_at',
             });
 
@@ -104,6 +101,15 @@ class Animelistprovider extends ChangeNotifier {
           final node = entry['node'] as Map<String, dynamic>;
           final listStatus = entry['list_status'] as Map<String, dynamic>?;
           final userScore = listStatus?['score'] as int?;
+
+          DateTime? updatedAt;
+          if (listStatus?['updated_at'] != null) {
+            try {
+              updatedAt = DateTime.parse(listStatus!['updated_at']);
+            } catch (e) {
+              debugPrint('Error parsing updated_at: $e');
+            }
+          }
 
           final dynamic meanValue = node['mean'];
           final double? globalScore = meanValue != null
@@ -148,10 +154,9 @@ class Animelistprovider extends ChangeNotifier {
               studio: mainStudio,
               genres: genresList,
               inList: true,
+              updatedAt: updatedAt,
             ),
           );
-
-          // print("$status fetched: $displayTitle (ID: ${node['id']})");
         }
 
         final Map<dynamic, dynamic>? paging = data['paging'] as Map?;
@@ -188,10 +193,6 @@ class Animelistprovider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ───────────────────────────────────────────────────────────────
-  // The rest of your class remains unchanged
-  // ───────────────────────────────────────────────────────────────
-
   Future<String?> fetchSynopsis(int animeId) async {
     final accessToken = await getValidAccessToken();
     if (accessToken == null) return null;
@@ -222,7 +223,6 @@ class Animelistprovider extends ChangeNotifier {
     final url = Uri.parse(
       'https://api.myanimelist.net/v2/anime/$animeId/my_list_status',
     );
-    //
 
     try {
       final response = await http.delete(
@@ -281,7 +281,7 @@ class Animelistprovider extends ChangeNotifier {
     int? newEpisode,
     BuildContext context,
   ) async {
-    final accessToken = await storage.read(key: 'access_token');
+    final accessToken = await getValidAccessToken();
     if (accessToken == null) return false;
 
     List<Anime> targetList = _getListByStatus(currentStatus);
@@ -312,7 +312,6 @@ class Animelistprovider extends ChangeNotifier {
       final wouldMoveToWatching =
           newWatched > 0 && currentStatus != AnimeListStatus.watching;
 
-      // Step 1: Update episode count first
       final response = await http.patch(
         url,
         headers: {
@@ -329,7 +328,6 @@ class Animelistprovider extends ChangeNotifier {
         return false;
       }
 
-      // Step 2: Handle confirmations
       if (wouldBeCompleted) {
         await WidgetsBinding.instance.endOfFrame;
 
@@ -358,7 +356,6 @@ class Animelistprovider extends ChangeNotifier {
         shouldMoveToCompleted = confirmed == true;
 
         if (shouldMoveToCompleted) {
-          // === Ask if user wants to score ===
           final bool? wantToScore = await showDialog<bool>(
             context: context,
             barrierDismissible: true,
@@ -381,7 +378,6 @@ class Animelistprovider extends ChangeNotifier {
           );
 
           if (wantToScore == true) {
-            // Use your scoreAnime function — it will only show the picker
             selectedScore = await scoreAnime(
               context,
               currentStatus,
@@ -438,7 +434,6 @@ class Animelistprovider extends ChangeNotifier {
         shouldMoveToPlanToWatch = confirmed == true;
       }
 
-      // Step 3: Second API call if changing status
       String? newStatus;
       if (shouldMoveToCompleted)
         newStatus = 'completed';
@@ -467,7 +462,6 @@ class Animelistprovider extends ChangeNotifier {
         }
       }
 
-      // Step 4: Prepare updated anime
       final displayedWatched = (totalEp > 0 && newWatched > totalEp)
           ? totalEp
           : newWatched;
@@ -488,9 +482,9 @@ class Animelistprovider extends ChangeNotifier {
         start_date: anime.start_date,
         end_date: anime.end_date,
         inList: true,
+        updatedAt: DateTime.now(),
       );
 
-      // Step 5: Update local lists
       targetList.removeAt(index);
 
       if (shouldMoveToCompleted) {
@@ -505,7 +499,6 @@ class Animelistprovider extends ChangeNotifier {
 
       notifyListeners();
 
-      // Feedback
       if (shouldMoveToCompleted) {
         String msg = 'Moved to Completed';
         if (selectedScore != null && selectedScore != anime.score) {
@@ -531,7 +524,6 @@ class Animelistprovider extends ChangeNotifier {
     }
   }
 
-  // Helper methods (keep these in your class)
   List<Anime> _getListByStatus(AnimeListStatus status) {
     switch (status) {
       case AnimeListStatus.watching:
@@ -560,16 +552,16 @@ class Animelistprovider extends ChangeNotifier {
     int animeId,
     AnimeListStatus newStatus,
     Anime anime,
-    int newEpisode, // pass the current Anime object (from search/details)
+    int newEpisode,
   ) async {
-    final accessToken = await storage.read(key: 'access_token');
+    final accessToken = await getValidAccessToken();
     if (accessToken == null) return false;
 
     final url = Uri.parse(
       'https://api.myanimelist.net/v2/anime/$animeId/my_list_status',
     );
 
-    final statusString = newStatus.name; // 'watching', 'plan_to_watch', etc.
+    final statusString = newStatus.name;
 
     try {
       final response = await http.patch(
@@ -578,8 +570,7 @@ class Animelistprovider extends ChangeNotifier {
           'Authorization': 'Bearer $accessToken',
           'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body:
-            'status=$statusString&num_watched_episodes=${newEpisode}', // start at 0 episodes
+        body: 'status=$statusString&num_watched_episodes=$newEpisode',
       );
 
       if (response.statusCode != 200) {
@@ -589,8 +580,7 @@ class Animelistprovider extends ChangeNotifier {
         return false;
       }
 
-      // ── Local update ───────────────────────────────────────────────
-      final rawStatus = newStatus.name; // e.g. 'watching'
+      final rawStatus = newStatus.name;
 
       final updatedAnime = Anime(
         id: anime.id,
@@ -607,14 +597,13 @@ class Animelistprovider extends ChangeNotifier {
         rank: anime.rank,
         studio: anime.studio,
         inList: true,
+        updatedAt: DateTime.now(),
       );
 
-      // Remove from any old list if it was somewhere (rare in this flow)
       for (final list in [watching, planToWatch, completed, onHold, dropped]) {
         list.removeWhere((a) => a.id == animeId);
       }
 
-      // Add to the new list at the top
       switch (newStatus) {
         case AnimeListStatus.watching:
           watching.insert(0, updatedAnime);
@@ -642,20 +631,16 @@ class Animelistprovider extends ChangeNotifier {
     }
   }
 
-  // Add this debug method to simulate expired refresh token
   Future<void> debugExpireRefreshToken() async {
-    // Corrupt the refresh token to simulate expiration
     await storage.write(
       key: 'refresh_token',
       value: 'expired_refresh_token_mock',
     );
     await storage.write(key: 'token_timestamp', value: '0');
-    _isTokenInvalid = false; // Reset the flag so the test can run
+    _isTokenInvalid = false;
     debugPrint('🔧 Refresh token manually corrupted for testing');
-    debugPrint('🔧 Token timestamp set to 0');
   }
 
-  // Add this to check token status
   Future<Map<String, dynamic>> testTokenStatus() async {
     final accessToken = await storage.read(key: 'access_token');
     final refreshToken = await storage.read(key: 'refresh_token');
@@ -681,14 +666,11 @@ class Animelistprovider extends ChangeNotifier {
   }
 
   Future<bool> isLoggedIn() async {
-    // If we know the token is invalid, return false immediately
     if (_isTokenInvalid) return false;
 
     final token = await getValidAccessToken();
     final isValid = token != null && token.isNotEmpty;
-    debugPrint(
-      '🔐 isLoggedIn: $isValid (token invalid flag: $_isTokenInvalid)',
-    );
+    debugPrint('🔐 isLoggedIn: $isValid');
     return isValid;
   }
 
@@ -708,7 +690,6 @@ class Animelistprovider extends ChangeNotifier {
     await storage.delete(key: 'expires_in');
     await storage.delete(key: 'token_timestamp');
 
-    // Clear local lists too
     watching.clear();
     planToWatch.clear();
     completed.clear();
@@ -718,7 +699,6 @@ class Animelistprovider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Check if token is about to expire (within 7 days)
   Future<bool> isTokenAboutToExpire() async {
     final timestampStr = await storage.read(key: 'token_timestamp');
     final expiresInStr = await storage.read(key: 'expires_in');
@@ -731,34 +711,26 @@ class Animelistprovider extends ChangeNotifier {
     final tokenAge = now - tokenTimestamp;
     final timeUntilExpiry = expiresIn - tokenAge;
 
-    // Refresh if less than 7 days (604800 seconds) remaining
-    // You can adjust this value
     const sevenDaysInSeconds = 7 * 24 * 60 * 60;
-
     debugPrint('⏰ Time until token expiry: ${timeUntilExpiry / 86400} days');
     return timeUntilExpiry < sevenDaysInSeconds;
   }
 
-  // Proactive token refresh - call this periodically
   Future<bool> proactiveRefreshToken() async {
-    // Check if token is about to expire
     if (await isTokenAboutToExpire()) {
       debugPrint('🔄 Token about to expire - proactively refreshing...');
       return await refreshAccessToken();
     }
-    return true; // Token is still fresh
+    return true;
   }
 
-  // Call this on app start and periodically
   Future<void> ensureValidToken() async {
-    // Try to refresh proactively if token is aging
     if (await isTokenAboutToExpire()) {
       await refreshAccessToken();
     }
   }
 
   Future<bool> refreshAccessToken() async {
-    // Prevent multiple simultaneous refresh attempts
     if (_isRefreshing) {
       debugPrint('⏳ Refresh already in progress, waiting...');
       await Future.delayed(const Duration(milliseconds: 500));
@@ -770,7 +742,6 @@ class Animelistprovider extends ChangeNotifier {
     try {
       final refreshToken = await storage.read(key: 'refresh_token');
       debugPrint('🔄 Starting token refresh...');
-      debugPrint('   Refresh token exists: ${refreshToken != null}');
 
       if (refreshToken == null) {
         _isRefreshing = false;
@@ -808,11 +779,7 @@ class Animelistprovider extends ChangeNotifier {
         _isTokenInvalid = false;
         return true;
       } else if (response.statusCode == 400 || response.statusCode == 401) {
-        debugPrint(
-          '❌ Token refresh failed - invalid grant: ${response.statusCode}',
-        );
-        debugPrint('   Response: ${response.body}');
-        // Mark token as invalid and clear all tokens
+        debugPrint('❌ Token refresh failed - invalid grant');
         _isTokenInvalid = true;
         _isRefreshing = false;
         await logout();
@@ -834,17 +801,15 @@ class Animelistprovider extends ChangeNotifier {
   }
 
   Future<void> debugSimulateInvalidGrant() async {
-    // Corrupt the refresh token to simulate expiration
     await storage.write(
       key: 'refresh_token',
       value: 'expired_refresh_token_mock',
     );
     await storage.write(key: 'token_timestamp', value: '0');
-    debugPrint('🔧 Simulated invalid grant - refresh token corrupted');
+    debugPrint('🔧 Simulated invalid grant');
   }
 
   Future<bool> isTokenValid() async {
-    // If we already know the token is invalid, return false immediately
     if (_isTokenInvalid) return false;
 
     final timestampStr = await storage.read(key: 'token_timestamp');
@@ -852,7 +817,6 @@ class Animelistprovider extends ChangeNotifier {
     final accessToken = await storage.read(key: 'access_token');
     final refreshToken = await storage.read(key: 'refresh_token');
 
-    // Check if we have tokens
     if (accessToken == null || refreshToken == null) return false;
     if (timestampStr == null || expiresInStr == null) return false;
 
@@ -860,12 +824,10 @@ class Animelistprovider extends ChangeNotifier {
     final tokenTimestamp = int.parse(timestampStr);
     final expiresIn = int.parse(expiresInStr);
 
-    // Check if token is still valid (add 5 minutes buffer)
     return (now - tokenTimestamp) < (expiresIn - 300);
   }
 
   Future<String?> getValidAccessToken() async {
-    // First, check if we need to proactively refresh
     if (await isTokenAboutToExpire()) {
       debugPrint('🔄 Token about to expire - refreshing proactively');
       final refreshed = await refreshAccessToken();
@@ -874,19 +836,16 @@ class Animelistprovider extends ChangeNotifier {
       }
     }
 
-    // Then check if token is still valid
     if (await isTokenValid()) {
       return await storage.read(key: 'access_token');
     }
 
-    // Token expired, try normal refresh
     debugPrint('🔄 Token expired, attempting refresh...');
     final refreshed = await refreshAccessToken();
     if (refreshed) {
       return await storage.read(key: 'access_token');
     }
 
-    // Refresh failed (refresh token expired), need re-login
     debugPrint('❌ Unable to get valid access token');
     await logout();
     return null;
@@ -901,11 +860,11 @@ class Animelistprovider extends ChangeNotifier {
             content: const Text('Are you sure you want to log out?'),
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(context).pop(false), // Cancel
+                onPressed: () => Navigator.of(context).pop(false),
                 child: const Text('Cancel'),
               ),
               TextButton(
-                onPressed: () => Navigator.of(context).pop(true), // Confirm
+                onPressed: () => Navigator.of(context).pop(true),
                 child: const Text(
                   'Log Out',
                   style: TextStyle(color: Colors.red),
@@ -914,7 +873,7 @@ class Animelistprovider extends ChangeNotifier {
             ],
           ),
         ) ??
-        false; // default to false if dialog dismissed
+        false;
   }
 
   Future<int?> scoreAnime(
@@ -923,7 +882,6 @@ class Animelistprovider extends ChangeNotifier {
     Anime anime, {
     bool forceShowPicker = false,
   }) async {
-    // Always show picker if forceShowPicker is true, OR if it's in completed list
     final bool shouldShowPicker =
         forceShowPicker || anime.currentList == "completed";
 
@@ -932,7 +890,6 @@ class Animelistprovider extends ChangeNotifier {
       return anime.score;
     }
 
-    // Find the anime in the list using the CURRENT status passed
     List<Anime> targetList = _getListByStatus(currentStatus);
     final index = targetList.indexWhere((a) => a.id == anime.id);
 
@@ -941,7 +898,6 @@ class Animelistprovider extends ChangeNotifier {
       return anime.score;
     }
 
-    // Show the picker
     final selectedScore = await showDialog<int>(
       context: context,
       barrierDismissible: true,
@@ -1006,8 +962,7 @@ class Animelistprovider extends ChangeNotifier {
       return anime.score;
     }
 
-    // === Always update MAL when we have a new score (this was the missing part) ===
-    final accessToken = await storage.read(key: 'access_token');
+    final accessToken = await getValidAccessToken();
     if (accessToken != null) {
       final url = Uri.parse(
         'https://api.myanimelist.net/v2/anime/${anime.id}/my_list_status',
@@ -1040,7 +995,6 @@ class Animelistprovider extends ChangeNotifier {
       }
     }
 
-    // Update local list (use the list from currentStatus)
     final updatedAnime = Anime(
       id: anime.id,
       title: anime.title,
@@ -1055,8 +1009,9 @@ class Animelistprovider extends ChangeNotifier {
       start_date: anime.start_date,
       end_date: anime.end_date,
       studio: anime.studio,
-      currentList: "completed", // force it to completed
+      currentList: "completed",
       inList: true,
+      updatedAt: DateTime.now(),
     );
 
     targetList.removeAt(index);
@@ -1074,10 +1029,6 @@ class Animelistprovider extends ChangeNotifier {
     return selectedScore;
   }
 
-  // Add this to your Animelistprovider class
-
-  /// Fetches complete details for a single anime, similar to how getList fetches list items
-  /// This includes all fields like studio, rank, dates, etc.
   Future<Anime?> fetchSingleAnimeDetails(int animeId) async {
     final String? accessToken = await getValidAccessToken();
     if (accessToken == null) {
@@ -1112,13 +1063,10 @@ class Animelistprovider extends ChangeNotifier {
 
       final Map<String, dynamic> data = json.decode(response.body);
 
-      // Parse related anime - it's a List
       final List<RelatedAnime> relatedAnimeList = [];
       final relatedAnimeData = data['related_anime'];
 
       if (relatedAnimeData != null && relatedAnimeData is List) {
-        debugPrint('Found ${relatedAnimeData.length} related anime entries');
-
         for (final item in relatedAnimeData) {
           if (item is Map<String, dynamic>) {
             final nodeData = item['node'] as Map<String, dynamic>;
@@ -1127,9 +1075,7 @@ class Animelistprovider extends ChangeNotifier {
                 item['relation_type'] as String? ??
                 'Related';
 
-            // ONLY skip Adaptation and Source
             if (relationType == 'Adaptation' || relationType == 'Source') {
-              debugPrint('Skipping relation type: $relationType');
               continue;
             }
 
@@ -1137,44 +1083,44 @@ class Animelistprovider extends ChangeNotifier {
                 nodeData['alternative_titles'] as Map<String, dynamic>?;
             final englishTitle = altTitles?['en'] as String?;
 
-            final relatedAnime = RelatedAnime(
-              id: nodeData['id'] as int,
-              title: nodeData['title'] as String? ?? 'Unknown',
-              englishTitle: englishTitle,
-              relationType: relationType,
-              imageUrl: null,
-            );
-
-            relatedAnimeList.add(relatedAnime);
-            debugPrint(
-              'Added related anime: ${relatedAnime.title} (${relatedAnime.relationType})',
+            relatedAnimeList.add(
+              RelatedAnime(
+                id: nodeData['id'] as int,
+                title: nodeData['title'] as String? ?? 'Unknown',
+                englishTitle: englishTitle,
+                relationType: relationType,
+                imageUrl: null,
+              ),
             );
           }
         }
       }
 
-      debugPrint('Total related anime found: ${relatedAnimeList.length}');
-
-      // Get list status if the anime is in user's list
       final listStatus = data['list_status'] as Map<String, dynamic>?;
       final userScore = listStatus?['score'] as int?;
       final numEpisodesWatched = listStatus?['num_episodes_watched'] as int?;
       final status = listStatus?['status'] as String?;
 
-      // Get global score
+      DateTime? updatedAt;
+      if (listStatus?['updated_at'] != null) {
+        try {
+          updatedAt = DateTime.parse(listStatus!['updated_at']);
+        } catch (e) {
+          debugPrint('Error parsing updated_at: $e');
+        }
+      }
+
       final dynamic meanValue = data['mean'];
       final double? globalScore = meanValue != null
           ? (meanValue is int ? meanValue.toDouble() : meanValue as double)
           : null;
 
-      // Get media type and dates
       final mediaType = data['media_type'];
       final startDate = data['start_date'] as String?;
       final endDate = data['end_date'] as String?;
       final airingStatus = data['status'] as String?;
       final rank = data['rank'] as int?;
 
-      // Get title (prefer English title if available)
       String displayTitle = data['title'] as String? ?? 'Unknown Title';
       final altTitles = data['alternative_titles'] as Map<String, dynamic>?;
       if (altTitles != null) {
@@ -1184,13 +1130,11 @@ class Animelistprovider extends ChangeNotifier {
         }
       }
 
-      // Get main studio (first one in the list)
       final studios = data['studios'] as List<dynamic>?;
       final mainStudio = studios != null && studios.isNotEmpty
           ? studios[0]['name'] as String
           : null;
 
-      // Get genres if available
       final genresList = data['genres'] as List? ?? [];
 
       final anime = Anime(
@@ -1211,13 +1155,10 @@ class Animelistprovider extends ChangeNotifier {
         genres: genresList,
         inList: status != null,
         relatedAnime: relatedAnimeList,
+        updatedAt: updatedAt,
       );
 
-      debugPrint(
-        'Successfully fetched complete anime: ${anime.title} (ID: ${anime.id})',
-      );
-      debugPrint('  - Related anime count: ${relatedAnimeList.length}');
-
+      debugPrint('Successfully fetched complete anime: ${anime.title}');
       return anime;
     } catch (e) {
       debugPrint('Error fetching single anime: $e');
@@ -1226,7 +1167,7 @@ class Animelistprovider extends ChangeNotifier {
   }
 
   Future<List<String>> fetchGenres(int animeId) async {
-    final accessToken = await storage.read(key: 'access_token');
+    final accessToken = await getValidAccessToken();
     if (accessToken == null) return [];
 
     final url = Uri.parse(
@@ -1258,7 +1199,7 @@ class Animelistprovider extends ChangeNotifier {
   }
 
   Future<String?> fetchEpisodeLengthJikan(int animeId) async {
-    final accessToken = await storage.read(key: 'access_token');
+    final accessToken = await getValidAccessToken();
     if (accessToken == null) {
       debugPrint('No access token for episode length fetch');
       return null;
@@ -1283,10 +1224,8 @@ class Animelistprovider extends ChangeNotifier {
           return null;
         }
 
-        // Convert seconds to minutes
         final totalMinutes = durationInSeconds ~/ 60;
 
-        // Format the duration
         String formattedDuration;
         if (totalMinutes >= 60) {
           final hours = totalMinutes ~/ 60;
@@ -1300,9 +1239,7 @@ class Animelistprovider extends ChangeNotifier {
           formattedDuration = '$totalMinutes min. per ep.';
         }
 
-        debugPrint(
-          'MAL duration for anime $animeId: $formattedDuration per ep',
-        );
+        debugPrint('MAL duration for anime $animeId: $formattedDuration');
         return formattedDuration;
       } else {
         debugPrint('MAL API failed: ${response.statusCode}');
@@ -1313,139 +1250,6 @@ class Animelistprovider extends ChangeNotifier {
       return null;
     }
   }
-
-  // Future<List<RelatedAnime>> fetchRelatedAnimeMAL(int animeId) async {
-  //   final String? accessToken = await storage.read(key: 'access_token');
-  //   if (accessToken == null) return [];
-
-  //   try {
-  //     final Uri uri = Uri.https(
-  //       'api.myanimelist.net',
-  //       '/v2/anime/$animeId',
-  //       {'fields': 'related_anime{node{alternative_titles}}'},
-  //     );
-
-  //     debugPrint('🔍 Fetching related anime for ID: $animeId from MAL');
-  //     debugPrint('📡 URL: $uri');
-
-  //     final response = await http.get(
-  //       uri,
-  //       headers: {'Authorization': 'Bearer $accessToken'},
-  //     );
-
-  //     debugPrint('📊 Response status: ${response.statusCode}');
-
-  //     if (response.statusCode == 200) {
-  //       final Map<String, dynamic> data = json.decode(response.body);
-  //       final List<RelatedAnime> relatedAnimeList = [];
-  //       final relatedAnimeData = data['related_anime'];
-
-  //       debugPrint('📦 related_anime type: ${relatedAnimeData.runtimeType}');
-
-  //       if (relatedAnimeData != null && relatedAnimeData is List) {
-  //         debugPrint(
-  //           '📊 Found ${relatedAnimeData.length} items in related_anime list',
-  //         );
-
-  //         for (int i = 0; i < relatedAnimeData.length; i++) {
-  //           final item = relatedAnimeData[i];
-  //           debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  //           debugPrint('📌 Processing item #$i');
-
-  //           if (item is Map<String, dynamic>) {
-  //             final nodeData = item['node'] as Map<String, dynamic>;
-  //             final relationTypeFormatted =
-  //                 item['relation_type_formatted'] as String?;
-  //             final relationTypeRaw = item['relation_type'] as String?;
-  //             final relationType =
-  //                 relationTypeFormatted ?? relationTypeRaw ?? 'Related';
-
-  //             debugPrint('📌 Relation type: $relationType');
-  //             debugPrint(
-  //               '📌 Relation type (formatted): $relationTypeFormatted',
-  //             );
-  //             debugPrint('📌 Relation type (raw): $relationTypeRaw');
-  //             debugPrint('📌 Node ID: ${nodeData['id']}');
-  //             debugPrint('📌 Node Title: ${nodeData['title']}');
-
-  //             // Log alternative titles if present
-  //             if (nodeData.containsKey('alternative_titles')) {
-  //               final altTitles =
-  //                   nodeData['alternative_titles'] as Map<String, dynamic>?;
-  //               debugPrint('📌 English title: ${altTitles?['en']}');
-  //             }
-
-  //             // Log the full item for One Piece to see everything
-  //             if (animeId == 21) {
-  //               debugPrint('📌 Full item data: $item');
-  //             }
-
-  //             // ONLY skip Adaptation and Source
-  //             if (relationType == 'Adaptation' || relationType == 'Source') {
-  //               debugPrint(
-  //                 '⏭️ Skipping - relation type is Adaptation or Source',
-  //               );
-  //               continue;
-  //             }
-
-  //             // Skip if node has no valid ID
-  //             if (nodeData['id'] == null) {
-  //               debugPrint('⏭️ Skipping - no valid ID');
-  //               continue;
-  //             }
-
-  //             final altTitles =
-  //                 nodeData['alternative_titles'] as Map<String, dynamic>?;
-  //             final englishTitle = altTitles?['en'] as String?;
-  //             final title = nodeData['title'] as String? ?? 'Unknown';
-
-  //             final relatedAnime = RelatedAnime(
-  //               id: nodeData['id'] as int,
-  //               title: title,
-  //               englishTitle: englishTitle,
-  //               relationType: relationType,
-  //               imageUrl: null,
-  //             );
-
-  //             relatedAnimeList.add(relatedAnime);
-  //             debugPrint('✅ ADDED: $title (${relatedAnime.relationType})');
-  //             if (englishTitle != null) {
-  //               debugPrint('   English: $englishTitle');
-  //             }
-  //           } else {
-  //             debugPrint('⚠️ Item is not a Map: ${item.runtimeType}');
-  //           }
-  //         }
-  //       } else {
-  //         debugPrint('⚠️ related_anime is null or not a List');
-  //         if (relatedAnimeData != null) {
-  //           debugPrint('   Type: ${relatedAnimeData.runtimeType}');
-  //         }
-  //       }
-
-  //       debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  //       debugPrint('📊 TOTAL related anime found: ${relatedAnimeList.length}');
-
-  //       // Log final list for One Piece
-  //       if (animeId == 21) {
-  //         debugPrint('📋 FINAL LIST FOR ONE PIECE ($animeId):');
-  //         for (final ra in relatedAnimeList) {
-  //           debugPrint('   - ${ra.title} (${ra.relationType})');
-  //         }
-  //       }
-
-  //       return relatedAnimeList;
-  //     } else {
-  //       debugPrint('❌ Failed to fetch related anime: ${response.statusCode}');
-  //       debugPrint('   Response body: ${response.body}');
-  //       return [];
-  //     }
-  //   } catch (e) {
-  //     debugPrint('❌ Error fetching related anime: $e');
-  //     debugPrint('   Stack trace: ${StackTrace.current}');
-  //     return [];
-  //   }
-  // }
 
   Future<List<RelatedAnime>> fetchRelatedAnimeMAL(int animeId) async {
     final String? accessToken = await getValidAccessToken();
@@ -1477,12 +1281,10 @@ class Animelistprovider extends ChangeNotifier {
                   item['relation_type'] as String? ??
                   'Related';
 
-              // Skip Adaptation and Source relations
               if (relationType == 'Adaptation' || relationType == 'Source') {
                 continue;
               }
 
-              // Skip if node has no valid ID
               if (nodeData['id'] == null) {
                 continue;
               }
@@ -1514,7 +1316,6 @@ class Animelistprovider extends ChangeNotifier {
     }
   }
 
-  // Helper method to fetch English title
   Future<String?> fetchEnglishTitle(int animeId) async {
     try {
       final url = Uri.parse('https://api.jikan.moe/v4/anime/$animeId');
