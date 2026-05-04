@@ -21,6 +21,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => Animelistprovider()),
         ],
         child: MaterialApp(
+          debugShowCheckedModeBanner: false,
           initialRoute: '/start',
           routes: {
             '/start': (context) => const StartScreen(),

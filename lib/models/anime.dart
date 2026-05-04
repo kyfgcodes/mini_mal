@@ -21,6 +21,7 @@ class Anime {
     this.studio,
     this.genres = const [],
     this.episodeLength,
+    this.relatedAnime,
 
     // required this.altTitles,
 
@@ -53,6 +54,7 @@ class Anime {
   final String? end_date;
   final List<dynamic> genres;
   final int? episodeLength;
+  final List<RelatedAnime>? relatedAnime;
   // final List<String> altTitles;
 
   // final String rank;
@@ -99,6 +101,31 @@ class Anime {
             .map((w) => w[0].toUpperCase() + w.substring(1))
             .join(' ');
     }
+  }
+}
+
+class RelatedAnime {
+  final int id;
+  final String title;
+  final String? imageUrl;
+  final String? englishTitle;
+  final String relationType; // e.g., "Sequel", "Prequel", "Spin-off", etc.
+
+  RelatedAnime({
+    required this.id,
+    required this.title,
+    this.imageUrl,
+    this.englishTitle,
+    required this.relationType,
+  });
+
+  factory RelatedAnime.fromJson(Map<String, dynamic> json) {
+    return RelatedAnime(
+      id: json['mal_id'] as int,
+      title: json['title'] as String ?? 'Unknown',
+      imageUrl: json['images']?['jpg']?['image_url'] as String?,
+      relationType: json['relation_type'] as String? ?? 'Related',
+    );
   }
 }
 

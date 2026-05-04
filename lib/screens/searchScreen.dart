@@ -677,6 +677,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                           context,
                                           listen: false,
                                         );
+
                                     final episodeLength = await provider
                                         .fetchEpisodeLengthJikan(anime.id);
                                     final synopsis =

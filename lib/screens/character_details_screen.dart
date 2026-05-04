@@ -1,5 +1,5 @@
-// lib/screens/character_detail_screen.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mini_mal/screens/voice_actor_screen.dart';
 import '../models/character.dart';
 import '../services/jikan_service.dart';
@@ -22,6 +22,49 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
   final JikanService _jikanService = JikanService();
   late Future<void> _characterDetailsFuture;
 
+  void _showCopyConfirmation() {
+    final overlay = Overlay.of(context);
+    final overlayEntry = OverlayEntry(
+      builder: (context) => Positioned(
+        top: MediaQuery.of(context).size.height / 2.5,
+        left: 0,
+        right: 0,
+        child: Material(
+          color: Colors.transparent,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.black87,
+                borderRadius: BorderRadius.circular(30),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.2),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: const Text(
+                'Copied to clipboard!',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    overlay.insert(overlayEntry);
+
+    Future.delayed(const Duration(milliseconds: 1000), () {
+      overlayEntry.remove();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -34,7 +77,10 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 53, 131, 177),
-      appBar: AppBar(title: Text(widget.character.name)),
+      appBar: AppBar(
+        backgroundColor: const Color.fromARGB(255, 255, 255, 255),
+        title: Text("Character Details"), // Remove title from app bar
+      ),
       body: FutureBuilder(
         future: _characterDetailsFuture,
         builder: (context, snapshot) {
@@ -44,7 +90,29 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Character Image + Age/Birthday/Height (always visible for smooth Hero)
+                // Character Name above the image
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: GestureDetector(
+                    onTap: () {
+                      Clipboard.setData(
+                        ClipboardData(text: widget.character.name),
+                      );
+                      _showCopyConfirmation();
+                    },
+                    child: Text(
+                      widget.character.name,
+                      style: TextStyle(
+                        fontSize: MediaQuery.sizeOf(context).width / 12,
+
+                        color: Colors.white,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Character Image + Age/Birthday/Height
                 Padding(
                   padding: const EdgeInsets.all(10),
                   child: Row(
@@ -100,7 +168,7 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                           CircularProgressIndicator(
                             color: Colors.white,
                           ),
-                          SizedBox(height: 16),
+                          const SizedBox(height: 16),
                           Text(
                             "Loading character details...",
                             style: TextStyle(color: Colors.white),
