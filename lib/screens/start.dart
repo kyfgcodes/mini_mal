@@ -12,54 +12,95 @@ class StartScreen extends StatefulWidget {
 }
 
 class _StartScreenState extends State<StartScreen> {
-  bool _isChecking = true; // show loading while we check token
+  bool _isChecking = true;
+  bool _isRedirecting = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final provider = Provider.of<Animelistprovider>(context, listen: false);
+      provider.resetTokenInvalidFlag();
+    });
     _checkLoginStatus();
   }
 
   Future<void> _checkLoginStatus() async {
+    if (_isRedirecting) return;
+
     final provider = Provider.of<Animelistprovider>(context, listen: false);
 
     // Check if already logged in
     final loggedIn = await provider.isLoggedIn();
 
     if (loggedIn) {
-      // Pre-load lists (only if empty to avoid unnecessary calls)
-      await Future.wait([
-        provider.getList(AnimeListStatus.watching),
+      // NEW: Proactively check if token needs refresh
+      await provider.refreshAccessToken();
+      final needsRefresh = await provider.isTokenAboutToExpire();
 
-        provider.getList(AnimeListStatus.plan_to_watch),
+      if (needsRefresh) {
+        debugPrint('🔄 Token needs proactive refresh on app start');
+        await provider.refreshAccessToken();
+      }
 
-        provider.getList(AnimeListStatus.completed),
-        provider.getList(AnimeListStatus.on_hold),
-        provider.getList(AnimeListStatus.dropped),
-      ]);
+      // Load lists (same as before)
+      try {
+        await Future.wait([
+          provider.getList(AnimeListStatus.watching),
+          provider.getList(AnimeListStatus.plan_to_watch),
+          provider.getList(AnimeListStatus.completed),
+          provider.getList(AnimeListStatus.on_hold),
+          provider.getList(AnimeListStatus.dropped),
+        ]);
 
-      if (mounted) {
-        // Redirect to watching screen (or change to your preferred starting route)
-        Navigator.pushReplacementNamed(context, '/watching');
+        if (mounted && !_isRedirecting) {
+          _isRedirecting = true;
+          Navigator.pushReplacementNamed(context, '/watching');
+        }
+      } catch (e) {
+        // Error handling...
       }
     } else {
-      // No token → show login button
-      if (mounted) {
-        setState(() {
-          _isChecking = false;
-        });
-      }
+      setState(() => _isChecking = false);
     }
   }
+
+  // void _showSessionExpiredDialog() {
+  //   showDialog(
+  //     context: context,
+  //     barrierDismissible: false,
+  //     builder: (dialogContext) => AlertDialog(
+  //       title: const Text('Session Expired'),
+  //       content: const Text(
+  //         'Your login session has expired. Please log in again to continue using the app.',
+  //       ),
+  //       actions: [
+  //         TextButton(
+  //           onPressed: () {
+  //             Navigator.pop(dialogContext);
+  //             logIn();
+  //           },
+  //           child: const Text('Log In'),
+  //         ),
+  //       ],
+  //     ),
+  //   );
+  // }
 
   void logIn() async {
     await WebViewCookieManager().clearCookies();
 
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (ctx) => const logInScreen(),
-      ),
-    );
+    // Clear any existing tokens before login
+    final provider = Provider.of<Animelistprovider>(context, listen: false);
+    await provider.logout();
+
+    if (mounted) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (ctx) => const logInScreen(),
+        ),
+      );
+    }
   }
 
   @override

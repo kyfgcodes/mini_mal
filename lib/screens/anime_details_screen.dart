@@ -12,6 +12,7 @@ import 'package:mini_mal/screens/studio_screen.dart';
 import 'package:mini_mal/services/jikan_service.dart';
 import 'package:mini_mal/services/sub_dub_service.dart';
 import 'package:provider/provider.dart';
+import 'package:mini_mal/utils/navigation_mixin.dart';
 
 class AnimeDetailsScreen extends StatefulWidget {
   const AnimeDetailsScreen({

@@ -13,6 +13,7 @@ import 'package:mini_mal/screens/searchScreen.dart';
 import 'package:mini_mal/services/sub_dub_service.dart';
 import 'package:mini_mal/utils/navigation_mixin.dart';
 import 'package:provider/provider.dart';
+// import 'package:flutter/foundation.dart' show kDebugMode;
 
 class CategoryPage extends StatefulWidget {
   final String currentLabel;
@@ -327,6 +328,104 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                 }
               },
             ),
+            // Add this to the debug section in your drawer
+            // if (kDebugMode)
+            //   ListTile(
+            //     leading: const Icon(Icons.warning, color: Colors.orange),
+            //     title: const Text(
+            //       "Test Invalid Grant (Force Re-login)",
+            //       style: TextStyle(color: Colors.white),
+            //     ),
+            //     onTap: () async {
+            //       final provider = Provider.of<Animelistprovider>(
+            //         context,
+            //         listen: false,
+            //       );
+
+            //       // Show confirmation dialog first
+            //       final confirm = await showDialog<bool>(
+            //         context: context,
+            //         builder: (dialogContext) => AlertDialog(
+            //           title: const Text('Test Invalid Grant'),
+            //           content: const Text(
+            //             'This will corrupt your refresh token to simulate expiration.\n'
+            //             'You will need to log in again after this test.\n\n'
+            //             'Continue?',
+            //           ),
+            //           actions: [
+            //             TextButton(
+            //               onPressed: () => Navigator.pop(dialogContext, false),
+            //               child: const Text('Cancel'),
+            //             ),
+            //             TextButton(
+            //               onPressed: () => Navigator.pop(dialogContext, true),
+            //               child: const Text(
+            //                 'Continue',
+            //                 style: TextStyle(color: Colors.red),
+            //               ),
+            //             ),
+            //           ],
+            //         ),
+            //       );
+
+            //       if (confirm != true) return;
+
+            //       // Show loading
+            //       ScaffoldMessenger.of(context).showSnackBar(
+            //         const SnackBar(
+            //           content: Text('Testing invalid grant scenario...'),
+            //         ),
+            //       );
+
+            //       // Reset the invalid flag before test
+            //       provider.resetTokenInvalidFlag();
+
+            //       // Corrupt the refresh token
+            //       await provider.debugExpireRefreshToken();
+
+            //       // Try to get a valid token - should fail and trigger logout
+            //       debugPrint(
+            //         '🧪 Attempting to get valid token with corrupted refresh...',
+            //       );
+            //       final token = await provider.getValidAccessToken();
+            //       debugPrint(
+            //         '🧪 Got token: ${token != null ? "Yes (unexpected)" : "No (expected)"}',
+            //       );
+
+            //       // Check login status
+            //       final isLoggedIn = await provider.isLoggedIn();
+            //       debugPrint(
+            //         '🧪 Is logged in after refresh attempt: $isLoggedIn',
+            //       );
+
+            //       if (!isLoggedIn) {
+            //         ScaffoldMessenger.of(context).showSnackBar(
+            //           const SnackBar(
+            //             content: Text(
+            //               '✅ Invalid grant detected! Redirecting to login...',
+            //             ),
+            //             backgroundColor: Colors.orange,
+            //           ),
+            //         );
+
+            //         // Clear any pending navigation and force navigation to start
+            //         await Future.delayed(const Duration(milliseconds: 500));
+            //         if (context.mounted) {
+            //           Navigator.of(context).pushNamedAndRemoveUntil(
+            //             '/start',
+            //             (route) => false,
+            //           );
+            //         }
+            //       } else {
+            //         ScaffoldMessenger.of(context).showSnackBar(
+            //           const SnackBar(
+            //             content: Text('❌ Something went wrong with the test'),
+            //             backgroundColor: Colors.red,
+            //           ),
+            //         );
+            //       }
+            //     },
+            //   )
           ],
         ),
       ),

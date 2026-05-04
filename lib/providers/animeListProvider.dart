@@ -38,6 +38,8 @@ class Animelistprovider extends ChangeNotifier {
 
   String? _username;
   String? get username => _username;
+  bool _isRefreshing = false;
+  bool _isTokenInvalid = false;
 
   void setUsername(String username) {
     _username = username;
@@ -52,7 +54,7 @@ class Animelistprovider extends ChangeNotifier {
 
   Future<void> getList(AnimeListStatus category) async {
     final String status = category.name;
-    final String? accessToken = await storage.read(key: 'access_token');
+    final String? accessToken = await getValidAccessToken();
     if (accessToken == null) {
       debugPrint('No access token found for $status');
       return;
@@ -191,7 +193,7 @@ class Animelistprovider extends ChangeNotifier {
   // ───────────────────────────────────────────────────────────────
 
   Future<String?> fetchSynopsis(int animeId) async {
-    final accessToken = await storage.read(key: 'access_token');
+    final accessToken = await getValidAccessToken();
     if (accessToken == null) return null;
 
     final url = Uri.parse(
@@ -211,7 +213,7 @@ class Animelistprovider extends ChangeNotifier {
   }
 
   Future<bool> deleteAnimeFromMal(int animeId) async {
-    final accessToken = await storage.read(key: 'access_token');
+    final accessToken = await getValidAccessToken();
     if (accessToken == null) {
       debugPrint('No access token available');
       return false;
@@ -640,13 +642,65 @@ class Animelistprovider extends ChangeNotifier {
     }
   }
 
+  // Add this debug method to simulate expired refresh token
+  Future<void> debugExpireRefreshToken() async {
+    // Corrupt the refresh token to simulate expiration
+    await storage.write(
+      key: 'refresh_token',
+      value: 'expired_refresh_token_mock',
+    );
+    await storage.write(key: 'token_timestamp', value: '0');
+    _isTokenInvalid = false; // Reset the flag so the test can run
+    debugPrint('🔧 Refresh token manually corrupted for testing');
+    debugPrint('🔧 Token timestamp set to 0');
+  }
+
+  // Add this to check token status
+  Future<Map<String, dynamic>> testTokenStatus() async {
+    final accessToken = await storage.read(key: 'access_token');
+    final refreshToken = await storage.read(key: 'refresh_token');
+    final timestamp = await storage.read(key: 'token_timestamp');
+    final expiresIn = await storage.read(key: 'expires_in');
+
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final tokenAge = timestamp != null ? now - int.parse(timestamp) : null;
+    final expiresAt = timestamp != null && expiresIn != null
+        ? int.parse(timestamp) + int.parse(expiresIn)
+        : null;
+
+    return {
+      'has_access_token': accessToken != null,
+      'has_refresh_token': refreshToken != null,
+      'token_age_seconds': tokenAge,
+      'expires_in_seconds': expiresIn != null ? int.parse(expiresIn) : null,
+      'expires_at': expiresAt != null
+          ? DateTime.fromMillisecondsSinceEpoch(expiresAt * 1000)
+          : null,
+      'is_valid': await isTokenValid(),
+    };
+  }
+
   Future<bool> isLoggedIn() async {
-    final token = await storage.read(key: 'access_token');
-    return token != null && token.isNotEmpty;
+    // If we know the token is invalid, return false immediately
+    if (_isTokenInvalid) return false;
+
+    final token = await getValidAccessToken();
+    final isValid = token != null && token.isNotEmpty;
+    debugPrint(
+      '🔐 isLoggedIn: $isValid (token invalid flag: $_isTokenInvalid)',
+    );
+    return isValid;
+  }
+
+  void resetTokenInvalidFlag() {
+    _isTokenInvalid = false;
   }
 
   Future<void> logout() async {
-    clearUsername(); // ← Add this
+    debugPrint('🚪 Logging out - clearing all tokens and lists');
+    _isTokenInvalid = false;
+    _isRefreshing = false;
+    clearUsername();
     const storage = FlutterSecureStorage();
     await storage.delete(key: 'username');
     await storage.delete(key: 'access_token');
@@ -662,6 +716,180 @@ class Animelistprovider extends ChangeNotifier {
     dropped.clear();
 
     notifyListeners();
+  }
+
+  // Check if token is about to expire (within 7 days)
+  Future<bool> isTokenAboutToExpire() async {
+    final timestampStr = await storage.read(key: 'token_timestamp');
+    final expiresInStr = await storage.read(key: 'expires_in');
+
+    if (timestampStr == null || expiresInStr == null) return false;
+
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final tokenTimestamp = int.parse(timestampStr);
+    final expiresIn = int.parse(expiresInStr);
+    final tokenAge = now - tokenTimestamp;
+    final timeUntilExpiry = expiresIn - tokenAge;
+
+    // Refresh if less than 7 days (604800 seconds) remaining
+    // You can adjust this value
+    const sevenDaysInSeconds = 7 * 24 * 60 * 60;
+
+    debugPrint('⏰ Time until token expiry: ${timeUntilExpiry / 86400} days');
+    return timeUntilExpiry < sevenDaysInSeconds;
+  }
+
+  // Proactive token refresh - call this periodically
+  Future<bool> proactiveRefreshToken() async {
+    // Check if token is about to expire
+    if (await isTokenAboutToExpire()) {
+      debugPrint('🔄 Token about to expire - proactively refreshing...');
+      return await refreshAccessToken();
+    }
+    return true; // Token is still fresh
+  }
+
+  // Call this on app start and periodically
+  Future<void> ensureValidToken() async {
+    // Try to refresh proactively if token is aging
+    if (await isTokenAboutToExpire()) {
+      await refreshAccessToken();
+    }
+  }
+
+  Future<bool> refreshAccessToken() async {
+    // Prevent multiple simultaneous refresh attempts
+    if (_isRefreshing) {
+      debugPrint('⏳ Refresh already in progress, waiting...');
+      await Future.delayed(const Duration(milliseconds: 500));
+      return !_isTokenInvalid && await isTokenValid();
+    }
+
+    _isRefreshing = true;
+
+    try {
+      final refreshToken = await storage.read(key: 'refresh_token');
+      debugPrint('🔄 Starting token refresh...');
+      debugPrint('   Refresh token exists: ${refreshToken != null}');
+
+      if (refreshToken == null) {
+        _isRefreshing = false;
+        _isTokenInvalid = true;
+        return false;
+      }
+
+      final response = await http.post(
+        Uri.parse('https://myanimelist.net/v1/oauth2/token'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: {
+          'client_id': 'd0bc225b046cdf15a2fb29f7d36c513c',
+          'grant_type': 'refresh_token',
+          'refresh_token': refreshToken,
+        },
+      );
+
+      debugPrint('📊 Refresh response status: ${response.statusCode}');
+
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = json.decode(response.body);
+
+        final newAccessToken = data['access_token'];
+        final newRefreshToken = data['refresh_token'];
+        final expiresIn = data['expires_in'];
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+        await storage.write(key: 'access_token', value: newAccessToken);
+        await storage.write(key: 'refresh_token', value: newRefreshToken);
+        await storage.write(key: 'expires_in', value: expiresIn.toString());
+        await storage.write(key: 'token_timestamp', value: now.toString());
+
+        debugPrint('✅ Token refreshed successfully');
+        _isRefreshing = false;
+        _isTokenInvalid = false;
+        return true;
+      } else if (response.statusCode == 400 || response.statusCode == 401) {
+        debugPrint(
+          '❌ Token refresh failed - invalid grant: ${response.statusCode}',
+        );
+        debugPrint('   Response: ${response.body}');
+        // Mark token as invalid and clear all tokens
+        _isTokenInvalid = true;
+        _isRefreshing = false;
+        await logout();
+        return false;
+      } else {
+        debugPrint('❌ Token refresh failed: ${response.statusCode}');
+        _isRefreshing = false;
+        return false;
+      }
+    } catch (e) {
+      debugPrint('❌ Error refreshing token: $e');
+      _isRefreshing = false;
+      return false;
+    }
+  }
+
+  void resetRefreshFlag() {
+    _isRefreshing = false;
+  }
+
+  Future<void> debugSimulateInvalidGrant() async {
+    // Corrupt the refresh token to simulate expiration
+    await storage.write(
+      key: 'refresh_token',
+      value: 'expired_refresh_token_mock',
+    );
+    await storage.write(key: 'token_timestamp', value: '0');
+    debugPrint('🔧 Simulated invalid grant - refresh token corrupted');
+  }
+
+  Future<bool> isTokenValid() async {
+    // If we already know the token is invalid, return false immediately
+    if (_isTokenInvalid) return false;
+
+    final timestampStr = await storage.read(key: 'token_timestamp');
+    final expiresInStr = await storage.read(key: 'expires_in');
+    final accessToken = await storage.read(key: 'access_token');
+    final refreshToken = await storage.read(key: 'refresh_token');
+
+    // Check if we have tokens
+    if (accessToken == null || refreshToken == null) return false;
+    if (timestampStr == null || expiresInStr == null) return false;
+
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final tokenTimestamp = int.parse(timestampStr);
+    final expiresIn = int.parse(expiresInStr);
+
+    // Check if token is still valid (add 5 minutes buffer)
+    return (now - tokenTimestamp) < (expiresIn - 300);
+  }
+
+  Future<String?> getValidAccessToken() async {
+    // First, check if we need to proactively refresh
+    if (await isTokenAboutToExpire()) {
+      debugPrint('🔄 Token about to expire - refreshing proactively');
+      final refreshed = await refreshAccessToken();
+      if (refreshed) {
+        return await storage.read(key: 'access_token');
+      }
+    }
+
+    // Then check if token is still valid
+    if (await isTokenValid()) {
+      return await storage.read(key: 'access_token');
+    }
+
+    // Token expired, try normal refresh
+    debugPrint('🔄 Token expired, attempting refresh...');
+    final refreshed = await refreshAccessToken();
+    if (refreshed) {
+      return await storage.read(key: 'access_token');
+    }
+
+    // Refresh failed (refresh token expired), need re-login
+    debugPrint('❌ Unable to get valid access token');
+    await logout();
+    return null;
   }
 
   Future<bool> showLogoutConfirmation(BuildContext context) async {
@@ -851,7 +1079,7 @@ class Animelistprovider extends ChangeNotifier {
   /// Fetches complete details for a single anime, similar to how getList fetches list items
   /// This includes all fields like studio, rank, dates, etc.
   Future<Anime?> fetchSingleAnimeDetails(int animeId) async {
-    final String? accessToken = await storage.read(key: 'access_token');
+    final String? accessToken = await getValidAccessToken();
     if (accessToken == null) {
       debugPrint('No access token found');
       return null;
@@ -1220,7 +1448,7 @@ class Animelistprovider extends ChangeNotifier {
   // }
 
   Future<List<RelatedAnime>> fetchRelatedAnimeMAL(int animeId) async {
-    final String? accessToken = await storage.read(key: 'access_token');
+    final String? accessToken = await getValidAccessToken();
     if (accessToken == null) return [];
 
     try {
