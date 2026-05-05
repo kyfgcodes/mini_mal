@@ -322,6 +322,12 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
 
   /// Searches for anime using the MAL API and marks each result with inList flag
   /// based on whether the anime ID exists in any of the user's lists.
+  /// Searches for anime using the MAL API and marks each result with inList flag
+  /// based on whether the anime ID exists in any of the user's lists.
+  /// Prioritizes exact title matches at the top.
+  /// Searches for anime using the MAL API and marks each result with inList flag
+  /// based on whether the anime ID exists in any of the user's lists.
+  /// Prioritizes exact title matches at the top and shows English titles when available.
   Future<List<Anime>> searchAnime(
     String query,
     Animelistprovider provider,
@@ -344,7 +350,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
           'q': query.trim(),
           'limit': '100',
           'fields':
-              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status, start_date, end_date,studios',
+              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,genres',
           'nsfw': 'true',
         },
       );
@@ -387,6 +393,11 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
       // ───────────────────────────────────────────────
 
       final List<Anime> results = [];
+      List<Anime> exactMatches = [];
+      List<Anime> startsWithMatches = [];
+      List<Anime> containsMatches = [];
+
+      final searchQuery = query.trim().toLowerCase();
 
       for (final item in animeItems) {
         final node = item['node'] as Map<String, dynamic>;
@@ -402,11 +413,25 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
         final rank = node['rank'] as int?;
         final airingStatus = node['status'] as String?;
 
-        String displayTitle = node['title'] as String? ?? 'Unknown Title';
+        // Get titles - prioritize English title for display
         final alt = node['alternative_titles'] as Map<String, dynamic>?;
-        if (alt != null) {
-          final en = alt['en'] as String?;
-          if (en != null && en.isNotEmpty) displayTitle = en;
+        final englishTitle = alt != null ? alt['en'] as String? : null;
+        final japaneseTitle = alt != null ? alt['ja'] as String? : null;
+
+        // Use English title if available, otherwise use main title
+        String displayTitle = (englishTitle != null && englishTitle.isNotEmpty)
+            ? englishTitle
+            : (node['title'] as String? ?? 'Unknown Title');
+
+        // For matching, use all title variations
+        final List<String> titleVariations = [displayTitle.toLowerCase()];
+        titleVariations.add((node['title'] as String? ?? '').toLowerCase());
+
+        if (englishTitle != null && englishTitle.isNotEmpty) {
+          titleVariations.add(englishTitle.toLowerCase());
+        }
+        if (japaneseTitle != null && japaneseTitle.isNotEmpty) {
+          titleVariations.add(japaneseTitle.toLowerCase());
         }
 
         final animeId = node['id'] as int;
@@ -419,27 +444,66 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
             ? studios[0]['name'] as String
             : null;
 
-        results.add(
-          Anime(
-            id: animeId,
-            title: displayTitle,
-            mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
-            numEpisodesWatched: episodesWatched,
-            numTotalEpisodes: node['num_episodes'] as int?,
-            currentList: rawStatus,
-            globalScore: globalScore,
-            mediaType: mediaType,
-            airingStatus: airingStatus,
-            start_date: startDate,
-            end_date: endDate,
-            rank: rank,
-            inList: rawStatus != null,
-            studio: mainStudio,
-          ),
+        // Extract genres
+        final genres = node['genres'] as List<dynamic>?;
+        List<String> genreNames = [];
+        if (genres != null) {
+          genreNames = genres.map((g) => g['name'] as String).toList();
+        }
+
+        final anime = Anime(
+          id: animeId,
+          title: displayTitle,
+          mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
+          numEpisodesWatched: episodesWatched,
+          numTotalEpisodes: node['num_episodes'] as int?,
+          currentList: rawStatus,
+          globalScore: globalScore,
+          mediaType: mediaType,
+          airingStatus: airingStatus,
+          start_date: startDate,
+          end_date: endDate,
+          rank: rank,
+          inList: rawStatus != null,
+          studio: mainStudio,
+          genres: genreNames,
         );
+
+        // Check for exact match (case-insensitive)
+        bool isExactMatch = false;
+        for (final title in titleVariations) {
+          if (title == searchQuery) {
+            isExactMatch = true;
+            break;
+          }
+        }
+
+        if (isExactMatch) {
+          exactMatches.add(anime);
+        }
+        // Check if title starts with search query
+        else if (titleVariations.any(
+          (title) => title.startsWith(searchQuery),
+        )) {
+          startsWithMatches.add(anime);
+        }
+        // Check if title contains search query
+        else if (titleVariations.any((title) => title.contains(searchQuery))) {
+          containsMatches.add(anime);
+        } else {
+          // For completeness, add any other results (though API should already filter)
+          containsMatches.add(anime);
+        }
       }
 
-      debugPrint('Search returned ${results.length} items');
+      // Combine results: exact matches first, then starts with, then contains
+      results.addAll(exactMatches);
+      results.addAll(startsWithMatches);
+      results.addAll(containsMatches);
+
+      debugPrint(
+        'Search returned ${results.length} items (Exact: ${exactMatches.length}, StartsWith: ${startsWithMatches.length}, Contains: ${containsMatches.length})',
+      );
       return results;
     } catch (e) {
       debugPrint('Search error: $e');
