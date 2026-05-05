@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:mini_mal/providers/animeListProvider.dart';
+import 'package:provider/provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -11,6 +13,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final storage = const FlutterSecureStorage();
   String _currentSortOption = 'Last Updated';
+  bool _showNSFW = false;
   final List<String> _sortOptions = [
     'Title',
     'Progress',
@@ -23,6 +26,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _loadSortPreference();
+    _loadNSFWPreference();
   }
 
   Future<void> _loadSortPreference() async {
@@ -36,6 +40,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     } catch (e) {
       debugPrint('Error loading preference: $e');
+    }
+  }
+
+  Future<void> _loadNSFWPreference() async {
+    try {
+      final savedNSFW = await storage.read(key: 'show_nsfw');
+      debugPrint('📖 SettingsScreen: Loaded NSFW preference: $savedNSFW');
+      if (mounted) {
+        setState(() {
+          _showNSFW = savedNSFW == 'true';
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading NSFW preference: $e');
     }
   }
 
@@ -74,6 +92,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _saveNSFWPreference(bool value) async {
+    debugPrint('💾 SettingsScreen: Saving NSFW preference: $value');
+
+    try {
+      // Save to secure storage
+      await storage.write(key: 'show_nsfw', value: value.toString());
+
+      // ALSO update the provider
+      final provider = Provider.of<Animelistprovider>(context, listen: false);
+      await provider.updateNSFWPreference(value);
+
+      if (mounted) {
+        setState(() {
+          _showNSFW = value;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              value ? 'NSFW content enabled' : 'NSFW content disabled',
+            ),
+            duration: const Duration(seconds: 2),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error saving NSFW preference: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to save preference'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   void _showSortOptionsDialog() {
     String tempOption = _currentSortOption;
 
@@ -90,31 +147,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               content: SizedBox(
                 width: double.maxFinite,
-                child: RadioGroup<String>(
-                  groupValue: tempOption,
-                  onChanged: (String? value) {
-                    if (value != null) {
-                      debugPrint('🔄 Radio selected: $value');
-                      setDialogState(() {
-                        tempOption = value;
-                      });
-                    }
-                  },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final option in _sortOptions)
-                        RadioListTile<String>(
-                          value: option,
-                          title: Text(
-                            option,
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                          activeColor: Colors.blueAccent,
-                          dense: true,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final option in _sortOptions)
+                      RadioListTile<String>(
+                        value: option,
+                        groupValue: tempOption,
+                        title: Text(
+                          option,
+                          style: const TextStyle(color: Colors.white),
                         ),
-                    ],
-                  ),
+                        activeColor: Colors.blueAccent,
+                        dense: true,
+                        onChanged: (String? value) {
+                          if (value != null) {
+                            debugPrint('🔄 Radio selected: $value');
+                            setDialogState(() {
+                              tempOption = value;
+                            });
+                          }
+                        },
+                      ),
+                  ],
                 ),
               ),
               actions: [
@@ -188,6 +243,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               trailing: const Icon(Icons.chevron_right, color: Colors.white54),
               onTap: _showSortOptionsDialog,
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            color: const Color(0xFF1E1E1E),
+            child: SwitchListTile(
+              secondary: const Icon(
+                Icons.warning_amber_rounded,
+                color: Colors.redAccent,
+              ), // Changed from 'leading' to 'secondary'
+              title: const Text(
+                'Show NSFW Content',
+                style: TextStyle(color: Colors.white),
+              ),
+              subtitle: const Text(
+                'Enable to see adult/restricted content',
+                style: TextStyle(color: Colors.white54),
+              ),
+              value: _showNSFW,
+              onChanged: (bool value) {
+                _saveNSFWPreference(value);
+              },
+              activeThumbColor: Colors.redAccent,
             ),
           ),
           const Padding(

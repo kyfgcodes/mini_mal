@@ -41,6 +41,25 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
     }
   }
 
+  @override
+  void initState() {
+    super.initState();
+    // Listen for provider changes (like NSFW toggle)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<Animelistprovider>(
+        context,
+        listen: false,
+      ).addListener(_onProviderChanged);
+    });
+  }
+
+  void _onProviderChanged() {
+    // Force rebuild when provider changes (like NSFW toggle)
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   Future<void> _refreshResults() async {
     if (_searchTitle.isEmpty) return;
 
@@ -82,6 +101,12 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
     int targetRank,
     Animelistprovider provider,
   ) async {
+    // Get NSFW preference from provider
+    final bool showNSFW = provider.showNSFW;
+    debugPrint(
+      '🔞 Rank search NSFW filter: ${showNSFW ? "ENABLED" : "DISABLED"}',
+    );
+
     // Validate rank range first
     if (targetRank < 1 || targetRank > 1000) {
       debugPrint('Rank search failed: Rank must be between 1 and 1000');
@@ -123,7 +148,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
             'offset': currentOffset.toString(),
             'fields':
                 'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios',
-            'nsfw': 'true',
+            'nsfw': showNSFW ? 'true' : 'false',
           },
         );
 
@@ -322,11 +347,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
 
   /// Searches for anime using the MAL API and marks each result with inList flag
   /// based on whether the anime ID exists in any of the user's lists.
-  /// Searches for anime using the MAL API and marks each result with inList flag
-  /// based on whether the anime ID exists in any of the user's lists.
-  /// Prioritizes exact title matches at the top.
-  /// Searches for anime using the MAL API and marks each result with inList flag
-  /// based on whether the anime ID exists in any of the user's lists.
   /// Prioritizes exact title matches at the top and shows English titles when available.
   Future<List<Anime>> searchAnime(
     String query,
@@ -342,6 +362,12 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
       return [];
     }
 
+    // Get NSFW preference from provider
+    final bool showNSFW = provider.showNSFW;
+    debugPrint(
+      '🔞 NSFW filter is set to: ${showNSFW ? "ENABLED (showing NSFW)" : "DISABLED (hiding NSFW)"}',
+    );
+
     try {
       final uri = Uri.https(
         'api.myanimelist.net',
@@ -350,10 +376,12 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
           'q': query.trim(),
           'limit': '100',
           'fields':
-              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,genres',
-          'nsfw': 'true',
+              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,genres,nsfw',
+          'nsfw': showNSFW ? 'true' : 'false',
         },
       );
+
+      debugPrint('🔞 Search URL with NSFW parameter: $uri');
 
       final response = await http.get(
         uri,
@@ -367,6 +395,23 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
 
       final data = json.decode(response.body);
       final List<dynamic> animeItems = data['data'] ?? [];
+
+      debugPrint('📊 Search returned ${animeItems.length} raw results');
+
+      // Log how many NSFW items were found vs filtered
+      int nsfwCount = 0;
+      for (final item in animeItems) {
+        final node = item['node'] as Map<String, dynamic>;
+        final isNsfw = node['nsfw'] == true;
+        if (isNsfw) {
+          nsfwCount++;
+          debugPrint('  🔞 NSFW item found: ${node['title']}');
+        }
+      }
+
+      debugPrint(
+        '📊 Contains $nsfwCount NSFW items out of ${animeItems.length} total',
+      );
 
       if (animeItems.isEmpty) return [];
 
@@ -402,6 +447,13 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
       for (final item in animeItems) {
         final node = item['node'] as Map<String, dynamic>;
 
+        // Check if this is NSFW and we're filtering it out
+        final isNsfw = node['nsfw'] == true;
+        if (isNsfw && !showNSFW) {
+          debugPrint('  🚫 Filtering out NSFW item: ${node['title']}');
+          continue; // Skip NSFW items when filter is disabled
+        }
+
         final dynamic meanValue = node['mean'];
         final double? globalScore = meanValue != null
             ? (meanValue is int ? meanValue.toDouble() : meanValue as double)
@@ -416,7 +468,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
         // Get titles - prioritize English title for display
         final alt = node['alternative_titles'] as Map<String, dynamic>?;
         final englishTitle = alt != null ? alt['en'] as String? : null;
-        final japaneseTitle = alt != null ? alt['ja'] as String? : null;
 
         // Use English title if available, otherwise use main title
         String displayTitle = (englishTitle != null && englishTitle.isNotEmpty)
@@ -429,9 +480,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
 
         if (englishTitle != null && englishTitle.isNotEmpty) {
           titleVariations.add(englishTitle.toLowerCase());
-        }
-        if (japaneseTitle != null && japaneseTitle.isNotEmpty) {
-          titleVariations.add(japaneseTitle.toLowerCase());
         }
 
         final animeId = node['id'] as int;
@@ -491,7 +539,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
         else if (titleVariations.any((title) => title.contains(searchQuery))) {
           containsMatches.add(anime);
         } else {
-          // For completeness, add any other results (though API should already filter)
           containsMatches.add(anime);
         }
       }
@@ -502,8 +549,12 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
       results.addAll(containsMatches);
 
       debugPrint(
-        'Search returned ${results.length} items (Exact: ${exactMatches.length}, StartsWith: ${startsWithMatches.length}, Contains: ${containsMatches.length})',
+        '📊 Search returned ${results.length} items after filtering (Exact: ${exactMatches.length}, StartsWith: ${startsWithMatches.length}, Contains: ${containsMatches.length})',
       );
+      debugPrint(
+        '🔞 NSFW filter ${showNSFW ? "ENABLED" : "DISABLED"} - ${showNSFW ? "Showing NSFW" : "NSFW hidden"}',
+      );
+
       return results;
     } catch (e) {
       debugPrint('Search error: $e');
@@ -884,6 +935,11 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
 
   @override
   void dispose() {
+    // Remove the listener when disposing
+    Provider.of<Animelistprovider>(
+      context,
+      listen: false,
+    ).removeListener(_onProviderChanged);
     _controller.dispose();
     super.dispose();
   }

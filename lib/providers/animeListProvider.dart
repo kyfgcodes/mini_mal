@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:mini_mal/providers/settings_provider.dart';
 
 enum AnimeListStatus {
   watching,
@@ -38,6 +39,9 @@ class Animelistprovider extends ChangeNotifier {
   String? get username => _username;
   bool _isRefreshing = false;
   bool _isTokenInvalid = false;
+  bool _showNSFW = false;
+
+  bool get showNSFW => _showNSFW;
 
   void setUsername(String username) {
     _username = username;
@@ -69,7 +73,7 @@ class Animelistprovider extends ChangeNotifier {
           : Uri.https('api.myanimelist.net', '/v2/users/@me/animelist', {
               'status': status,
               'limit': '1000',
-              'nsfw': 'true',
+              'nsfw': _showNSFW ? 'true' : 'false',
               'fields':
                   'list_status,{score,num_episodes,updated_at},title,alternative_titles,main_picture,mean,rank,media_type,status,start_date,end_date,studios,genres,',
               'sort': 'list_updated_at',
@@ -194,6 +198,22 @@ class Animelistprovider extends ChangeNotifier {
     }
 
     notifyListeners();
+  }
+
+  Future<void> updateNSFWPreference(bool value) async {
+    _showNSFW = value;
+    await storage.write(key: 'show_nsfw', value: value.toString());
+    debugPrint('🔞 Animelistprovider: NSFW preference updated to: $value');
+
+    // Notify listeners so UI updates
+    notifyListeners();
+
+    // Optionally refresh lists to apply filter
+    await getList(AnimeListStatus.watching);
+    await getList(AnimeListStatus.plan_to_watch);
+    await getList(AnimeListStatus.completed);
+    await getList(AnimeListStatus.on_hold);
+    await getList(AnimeListStatus.dropped);
   }
 
   Future<String?> fetchSynopsis(int animeId) async {
@@ -1046,7 +1066,7 @@ class Animelistprovider extends ChangeNotifier {
         {
           'fields':
               'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,list_status,related_anime{node{alternative_titles}}',
-          'nsfw': 'true',
+          'nsfw': _showNSFW ? 'true' : 'false',
         },
       );
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
+import 'package:mini_mal/providers/settings_provider.dart';
 import 'package:mini_mal/screens/categoryScreens/completedScreen.dart';
 import 'package:mini_mal/screens/categoryScreens/droppedScreen.dart';
 import 'package:mini_mal/screens/categoryScreens/onHoldScreen.dart';
@@ -19,6 +20,7 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider(create: (_) => Animelistprovider()),
+          ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ],
         child: const MyApp(),
       ),
