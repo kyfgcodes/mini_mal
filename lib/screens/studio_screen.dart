@@ -33,6 +33,18 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
   int? _producerId;
   int _totalResults = 0;
 
+  // Category selection
+  String _selectedCategory = 'All';
+  final List<String> _categories = [
+    'All',
+    'TV',
+    'Movie',
+    'OVA',
+    'ONA',
+    'Special',
+    'Music',
+  ];
+
   // Hardcoded studio IDs for problematic studios
   final Map<String, int> _hardcodedStudioIds = {
     'gainax': 6,
@@ -47,6 +59,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     'aic': 48,
     'orange': 1109,
     'bones': 4,
+    'bones film': 3045,
     'kyoto animation': 2,
     'kyoto animation co., ltd.': 2,
     'madhouse': 11,
@@ -56,14 +69,33 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     'ufotable': 43,
     'wit studio': 858,
     'wit': 858,
-    'mappa': 1123,
+    'mappa': 569,
     'a-1 pictures': 56,
     'a1 pictures': 56,
-    'cloverworks': 1993,
-    'cloverworks inc.': 1993,
-    'trigger': 1258,
-    'studio trigger': 1258,
+    'cloverworks': 1835,
+    'cloverworks inc.': 1835,
+    'trigger': 803,
+    'studio trigger': 803,
   };
+
+  // Get filtered anime list based on selected category
+  List<Anime> get _filteredAnimeList {
+    if (_selectedCategory == 'All') {
+      return _animeList;
+    }
+    return _animeList.where((anime) {
+      final mediaType = anime.mediaType ?? '';
+      return mediaType == _selectedCategory;
+    }).toList();
+  }
+
+  // Get count for each category
+  int _getCategoryCount(String category) {
+    if (category == 'All') {
+      return _animeList.length;
+    }
+    return _animeList.where((anime) => anime.mediaType == category).length;
+  }
 
   Color _getListColor(String? status) {
     switch (status) {
@@ -101,6 +133,16 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<List<RelatedAnime>> _fetchRelatedAnime(int animeId) async {
+    try {
+      final provider = Provider.of<Animelistprovider>(context, listen: false);
+      return await provider.fetchRelatedAnimeMAL(animeId);
+    } catch (e) {
+      debugPrint('Error fetching related anime for $animeId: $e');
+      return [];
+    }
   }
 
   Future<void> _fetchStudioId() async {
@@ -359,8 +401,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
             pagination['items'] != null &&
             pagination['items']['total'] != null) {
           final apiTotal = pagination['items']['total'] as int;
-          // Estimate unique count (API total minus duplicates found in this page)
-          // This is an approximation since duplicates could span multiple pages
           newTotalResults = apiTotal - duplicatesSkipped;
           _totalResults = newTotalResults;
         }
@@ -378,7 +418,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
             _isLoadingMore = false;
           });
         } else {
-          // For first page, also check if the API total is reliable, otherwise use actual list length
           if (_totalResults == 0 || _totalResults < newAnimeList.length) {
             _totalResults = newAnimeList.length;
           }
@@ -389,10 +428,8 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           });
         }
 
-        // Update hasMore based on whether we have more pages AND we're still getting unique items
         if (pagination != null) {
           final apiHasMore = pagination['has_next_page'] == true;
-          // If we're not getting any new unique items, stop loading more
           _hasMore = apiHasMore && newAnimeList.isNotEmpty;
         } else {
           _hasMore = false;
@@ -448,11 +485,35 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         lightweightAnime.id,
       );
 
+      final relatedAnime = await _fetchRelatedAnime(lightweightAnime.id);
+
       if (mounted && Navigator.canPop(context)) {
         Navigator.pop(context);
       }
 
       if (!mounted) return;
+
+      final animeToUse = completeAnime ?? lightweightAnime;
+
+      // Create a new anime object with related anime data
+      final animeWithRelated = Anime(
+        id: animeToUse.id,
+        title: animeToUse.title,
+        mainPicture: animeToUse.mainPicture,
+        numEpisodesWatched: animeToUse.numEpisodesWatched,
+        numTotalEpisodes: animeToUse.numTotalEpisodes,
+        currentList: animeToUse.currentList,
+        globalScore: animeToUse.globalScore,
+        mediaType: animeToUse.mediaType,
+        airingStatus: animeToUse.airingStatus,
+        start_date: animeToUse.start_date,
+        end_date: animeToUse.end_date,
+        rank: animeToUse.rank,
+        inList: animeToUse.inList,
+        studio: animeToUse.studio,
+        score: animeToUse.score,
+        relatedAnime: relatedAnime, // Add related anime here
+      );
 
       final episodeLength = await provider.fetchEpisodeLengthJikan(
         lightweightAnime.id,
@@ -465,10 +526,10 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         context,
         MaterialPageRoute(
           builder: (context) => AnimeDetailsScreen(
-            anime: completeAnime ?? lightweightAnime,
+            anime: animeWithRelated,
             episodeLength: episodeLength,
             synopsis: synopsis,
-            animeCategory: lightweightAnime.displayListName,
+            animeCategory: animeWithRelated.displayListName,
           ),
         ),
       );
@@ -477,31 +538,66 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
 
   @override
   Widget build(BuildContext context) {
+    final filteredList = _filteredAnimeList;
+
     return Scaffold(
-      backgroundColor: const Color.fromARGB(255, 2, 2, 2),
+      backgroundColor: const Color.fromARGB(255, 0, 0, 0),
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _totalResults > 0
-                  ? '${widget.studioName} - ($_totalResults)'
-                  : widget.studioName,
-              style: const TextStyle(
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-            // if (_debugInfo != null && !_isLoading)
-            //   Text(
-            //     _debugInfo!,
-            //     style: const TextStyle(
-            //       fontSize: 10,
-            //       fontWeight: FontWeight.normal,
-            //     ),
-            //   ),
-          ],
+        iconTheme: const IconThemeData(
+          color: Colors.white,
         ),
-        backgroundColor: const Color.fromARGB(255, 255, 255, 255),
+        title: Text(
+          _totalResults > 0
+              ? '${widget.studioName} ($_totalResults)'
+              : widget.studioName,
+          style: TextStyle(
+            color: Colors.white,
+            fontStyle: FontStyle.italic,
+            fontSize: MediaQuery.sizeOf(context).width / 18,
+          ),
+        ),
+        backgroundColor: const Color.fromARGB(255, 0, 0, 0),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(45),
+          child: Container(
+            height: 45,
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: _categories.length,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              itemBuilder: (context, index) {
+                final category = _categories[index];
+                final isSelected = _selectedCategory == category;
+                final count = _getCategoryCount(category);
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: FilterChip(
+                    label: Text(
+                      count > 0 ? '$category ($count)' : category,
+                      style: TextStyle(
+                        color: isSelected ? Colors.white : Colors.black87,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                    selected: isSelected,
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedCategory = category;
+                      });
+                    },
+                    backgroundColor: Colors.grey.shade200,
+                    selectedColor: Colors.blueAccent,
+                    checkmarkColor: Colors.white,
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -549,11 +645,13 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
                 ],
               ),
             )
-          : _animeList.isEmpty
-          ? const Center(
+          : filteredList.isEmpty
+          ? Center(
               child: Text(
-                "No anime found",
-                style: TextStyle(color: Colors.white),
+                _selectedCategory == 'All'
+                    ? "No anime found"
+                    : "No ${_selectedCategory} anime found",
+                style: const TextStyle(color: Colors.white),
               ),
             )
           : GridView.builder(
@@ -565,9 +663,9 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 16,
               ),
-              itemCount: _animeList.length + (_isLoadingMore ? 1 : 0),
+              itemCount: filteredList.length + (_isLoadingMore ? 1 : 0),
               itemBuilder: (context, index) {
-                if (index == _animeList.length && _isLoadingMore) {
+                if (index == filteredList.length && _isLoadingMore) {
                   return const Center(
                     child: Padding(
                       padding: EdgeInsets.all(16.0),
@@ -576,7 +674,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
                   );
                 }
 
-                final anime = _animeList[index];
+                final anime = filteredList[index];
 
                 return GestureDetector(
                   onTap: () => _navigateToAnimeDetails(anime),
