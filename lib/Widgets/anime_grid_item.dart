@@ -17,7 +17,7 @@ class AnimeGridItem extends StatelessWidget {
 
     return Center(
       child: SizedBox(
-        width: screenWidth / 1.2,
+        width: screenWidth / 1,
         child: Card(
           elevation: 0,
           margin: EdgeInsets.zero,
@@ -129,7 +129,7 @@ class AnimeGridItem extends StatelessWidget {
                                 fontWeight: FontWeight.bold,
                                 height: 1.15,
                               ),
-                              maxLines: 2,
+                              maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                             ),
 

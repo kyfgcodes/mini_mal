@@ -259,7 +259,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     }
 
     try {
-      // Try different endpoints
       final url = Uri.parse(
         'https://api.jikan.moe/v4/anime?producer=${_producerId}&page=${_currentPage}&limit=25&order_by=start_date&sort=desc',
       );
@@ -278,31 +277,12 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         final List<dynamic> animeData = data['data'] ?? [];
         final pagination = data['pagination'];
 
-        debugPrint('Found ${animeData.length} anime items');
-        setState(() {
-          _debugInfo = 'Found ${animeData.length} anime items';
-        });
+        debugPrint('Found ${animeData.length} anime items in API response');
 
-        if (pagination != null) {
-          _hasMore = pagination['has_next_page'] == true;
-          if (pagination['items'] != null &&
-              pagination['items']['total'] != null) {
-            _totalResults = pagination['items']['total'] as int;
-          }
-        } else {
-          _hasMore = false;
-        }
+        // Track how many duplicates we skip
+        int duplicatesSkipped = 0;
 
-        if (animeData.isEmpty && !isLoadMore) {
-          setState(() {
-            _errorMessage = "No anime found for studio: ${widget.studioName}";
-            _debugInfo = 'No anime data in response';
-            _isLoading = false;
-            _isLoadingMore = false;
-          });
-          return;
-        }
-
+        // Get existing IDs from current list
         final Set<int> existingIds = _animeList.map((a) => a.id).toSet();
         final List<Anime> newAnimeList = [];
 
@@ -310,8 +290,10 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           final node = item as Map<String, dynamic>;
           final animeId = node['mal_id'] as int;
 
+          // Check for duplicate
           if (existingIds.contains(animeId)) {
             debugPrint('Skipping duplicate anime ID: $animeId');
+            duplicatesSkipped++;
             continue;
           }
 
@@ -371,22 +353,52 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           );
         }
 
+        // Update total results by subtracting duplicates
+        int newTotalResults = 0;
+        if (pagination != null &&
+            pagination['items'] != null &&
+            pagination['items']['total'] != null) {
+          final apiTotal = pagination['items']['total'] as int;
+          // Estimate unique count (API total minus duplicates found in this page)
+          // This is an approximation since duplicates could span multiple pages
+          newTotalResults = apiTotal - duplicatesSkipped;
+          _totalResults = newTotalResults;
+        }
+
+        debugPrint(
+          'Added ${newAnimeList.length} new anime (skipped $duplicatesSkipped duplicates)',
+        );
+        debugPrint(
+          'Total results (API): ${pagination?['items']?['total'] ?? 0} -> Unique: $_totalResults',
+        );
+
         if (isLoadMore) {
           setState(() {
             _animeList.addAll(newAnimeList);
             _isLoadingMore = false;
           });
         } else {
+          // For first page, also check if the API total is reliable, otherwise use actual list length
+          if (_totalResults == 0 || _totalResults < newAnimeList.length) {
+            _totalResults = newAnimeList.length;
+          }
           setState(() {
             _animeList = newAnimeList;
             _isLoading = false;
-            _debugInfo = 'Loaded ${_animeList.length} anime';
+            _debugInfo = 'Loaded ${_animeList.length} unique anime';
           });
         }
 
-        debugPrint(
-          'Fetched ${newAnimeList.length} new anime (total: ${_animeList.length})',
-        );
+        // Update hasMore based on whether we have more pages AND we're still getting unique items
+        if (pagination != null) {
+          final apiHasMore = pagination['has_next_page'] == true;
+          // If we're not getting any new unique items, stop loading more
+          _hasMore = apiHasMore && newAnimeList.isNotEmpty;
+        } else {
+          _hasMore = false;
+        }
+
+        debugPrint('Has more: $_hasMore, Total unique: ${_animeList.length}');
       } else {
         debugPrint('HTTP Error: ${response.statusCode} - ${response.body}');
         setState(() {
