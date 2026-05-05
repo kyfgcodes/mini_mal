@@ -283,177 +283,217 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     }
   }
 
+  // lib/screens/studio_anime_screen.dart
+
+  // Replace the existing _fetchStudioAnime method with this:
+
   Future<void> _fetchStudioAnime({bool isLoadMore = false}) async {
     if (_producerId == null) return;
 
-    if (isLoadMore) {
-      setState(() {
-        _isLoadingMore = true;
-      });
-    } else {
-      setState(() {
-        _isLoading = true;
-        _errorMessage = null;
-        _currentPage = 1;
-        _animeList = [];
-        _totalResults = 0;
-      });
-    }
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+      _currentPage = 1;
+      _animeList = [];
+      _totalResults = 0;
+    });
 
     try {
-      final url = Uri.parse(
-        'https://api.jikan.moe/v4/anime?producer=${_producerId}&page=${_currentPage}&limit=25&order_by=start_date&sort=desc',
-      );
+      List<Anime> allAnime = [];
+      int page = 1;
+      bool hasMore = true;
+      bool firstPageLoaded = false;
 
-      debugPrint('Fetching anime from Jikan: $url');
       setState(() {
-        _debugInfo = 'Fetching page $_currentPage...';
+        _debugInfo = 'Fetching page 1...';
       });
 
-      final response = await http.get(url);
+      while (hasMore && page <= 10) {
+        // Limit to 10 pages max (250 anime)
+        final url = Uri.parse(
+          'https://api.jikan.moe/v4/anime?producer=${_producerId}&page=$page&limit=25&order_by=start_date&sort=desc',
+        );
 
-      debugPrint('Anime response status: ${response.statusCode}');
+        debugPrint('Fetching page $page from Jikan: $url');
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final List<dynamic> animeData = data['data'] ?? [];
-        final pagination = data['pagination'];
+        if (!firstPageLoaded) {
+          setState(() {
+            _debugInfo = 'Fetching page $page...';
+          });
+        }
 
-        debugPrint('Found ${animeData.length} anime items in API response');
+        final response = await http.get(url);
 
-        // Track how many duplicates we skip
-        int duplicatesSkipped = 0;
+        if (response.statusCode == 200) {
+          final data = json.decode(response.body);
+          final List<dynamic> animeData = data['data'] ?? [];
+          final pagination = data['pagination'];
 
-        // Get existing IDs from current list
-        final Set<int> existingIds = _animeList.map((a) => a.id).toSet();
-        final List<Anime> newAnimeList = [];
-
-        for (final item in animeData) {
-          final node = item as Map<String, dynamic>;
-          final animeId = node['mal_id'] as int;
-
-          // Check for duplicate
-          if (existingIds.contains(animeId)) {
-            debugPrint('Skipping duplicate anime ID: $animeId');
-            duplicatesSkipped++;
-            continue;
+          if (animeData.isEmpty) {
+            hasMore = false;
+            break;
           }
 
-          existingIds.add(animeId);
-
-          // Get the main studio name
-          final producers = node['producers'] as List<dynamic>?;
-          String? mainStudio;
-          if (producers != null && producers.isNotEmpty) {
-            mainStudio = producers[0]['name'] as String?;
+          // Check if there are more pages
+          if (pagination != null) {
+            hasMore = pagination['has_next_page'] == true;
+          } else {
+            hasMore = false;
           }
 
-          // Get title (prefer English title)
-          String title =
-              node['title_english'] ?? node['title'] ?? 'Unknown Title';
+          final Set<int> existingIds = allAnime.map((a) => a.id).toSet();
+          int duplicatesSkipped = 0;
+          final List<Anime> newAnimeList = [];
 
-          // Check if anime is in user's list
-          final provider = Provider.of<Animelistprovider>(
-            context,
-            listen: false,
-          );
-          final existingAnime = provider.getAnimeById(animeId);
+          for (final item in animeData) {
+            final node = item as Map<String, dynamic>;
+            final animeId = node['mal_id'] as int;
 
-          // Safely get image URL
-          Map<String, dynamic> mainPicture = {};
-          final images = node['images'] as Map<String, dynamic>?;
-          if (images != null) {
-            final jpg = images['jpg'] as Map<String, dynamic>?;
-            if (jpg != null) {
-              mainPicture = {
-                'large': jpg['large_image_url'] ?? '',
-                'medium': jpg['large_image_url'] ?? '',
-              };
+            // Check for duplicate
+            if (existingIds.contains(animeId)) {
+              duplicatesSkipped++;
+              continue;
             }
+
+            existingIds.add(animeId);
+
+            // Get the main studio name
+            final producers = node['producers'] as List<dynamic>?;
+            String? mainStudio;
+            if (producers != null && producers.isNotEmpty) {
+              mainStudio = producers[0]['name'] as String?;
+            }
+
+            // Get title (prefer English title)
+            String title =
+                node['title_english'] ?? node['title'] ?? 'Unknown Title';
+
+            // Check if anime is in user's list
+            final provider = Provider.of<Animelistprovider>(
+              context,
+              listen: false,
+            );
+            final existingAnime = provider.getAnimeById(animeId);
+
+            // Safely get image URL
+            Map<String, dynamic> mainPicture = {};
+            final images = node['images'] as Map<String, dynamic>?;
+            if (images != null) {
+              final jpg = images['jpg'] as Map<String, dynamic>?;
+              if (jpg != null) {
+                mainPicture = {
+                  'large': jpg['large_image_url'] ?? '',
+                  'medium': jpg['large_image_url'] ?? '',
+                };
+              }
+            }
+
+            // Create lightweight anime object
+            newAnimeList.add(
+              Anime(
+                id: animeId,
+                title: title,
+                mainPicture: mainPicture,
+                numEpisodesWatched: existingAnime?.numEpisodesWatched ?? 0,
+                numTotalEpisodes: node['episodes'] as int?,
+                currentList: existingAnime?.currentList,
+                globalScore: node['score'] != null
+                    ? (node['score'] as num).toDouble()
+                    : null,
+                mediaType: node['type'] as String?,
+                airingStatus: null,
+                start_date: null,
+                end_date: null,
+                rank: node['rank'] as int?,
+                inList: existingAnime != null,
+                studio: mainStudio ?? widget.studioName,
+              ),
+            );
           }
 
-          // Create lightweight anime object
-          newAnimeList.add(
-            Anime(
-              id: animeId,
-              title: title,
-              mainPicture: mainPicture,
-              numEpisodesWatched: existingAnime?.numEpisodesWatched ?? 0,
-              numTotalEpisodes: node['episodes'] as int?,
-              currentList: existingAnime?.currentList,
-              globalScore: node['score'] != null
-                  ? (node['score'] as num).toDouble()
-                  : null,
-              mediaType: node['type'] as String?,
-              airingStatus: null,
-              start_date: null,
-              end_date: null,
-              rank: node['rank'] as int?,
-              inList: existingAnime != null,
-              studio: mainStudio ?? widget.studioName,
-            ),
-          );
-        }
+          allAnime.addAll(newAnimeList);
 
-        // Update total results by subtracting duplicates
-        int newTotalResults = 0;
-        if (pagination != null &&
-            pagination['items'] != null &&
-            pagination['items']['total'] != null) {
-          final apiTotal = pagination['items']['total'] as int;
-          newTotalResults = apiTotal - duplicatesSkipped;
-          _totalResults = newTotalResults;
-        }
+          // AFTER FIRST PAGE: Update UI immediately with current results
+          if (!firstPageLoaded) {
+            firstPageLoaded = true;
 
-        debugPrint(
-          'Added ${newAnimeList.length} new anime (skipped $duplicatesSkipped duplicates)',
-        );
-        debugPrint(
-          'Total results (API): ${pagination?['items']?['total'] ?? 0} -> Unique: $_totalResults',
-        );
+            // Update total results estimate
+            if (pagination != null &&
+                pagination['items'] != null &&
+                pagination['items']['total'] != null) {
+              _totalResults = pagination['items']['total'] as int;
+            } else {
+              _totalResults = allAnime.length;
+            }
 
-        if (isLoadMore) {
-          setState(() {
-            _animeList.addAll(newAnimeList);
-            _isLoadingMore = false;
-          });
-        } else {
-          if (_totalResults == 0 || _totalResults < newAnimeList.length) {
-            _totalResults = newAnimeList.length;
+            // Display first page immediately
+            setState(() {
+              _animeList = List.from(allAnime);
+              _isLoading = false; // Hide main loading indicator
+              _debugInfo = hasMore
+                  ? 'Loading more pages...'
+                  : 'Loaded ${allAnime.length} anime';
+            });
+
+            // If there are more pages, show a snackbar or indicator
+            if (hasMore && mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Loaded page 1. Loading remaining pages...'),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            }
+          } else {
+            // FOR SUBSEQUENT PAGES: Update UI with new results (incremental update)
+            setState(() {
+              _animeList = List.from(allAnime);
+              _totalResults = allAnime.length;
+              _debugInfo = 'Loaded page $page... (${allAnime.length} total)';
+            });
+
+            debugPrint(
+              'Page $page: Added ${newAnimeList.length} new anime (total: ${allAnime.length})',
+            );
           }
-          setState(() {
-            _animeList = newAnimeList;
-            _isLoading = false;
-            _debugInfo = 'Loaded ${_animeList.length} unique anime';
-          });
-        }
 
-        if (pagination != null) {
-          final apiHasMore = pagination['has_next_page'] == true;
-          _hasMore = apiHasMore && newAnimeList.isNotEmpty;
+          page++;
+
+          // Add a small delay to avoid rate limiting, but only if there are more pages
+          if (hasMore) {
+            await Future.delayed(const Duration(milliseconds: 150));
+          }
         } else {
-          _hasMore = false;
+          debugPrint('HTTP Error: ${response.statusCode} - ${response.body}');
+          hasMore = false;
         }
-
-        debugPrint('Has more: $_hasMore, Total unique: ${_animeList.length}');
-      } else {
-        debugPrint('HTTP Error: ${response.statusCode} - ${response.body}');
-        setState(() {
-          _errorMessage = "Failed to fetch anime. HTTP ${response.statusCode}";
-          _debugInfo =
-              'HTTP ${response.statusCode}: ${response.body.substring(0, 200)}';
-          _isLoading = false;
-          _isLoadingMore = false;
-        });
       }
+
+      // Final update
+      _totalResults = allAnime.length;
+
+      if (mounted) {
+        setState(() {
+          _animeList = allAnime;
+          _hasMore = false;
+          _debugInfo = 'Loaded ${_animeList.length} anime';
+        });
+
+        // Show completion message
+      }
+
+      debugPrint(
+        'Finished fetching all pages. Total unique anime: ${_animeList.length}',
+      );
     } catch (e) {
       debugPrint('Error: $e');
-      setState(() {
-        _errorMessage = "Error: ${e.toString()}";
-        _debugInfo = 'Exception: $e';
-        _isLoading = false;
-        _isLoadingMore = false;
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = "Error: ${e.toString()}";
+          _debugInfo = 'Exception: $e';
+          _isLoading = false;
+        });
+      }
     }
   }
 
