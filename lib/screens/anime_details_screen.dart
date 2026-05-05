@@ -702,7 +702,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                 // Replace the existing title Padding with this:
                 // Replace the existing title Padding with this:
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 12, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(6, 12, 16, 8),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
