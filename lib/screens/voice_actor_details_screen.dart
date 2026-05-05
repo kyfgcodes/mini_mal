@@ -247,7 +247,7 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
     return CustomScrollView(
       controller: _scrollController,
       slivers: [
-        // Voice Actor Header
+        // Voice Actor Header with About section
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.all(12.0),
@@ -255,8 +255,10 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
               width: double.infinity,
               color: const Color.fromARGB(255, 2, 2, 2),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 20),
+                  // Voice Actor Image
                   Align(
                     alignment: Alignment.centerLeft,
                     child: ClipRRect(
@@ -291,17 +293,37 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      _voiceActorInfo?.name ?? widget.voiceActorName,
-                      style: const TextStyle(
-                        fontSize: 24,
+                  // Voice Actor Name
+                  Text(
+                    _voiceActorInfo?.name ?? widget.voiceActorName,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // About Section
+                  if (_voiceActorInfo?.about != null &&
+                      _voiceActorInfo!.about!.isNotEmpty) ...[
+                    const Text(
+                      "About",
+                      style: TextStyle(
+                        fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _voiceActorInfo!.about!,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.white70,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                 ],
               ),
@@ -325,7 +347,7 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  "(${_animeMap.length})", // Show unique count
+                  "(${_animeMap.length})",
                   style: const TextStyle(
                     fontSize: 16,
                     color: Colors.grey,

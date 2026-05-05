@@ -208,34 +208,41 @@ class JikanService {
   //     rethrow;
   //   }
   // }
-  Future<VoiceActorBasicInfo> fetchVoiceActorBasicInfo(
-    String voiceActorName,
-  ) async {
-    debugPrint('Searching for voice actor: $voiceActorName');
+  // In your jikan_service.dart, update the fetchVoiceActorBasicInfo method:
 
-    final searchUrl = Uri.parse(
-      '$_baseUrl/people?q=${Uri.encodeComponent(voiceActorName)}&limit=1',
+  Future<VoiceActorBasicInfo> fetchVoiceActorBasicInfo(String name) async {
+    final encodedName = Uri.encodeComponent(name);
+    final response = await http.get(
+      Uri.parse('https://api.jikan.moe/v4/people?q=$encodedName&limit=1'),
     );
-    final searchResponse = await http.get(searchUrl);
 
-    if (searchResponse.statusCode != 200) {
-      throw Exception('Failed to find voice actor');
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load voice actor info');
     }
 
-    final searchData = jsonDecode(searchResponse.body) as Map<String, dynamic>;
-    final people = searchData['data'] as List<dynamic>? ?? [];
+    final data = json.decode(response.body);
+    final people = data['data'] as List<dynamic>;
 
     if (people.isEmpty) {
-      throw Exception('Voice actor "$voiceActorName" not found');
+      throw Exception('Voice actor not found');
     }
 
-    final person = people[0] as Map<String, dynamic>;
+    final person = people[0];
 
-    return VoiceActorBasicInfo(
-      id: person['mal_id'] as int,
-      name: person['name'] as String,
-      imageUrl: person['images']?['jpg']?['image_url'] as String?,
+    // Now fetch full details including about section
+    final personId = person['mal_id'] as int;
+    final detailResponse = await http.get(
+      Uri.parse('https://api.jikan.moe/v4/people/$personId'),
     );
+
+    if (detailResponse.statusCode != 200) {
+      throw Exception('Failed to load voice actor details');
+    }
+
+    final detailData = json.decode(detailResponse.body);
+    final detailPerson = detailData['data'] as Map<String, dynamic>;
+
+    return VoiceActorBasicInfo.fromJson(detailPerson);
   }
 
   // Fetch paginated anime for a voice actor by ID
