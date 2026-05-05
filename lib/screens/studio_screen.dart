@@ -541,15 +541,13 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     final filteredList = _filteredAnimeList;
 
     return Scaffold(
-      backgroundColor: const Color.fromARGB(255, 0, 0, 0),
+      backgroundColor: const Color(0xFF0D1117),
       appBar: AppBar(
         iconTheme: const IconThemeData(
           color: Colors.white,
         ),
         title: Text(
-          _totalResults > 0
-              ? '${widget.studioName} ($_totalResults)'
-              : widget.studioName,
+          _totalResults > 0 ? widget.studioName : widget.studioName,
           style: TextStyle(
             color: Colors.white,
             fontStyle: FontStyle.italic,
@@ -681,7 +679,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
                   child: Card(
                     elevation: 4,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(13),
                     ),
                     clipBehavior: Clip.hardEdge,
                     child: Column(

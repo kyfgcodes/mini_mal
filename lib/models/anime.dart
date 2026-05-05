@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 class Anime {
   Anime({
     required this.id,
+    this.originalTitle,
+    this.japaneseTitle,
     required this.title,
     required this.mainPicture,
     this.numEpisodesWatched,
@@ -38,6 +40,8 @@ class Anime {
 
   final int id;
   final int? score;
+  final String? originalTitle;
+  final String? japaneseTitle;
   final String title;
   final String? currentList;
   final Map<String, dynamic> mainPicture;

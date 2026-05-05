@@ -121,15 +121,17 @@ class Animelistprovider extends ChangeNotifier {
           final endDate = node['end_date'] as String?;
           final genresList = node['genres'] as List? ?? [];
 
-          String displayTitle = node['title'] as String? ?? 'Unknown';
+          final originalTitle = node['title'] as String?;
 
-          final altTitles = node['alternative_titles'] as Map<String, dynamic>?;
-          if (altTitles != null) {
-            final enTitle = altTitles['en'] as String?;
-            if (enTitle != null && enTitle.isNotEmpty) {
-              displayTitle = enTitle;
-            }
-          }
+          // For English title, check alternative_titles['en']
+          final alt = node['alternative_titles'] as Map<String, dynamic>?;
+          final englishTitle = alt != null ? alt['en'] as String? : null;
+
+          // Use English title if available, otherwise use original
+          String displayTitle =
+              (englishTitle != null && englishTitle.isNotEmpty)
+              ? englishTitle
+              : (originalTitle ?? 'Unknown Title');
 
           final studios = node['studios'] as List<dynamic>?;
           final mainStudio = studios != null && studios.isNotEmpty
@@ -140,6 +142,7 @@ class Animelistprovider extends ChangeNotifier {
             Anime(
               id: node['id'] as int,
               title: displayTitle,
+              originalTitle: originalTitle,
               mainPicture: node['main_picture'] as Map<String, dynamic>,
               numEpisodesWatched: listStatus?['num_episodes_watched'] as int?,
               numTotalEpisodes: node['num_episodes'] as int?,

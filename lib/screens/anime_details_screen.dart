@@ -174,6 +174,41 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     });
   }
 
+  void _showRomajiTitleDialog(String romajiTitle) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Romaji Title'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              romajiTitle,
+              style: const TextStyle(fontSize: 16),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: romajiTitle));
+                Navigator.pop(context);
+                _showCopyConfirmation();
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('Copy to Clipboard'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<bool> _checkStudioHasAnime() async {
     final String studioName = widget.anime.studio ?? '';
     if (studioName.isEmpty) return false;
@@ -663,23 +698,61 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Title
+                // Title with copy on tap and long-press to show Romaji title
+                // Replace the existing title Padding with this:
+                // Replace the existing title Padding with this:
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: GestureDetector(
-                    onTap: () {
-                      Clipboard.setData(
-                        ClipboardData(text: displayAnime.title),
-                      );
-                      _showCopyConfirmation();
-                    },
-                    child: Text(
-                      displayAnime.title,
-                      style: TextStyle(
-                        fontSize: MediaQuery.sizeOf(context).width / 18,
-                        fontStyle: FontStyle.italic,
+                  padding: const EdgeInsets.fromLTRB(8, 12, 16, 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Flexible(
+                        child: GestureDetector(
+                          onTap: () {
+                            Clipboard.setData(
+                              ClipboardData(text: displayAnime.title),
+                            );
+                            _showCopyConfirmation();
+                          },
+                          child: Text(
+                            displayAnime.title,
+                            style: TextStyle(
+                              fontSize: MediaQuery.sizeOf(context).width / 18,
+                              fontStyle: FontStyle.italic,
+                              shadows: const [
+                                Shadow(
+                                  color: Colors.black12,
+                                  blurRadius: 2,
+                                  offset: Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        onTap: () {
+                          final originalTitle = displayAnime.originalTitle;
+                          if (originalTitle != null &&
+                              originalTitle.isNotEmpty) {
+                            _showRomajiTitleDialog(originalTitle);
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('No Romaji title available'),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                        child: Icon(
+                          Icons.arrow_drop_down_rounded,
+                          size: MediaQuery.sizeOf(context).width / 11,
+                          color: const Color.fromARGB(255, 0, 0, 0),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
 
