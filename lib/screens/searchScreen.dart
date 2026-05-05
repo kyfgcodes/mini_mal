@@ -23,6 +23,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
   bool _isLoading = false;
   String? _errorMessage;
   bool _isRankSearch = false;
+  bool _isDisposed = false;
 
   Color _getListColor(String? status) {
     switch (status) {
@@ -44,18 +45,18 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
   @override
   void initState() {
     super.initState();
-    // Listen for provider changes (like NSFW toggle)
+    _isDisposed = false;
+    // Use a timer to add the listener after the frame is complete
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<Animelistprovider>(
-        context,
-        listen: false,
-      ).addListener(_onProviderChanged);
+      if (!_isDisposed && mounted) {
+        final provider = Provider.of<Animelistprovider>(context, listen: false);
+        provider.addListener(_onProviderChanged);
+      }
     });
   }
 
   void _onProviderChanged() {
-    // Force rebuild when provider changes (like NSFW toggle)
-    if (mounted) {
+    if (!_isDisposed && mounted) {
       setState(() {});
     }
   }
@@ -935,11 +936,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
 
   @override
   void dispose() {
-    // Remove the listener when disposing
-    Provider.of<Animelistprovider>(
-      context,
-      listen: false,
-    ).removeListener(_onProviderChanged);
+    _isDisposed = true;
     _controller.dispose();
     super.dispose();
   }

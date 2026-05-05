@@ -10,7 +10,9 @@ import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/providers/page_storage_bucket.dart';
 import 'package:mini_mal/screens/anime_details_screen.dart';
 import 'package:mini_mal/screens/searchScreen.dart';
+import 'package:mini_mal/screens/seasonalScreen.dart';
 import 'package:mini_mal/screens/settingsScreen.dart';
+// Add this import
 import 'package:mini_mal/services/sub_dub_service.dart';
 import 'package:mini_mal/utils/navigation_mixin.dart';
 import 'package:provider/provider.dart';
@@ -400,6 +402,21 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                 ),
               ),
               onTap: () {},
+            ),
+            // NEW: Seasonal List Tile
+            ListTile(
+              leading: const Icon(Icons.calendar_today, color: Colors.white),
+              title: const Text(
+                "Seasonal",
+                style: TextStyle(color: Colors.white),
+              ),
+              onTap: () {
+                Navigator.pop(context); // Close drawer
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (ctx) => const SeasonalScreen()),
+                );
+              },
             ),
             ListTile(
               leading: const Icon(Icons.search, color: Colors.white),

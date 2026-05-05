@@ -75,17 +75,18 @@ class Anime {
 
   // Helper method to get genre names as strings
   List<String> get genreNames {
-    return genres
-        .map((genre) {
-          if (genre is Map<String, dynamic>) {
-            return genre['name'] as String? ?? '';
-          } else if (genre is String) {
-            return genre;
-          }
-          return '';
-        })
-        .where((name) => name.isNotEmpty)
-        .toList();
+    final List<String> names = [];
+    for (final genre in genres) {
+      if (genre is Map<String, dynamic>) {
+        final name = genre['name'] as String?;
+        if (name != null && name.isNotEmpty) {
+          names.add(name);
+        }
+      } else if (genre is String) {
+        names.add(genre);
+      }
+    }
+    return names;
   }
 
   String get displayListName {

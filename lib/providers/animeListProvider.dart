@@ -1144,14 +1144,16 @@ class Animelistprovider extends ChangeNotifier {
       final airingStatus = data['status'] as String?;
       final rank = data['rank'] as int?;
 
-      String displayTitle = data['title'] as String? ?? 'Unknown Title';
-      final altTitles = data['alternative_titles'] as Map<String, dynamic>?;
-      if (altTitles != null) {
-        final enTitle = altTitles['en'] as String?;
-        if (enTitle != null && enTitle.isNotEmpty) {
-          displayTitle = enTitle;
-        }
-      }
+      final originalTitle = data['title'] as String?;
+
+      // For English title, check alternative_titles['en']
+      final alt = data['alternative_titles'] as Map<String, dynamic>?;
+      final englishTitle = alt != null ? alt['en'] as String? : null;
+
+      // Use English title if available, otherwise use original
+      String displayTitle = (englishTitle != null && englishTitle.isNotEmpty)
+          ? englishTitle
+          : (originalTitle ?? 'Unknown Title');
 
       final studios = data['studios'] as List<dynamic>?;
       final mainStudio = studios != null && studios.isNotEmpty
@@ -1163,6 +1165,7 @@ class Animelistprovider extends ChangeNotifier {
       final anime = Anime(
         id: data['id'] as int,
         title: displayTitle,
+        originalTitle: originalTitle,
         mainPicture: data['main_picture'] as Map<String, dynamic>? ?? {},
         numEpisodesWatched: numEpisodesWatched ?? 0,
         numTotalEpisodes: data['num_episodes'] as int?,
