@@ -846,24 +846,198 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              // lib/screens/anime_details_screen.dart
+
+                              // Find the section that contains the "Add to List" button and the area below it.
+                              // Replace that entire section (from the if/else for the button down to the Score display) with this:
+                              // lib/screens/anime_details_screen.dart
+
+                              // Find the section that contains the "Add to List" button and the area below it.
+                              // Replace that entire section (from the if/else for the button down to the Score display) with this:
                               if (displayAnime.inList)
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.blue,
-                                    elevation: 5,
-                                  ),
-                                  onPressed: () => _showAddToListMenu(
-                                    displayAnime.numEpisodesWatched ?? 0,
-                                  ),
-                                  child: Text(
-                                    displayAnime.displayListName,
-                                    style: TextStyle(
-                                      color: Colors.black,
-                                      fontSize:
-                                          MediaQuery.sizeOf(context).width / 22,
-                                      fontWeight: FontWeight.bold,
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.blue,
+                                        elevation: 5,
+                                      ),
+                                      onPressed: () => _showAddToListMenu(
+                                        displayAnime.numEpisodesWatched ?? 0,
+                                      ),
+                                      child: Text(
+                                        displayAnime.displayListName,
+                                        style: TextStyle(
+                                          color: Colors.black,
+                                          fontSize:
+                                              MediaQuery.sizeOf(context).width /
+                                              22,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                    const SizedBox(height: 5),
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            SizedBox(
+                                              width: 70,
+                                              child: TextField(
+                                                keyboardType:
+                                                    TextInputType.number,
+                                                controller: controller,
+                                                style: const TextStyle(
+                                                  fontSize: 20,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                                decoration: InputDecoration(
+                                                  hintText:
+                                                      currentWatchedEpisode
+                                                          .toString(),
+                                                  contentPadding:
+                                                      const EdgeInsets.symmetric(
+                                                        vertical: 5,
+                                                      ),
+                                                ),
+                                                onSubmitted: (value) {
+                                                  final ep = int.tryParse(
+                                                    value,
+                                                  );
+                                                  if (ep != null) {
+                                                    setState(
+                                                      () =>
+                                                          currentWatchedEpisode =
+                                                              ep,
+                                                    );
+                                                    _incrementEpisodeAndPop(ep);
+                                                  }
+                                                  controller.clear();
+                                                },
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              "/ ${displayAnime.numTotalEpisodes == null || displayAnime.numTotalEpisodes == 0 ? "?" : displayAnime.numTotalEpisodes}",
+                                              style: const TextStyle(
+                                                fontSize: 20,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.black87,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 5),
+                                        Row(
+                                          children: [
+                                            SizedBox(
+                                              width: 70,
+                                              height: 45,
+                                              child: GestureDetector(
+                                                onTapDown: (_) =>
+                                                    timer = Timer.periodic(
+                                                      const Duration(
+                                                        milliseconds: 200,
+                                                      ),
+                                                      (t) => setState(() {
+                                                        if (currentWatchedEpisode >
+                                                            0)
+                                                          currentWatchedEpisode--;
+                                                      }),
+                                                    ),
+                                                onTapUp: (_) {
+                                                  setState(() {
+                                                    currentWatchedEpisode =
+                                                        (currentWatchedEpisode -
+                                                                1)
+                                                            .clamp(0, 999);
+                                                  });
+                                                  _incrementEpisodeAndPop(
+                                                    currentWatchedEpisode,
+                                                  );
+                                                  timer.cancel();
+                                                },
+                                                onTapCancel: () =>
+                                                    timer.cancel(),
+                                                child: Container(
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.blue,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          10,
+                                                        ),
+                                                  ),
+                                                  child: const Center(
+                                                    child: Text(
+                                                      '-1',
+                                                      style: TextStyle(
+                                                        fontSize: 18,
+                                                        color: Colors.black,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 15),
+                                            SizedBox(
+                                              width: 70,
+                                              height: 45,
+                                              child: GestureDetector(
+                                                onTapDown: (_) =>
+                                                    timer = Timer.periodic(
+                                                      const Duration(
+                                                        milliseconds: 200,
+                                                      ),
+                                                      (t) => setState(
+                                                        () =>
+                                                            currentWatchedEpisode++,
+                                                      ),
+                                                    ),
+                                                onTapUp: (_) {
+                                                  setState(
+                                                    () =>
+                                                        currentWatchedEpisode++,
+                                                  );
+                                                  _incrementEpisodeAndPop(
+                                                    currentWatchedEpisode,
+                                                  );
+                                                  timer.cancel();
+                                                },
+                                                onTapCancel: () =>
+                                                    timer.cancel(),
+                                                child: Container(
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.blue,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          10,
+                                                        ),
+                                                  ),
+                                                  child: const Center(
+                                                    child: Text(
+                                                      '+1',
+                                                      style: TextStyle(
+                                                        fontSize: 18,
+                                                        color: Colors.black,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 )
                               else
                                 ElevatedButton.icon(
@@ -871,152 +1045,43 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   label: const Text('Add to List'),
                                   onPressed: () => _showAddToListMenu(0),
                                 ),
-                              const SizedBox(height: 5),
-                              if (displayAnime.inList)
+
+                              const SizedBox(height: 10),
+
+                              // Episode count for shows not in list (placed just above Score)
+                              if (!displayAnime.inList)
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
                                       children: [
-                                        SizedBox(
-                                          width: 70,
-                                          child: TextField(
-                                            keyboardType: TextInputType.number,
-                                            controller: controller,
-                                            style: const TextStyle(
-                                              fontSize: 20,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                            decoration: InputDecoration(
-                                              hintText: currentWatchedEpisode
-                                                  .toString(),
-                                              contentPadding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 5,
-                                                  ),
-                                            ),
-                                            onSubmitted: (value) {
-                                              final ep = int.tryParse(value);
-                                              if (ep != null) {
-                                                setState(
-                                                  () => currentWatchedEpisode =
-                                                      ep,
-                                                );
-                                                _incrementEpisodeAndPop(ep);
-                                              }
-                                              controller.clear();
-                                            },
+                                        const Text(
+                                          "Episodes: ",
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w500,
                                           ),
                                         ),
-                                        const SizedBox(width: 4),
                                         Text(
-                                          "/ ${displayAnime.numTotalEpisodes == null || displayAnime.numTotalEpisodes == 0 ? "?" : displayAnime.numTotalEpisodes}",
+                                          displayAnime.numTotalEpisodes !=
+                                                      null &&
+                                                  displayAnime
+                                                          .numTotalEpisodes! >
+                                                      0
+                                              ? displayAnime.numTotalEpisodes
+                                                    .toString()
+                                              : "?",
                                           style: const TextStyle(
-                                            fontSize: 20,
+                                            fontSize: 16,
                                             fontWeight: FontWeight.bold,
-                                            color: Colors.black87,
                                           ),
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 5),
-                                    Row(
-                                      children: [
-                                        SizedBox(
-                                          width: 70,
-                                          height: 45,
-                                          child: GestureDetector(
-                                            onTapDown: (_) =>
-                                                timer = Timer.periodic(
-                                                  const Duration(
-                                                    milliseconds: 200,
-                                                  ),
-                                                  (t) => setState(() {
-                                                    if (currentWatchedEpisode >
-                                                        0)
-                                                      currentWatchedEpisode--;
-                                                  }),
-                                                ),
-                                            onTapUp: (_) {
-                                              setState(
-                                                () => currentWatchedEpisode =
-                                                    (currentWatchedEpisode - 1)
-                                                        .clamp(0, 999),
-                                              );
-                                              _incrementEpisodeAndPop(
-                                                currentWatchedEpisode,
-                                              );
-                                              timer.cancel();
-                                            },
-                                            onTapCancel: () => timer.cancel(),
-                                            child: Container(
-                                              decoration: BoxDecoration(
-                                                color: Colors.blue,
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                              ),
-                                              child: const Center(
-                                                child: Text(
-                                                  '-1',
-                                                  style: TextStyle(
-                                                    fontSize: 18,
-                                                    color: Colors.black,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 15),
-                                        SizedBox(
-                                          width: 70,
-                                          height: 45,
-                                          child: GestureDetector(
-                                            onTapDown: (_) =>
-                                                timer = Timer.periodic(
-                                                  const Duration(
-                                                    milliseconds: 200,
-                                                  ),
-                                                  (t) => setState(
-                                                    () =>
-                                                        currentWatchedEpisode++,
-                                                  ),
-                                                ),
-                                            onTapUp: (_) {
-                                              setState(
-                                                () => currentWatchedEpisode++,
-                                              );
-                                              _incrementEpisodeAndPop(
-                                                currentWatchedEpisode,
-                                              );
-                                              timer.cancel();
-                                            },
-                                            onTapCancel: () => timer.cancel(),
-                                            child: Container(
-                                              decoration: BoxDecoration(
-                                                color: Colors.blue,
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                              ),
-                                              child: const Center(
-                                                child: Text(
-                                                  '+1',
-                                                  style: TextStyle(
-                                                    fontSize: 18,
-                                                    color: Colors.black,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                    const SizedBox(height: 2),
                                   ],
                                 ),
-                              const SizedBox(height: 10),
+
                               Text(
                                 displayAnime.globalScore != null
                                     ? "Score: ${displayAnime.globalScore}"
