@@ -819,106 +819,163 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                     );
                                   });
                                 },
-                                child: Card(
-                                  elevation: 4,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
+                                child: InkWell(
+                                  onTap: () async {
+                                    await navigateOnce(() async {
+                                      final provider =
+                                          Provider.of<Animelistprovider>(
+                                            context,
+                                            listen: false,
+                                          );
+
+                                      final episodeLength = await provider
+                                          .fetchEpisodeLengthJikan(anime.id);
+                                      final synopsis =
+                                          await provider.fetchSynopsis(
+                                            anime.id,
+                                          ) ??
+                                          'No synopsis available';
+
+                                      if (!context.mounted) return;
+
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              AnimeDetailsScreen(
+                                                anime: anime,
+                                                episodeLength: episodeLength,
+                                                synopsis: synopsis,
+                                                animeCategory:
+                                                    anime.displayListName,
+                                              ),
+                                        ),
+                                      );
+                                    });
+                                  },
+                                  borderRadius: BorderRadius.circular(12),
+                                  splashColor: const Color.fromARGB(
+                                    255,
+                                    49,
+                                    158,
+                                    248,
                                   ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      // Image takes most of the space
-                                      Expanded(
-                                        child:
-                                            anime.mainPicture.isNotEmpty &&
-                                                anime.mainPicture['medium'] !=
-                                                    null
-                                            ? Image.network(
-                                                anime.mainPicture['medium']
-                                                    as String,
-                                                fit: BoxFit.cover,
-                                                errorBuilder:
-                                                    (
+                                  highlightColor: Colors.white.withValues(
+                                    alpha: 0.1,
+                                  ),
+                                  child: Card(
+                                    elevation: 4,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        // Image takes most of the space
+                                        Expanded(
+                                          child:
+                                              anime.mainPicture.isNotEmpty &&
+                                                  anime.mainPicture['medium'] !=
+                                                      null
+                                              ? Image.network(
+                                                  anime.mainPicture['medium']
+                                                      as String,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder:
+                                                      (
+                                                        context,
+                                                        error,
+                                                        stackTrace,
+                                                      ) => const Icon(
+                                                        Icons.broken_image,
+                                                        size: 60,
+                                                        color: Colors.grey,
+                                                      ),
+                                                )
+                                              : const Icon(
+                                                  Icons.image_not_supported,
+                                                  size: 60,
+                                                  color: Colors.grey,
+                                                ),
+                                        ),
+
+                                        // Title below the image
+                                        Padding(
+                                          padding: const EdgeInsets.all(8.0),
+                                          child: Text(
+                                            anime.title,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize:
+                                                  MediaQuery.sizeOf(
+                                                    context,
+                                                  ).width /
+                                                  27,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+
+                                        // Show rank if available
+                                        if (anime.rank != null)
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                            ),
+                                            child: Text(
+                                              "Rank: #${anime.rank}",
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                fontSize:
+                                                    MediaQuery.sizeOf(
                                                       context,
-                                                      error,
-                                                      stackTrace,
-                                                    ) => const Icon(
-                                                      Icons.broken_image,
-                                                      size: 60,
-                                                      color: Colors.grey,
-                                                    ),
-                                              )
-                                            : const Icon(
-                                                Icons.image_not_supported,
-                                                size: 60,
+                                                    ).width /
+                                                    30,
                                                 color: Colors.grey,
                                               ),
-                                      ),
-
-                                      // Title below the image
-                                      Padding(
-                                        padding: const EdgeInsets.all(8.0),
-                                        child: Text(
-                                          anime.title,
-                                          textAlign: TextAlign.center,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-
-                                      // Show rank if available
-                                      if (anime.rank != null)
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                          ),
-                                          child: Text(
-                                            "Rank: #${anime.rank}",
-                                            textAlign: TextAlign.center,
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              color: Colors.grey,
                                             ),
                                           ),
-                                        ),
 
-                                      // Optional: small badge if in user's list
-                                      if (anime.inList)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: 6,
-                                          ),
-                                          child: Center(
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 10,
-                                                    vertical: 4,
+                                        // Optional: small badge if in user's list
+                                        if (anime.inList)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              bottom: 6,
+                                            ),
+                                            child: Center(
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 4,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: _getListColor(
+                                                    anime.currentList,
                                                   ),
-                                              decoration: BoxDecoration(
-                                                color: _getListColor(
-                                                  anime.currentList,
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
                                                 ),
-                                                borderRadius:
-                                                    BorderRadius.circular(12),
-                                              ),
-                                              child: Text(
-                                                anime.displayListName,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 12,
+                                                child: Text(
+                                                  anime.displayListName,
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize:
+                                                        MediaQuery.sizeOf(
+                                                          context,
+                                                        ).width /
+                                                        30,
+                                                  ),
                                                 ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               );
