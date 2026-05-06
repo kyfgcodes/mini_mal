@@ -748,23 +748,38 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
 
                       return GestureDetector(
                         onTap: () => _navigateToAnimeDetails(anime),
-                        child: Card(
-                          elevation: 4,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          clipBehavior: Clip.hardEdge,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                child:
-                                    anime.mainPicture != null &&
-                                        anime.mainPicture!['large'] != null
-                                    ? Image.network(
-                                        anime.mainPicture!['large'] as String,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => Container(
+                        child: InkWell(
+                          onTap: () => _navigateToAnimeDetails(anime),
+                          borderRadius: BorderRadius.circular(12),
+                          splashColor: const Color.fromARGB(255, 49, 158, 248),
+                          highlightColor: Colors.white.withValues(alpha: 0.1),
+                          child: Card(
+                            elevation: 4,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            clipBehavior: Clip.hardEdge,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  child:
+                                      anime.mainPicture != null &&
+                                          anime.mainPicture!['large'] != null
+                                      ? Image.network(
+                                          anime.mainPicture!['large'] as String,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              Container(
+                                                color: Colors.grey[800],
+                                                child: const Icon(
+                                                  Icons.movie,
+                                                  size: 50,
+                                                  color: Colors.white54,
+                                                ),
+                                              ),
+                                        )
+                                      : Container(
                                           color: Colors.grey[800],
                                           child: const Icon(
                                             Icons.movie,
@@ -772,54 +787,50 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                                             color: Colors.white54,
                                           ),
                                         ),
-                                      )
-                                    : Container(
-                                        color: Colors.grey[800],
-                                        child: const Icon(
-                                          Icons.movie,
-                                          size: 50,
-                                          color: Colors.white54,
-                                        ),
-                                      ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.all(8.0),
-                                child: Text(
-                                  anime.title,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black,
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(8.0),
+                                  child: Text(
+                                    anime.title,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.black,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              if (anime.inList)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 6),
-                                  child: Center(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: _getListColor(anime.currentList),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Text(
-                                        anime.displayListName,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 14,
+                                if (anime.inList)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Center(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _getListColor(
+                                            anime.currentList,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          anime.displayListName,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 14,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       );
