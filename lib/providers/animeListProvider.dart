@@ -899,6 +899,86 @@ class Animelistprovider extends ChangeNotifier {
         false;
   }
 
+  // Add this new method to your Animelistprovider class
+  Future<bool> updateAnimeScore(
+    int animeId,
+    int newScore,
+    AnimeListStatus currentStatus,
+    Anime anime,
+  ) async {
+    List<Anime> targetList = _getListByStatus(currentStatus);
+    final index = targetList.indexWhere((a) => a.id == animeId);
+
+    if (index == -1) {
+      debugPrint("Anime $animeId not found in $currentStatus");
+      return false;
+    }
+
+    // Update the score on MAL
+    final accessToken = await getValidAccessToken();
+    if (accessToken != null) {
+      final url = Uri.parse(
+        'https://api.myanimelist.net/v2/anime/$animeId/my_list_status',
+      );
+
+      final body =
+          'status=completed'
+          '&num_watched_episodes=${anime.numEpisodesWatched ?? 0}'
+          '&score=$newScore';
+
+      try {
+        final response = await http.patch(
+          url,
+          headers: {
+            'Authorization': 'Bearer $accessToken',
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: body,
+        );
+
+        if (response.statusCode != 200) {
+          debugPrint(
+            "Score update failed: ${response.statusCode} ${response.body}",
+          );
+          return false;
+        }
+      } catch (e) {
+        debugPrint("Exception updating score: $e");
+        return false;
+      }
+    }
+
+    // Update local state
+    final updatedAnime = Anime(
+      id: anime.id,
+      title: anime.title,
+      mainPicture: anime.mainPicture,
+      numEpisodesWatched: anime.numTotalEpisodes,
+      numTotalEpisodes: anime.numTotalEpisodes,
+      score: newScore == 0 ? null : newScore,
+      globalScore: anime.globalScore,
+      rank: anime.rank,
+      mediaType: anime.mediaType,
+      airingStatus: anime.airingStatus,
+      start_date: anime.start_date,
+      end_date: anime.end_date,
+      studio: anime.studio,
+      currentList: "completed",
+      inList: true,
+      updatedAt: DateTime.now(),
+    );
+
+    // Remove from original list
+    targetList.removeAt(index);
+
+    // Add to completed list
+    completed.insert(0, updatedAnime);
+
+    notifyListeners();
+
+    return true;
+  }
+
   Future<int?> scoreAnime(
     BuildContext context,
     AnimeListStatus currentStatus,
@@ -921,70 +1001,259 @@ class Animelistprovider extends ChangeNotifier {
       return anime.score;
     }
 
-    final selectedScore = await showDialog<int>(
+    int tempScore = anime.score ?? 0;
+
+    // Show Bottom Sheet with transparent background
+    final selectedScore = await showModalBottomSheet<int>(
       context: context,
-      barrierDismissible: true,
-      builder: (pickerContext) {
-        return AlertDialog(
-          title: const Text('Your Score (1–10)'),
-          content: SizedBox(
-            width: double.maxFinite,
-            height: 315,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(10, (i) {
-                final scoreValue = i + 1;
-                final button = Material(
-                  color: Colors.grey[800],
-                  child: InkWell(
-                    onTap: () => Navigator.pop(pickerContext, scoreValue),
-                    child: SizedBox(
-                      height: MediaQuery.sizeOf(context).height / 30,
-                      child: Center(
-                        child: Text(
-                          '$scoreValue',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                          ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent, // Make the background transparent
+      isDismissible: true,
+      enableDrag: true,
+      builder: (BuildContext bottomSheetContext) {
+        return StatefulBuilder(
+          builder: (context, setBottomSheetState) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: Color(0xFF1E1E1E), // Keep the content dark
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: 20,
+                  right: 20,
+                  top: 24,
+                  bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey[600],
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
                     ),
-                  ),
-                );
+                    const SizedBox(height: 24),
 
-                return i < 9
-                    ? Column(
-                        children: [
-                          button,
-                          const Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: Colors.white,
+                    const Text(
+                      'Rate This Anime',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Select your score (1-10)',
+                      style: TextStyle(color: Colors.white70, fontSize: 16),
+                    ),
+                    const SizedBox(height: 24),
+
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey[700]!),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: DropdownButton<int>(
+                        value: tempScore == 0 ? null : tempScore,
+                        dropdownColor: const Color(0xFF1E1E1E),
+                        underline: const SizedBox(),
+                        isExpanded: true,
+                        icon: const Icon(
+                          Icons.arrow_drop_down,
+                          color: Colors.white,
+                        ),
+                        hint: const Text(
+                          'Select score',
+                          style: TextStyle(color: Colors.white54),
+                        ),
+                        items: [
+                          const DropdownMenuItem<int>(
+                            value: null,
+                            child: Text(
+                              'None',
+                              style: TextStyle(color: Colors.white),
+                            ),
                           ),
+                          ...List.generate(10, (i) {
+                            final scoreValue = i + 1;
+                            return DropdownMenuItem<int>(
+                              value: scoreValue,
+                              child: Row(
+                                children: [
+                                  Text(
+                                    scoreValue.toString(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 18,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Row(
+                                    children: List.generate(
+                                      scoreValue,
+                                      (_) => const Icon(
+                                        Icons.star,
+                                        size: 20,
+                                        color: Colors.amber,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
                         ],
-                      )
-                    : button;
-              }),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(pickerContext),
-              child: const Text('Cancel'),
-            ),
-          ],
+                        onChanged: (value) {
+                          setBottomSheetState(() {
+                            tempScore = value ?? 0;
+                          });
+                        },
+                      ),
+                    ),
+
+                    const SizedBox(height: 32),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                            onPressed: () => Navigator.pop(bottomSheetContext),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                            ),
+                            child: const Text(
+                              'Cancel',
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () =>
+                                Navigator.pop(bottomSheetContext, tempScore),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.blueAccent,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text(
+                              'Save',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
 
     if (selectedScore == null) return null;
+
+    if (selectedScore == 0) {
+      // User selected "None" - remove the score
+      final accessToken = await getValidAccessToken();
+      if (accessToken != null) {
+        final url = Uri.parse(
+          'https://api.myanimelist.net/v2/anime/${anime.id}/my_list_status',
+        );
+
+        final body =
+            'status=completed'
+            '&num_watched_episodes=${anime.numEpisodesWatched ?? 0}'
+            '&score=0';
+
+        try {
+          final response = await http.patch(
+            url,
+            headers: {
+              'Authorization': 'Bearer $accessToken',
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: body,
+          );
+
+          if (response.statusCode == 200) {
+            debugPrint("✅ Score successfully removed on MAL");
+          } else {
+            debugPrint(
+              "Score removal failed: ${response.statusCode} ${response.body}",
+            );
+          }
+        } catch (e) {
+          debugPrint("Exception removing score: $e");
+        }
+      }
+
+      final updatedAnime = Anime(
+        id: anime.id,
+        title: anime.title,
+        mainPicture: anime.mainPicture,
+        numEpisodesWatched: anime.numTotalEpisodes,
+        numTotalEpisodes: anime.numTotalEpisodes,
+        score: null,
+        globalScore: anime.globalScore,
+        rank: anime.rank,
+        mediaType: anime.mediaType,
+        airingStatus: anime.airingStatus,
+        start_date: anime.start_date,
+        end_date: anime.end_date,
+        studio: anime.studio,
+        currentList: "completed",
+        inList: true,
+        updatedAt: DateTime.now(),
+      );
+
+      // Remove from original list
+      targetList.removeAt(index);
+
+      // Add to completed list
+      completed.insert(0, updatedAnime);
+
+      notifyListeners();
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Score removed and moved to Completed")),
+        );
+      }
+
+      return 0;
+    }
+
     if (selectedScore == anime.score) {
       debugPrint("Score unchanged");
       return anime.score;
     }
 
+    // Update score logic
     final accessToken = await getValidAccessToken();
     if (accessToken != null) {
       final url = Uri.parse(
@@ -1037,14 +1306,21 @@ class Animelistprovider extends ChangeNotifier {
       updatedAt: DateTime.now(),
     );
 
+    // Remove from original list
     targetList.removeAt(index);
-    targetList.insert(0, updatedAnime);
+
+    // Add to completed list
+    completed.insert(0, updatedAnime);
+
     notifyListeners();
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("${anime.title} score changed to $selectedScore ★"),
+          content: Text(
+            "${anime.title} scored $selectedScore ★ and moved to Completed",
+          ),
+          duration: const Duration(seconds: 2),
         ),
       );
     }

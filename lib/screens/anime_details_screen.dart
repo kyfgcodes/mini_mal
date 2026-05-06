@@ -101,6 +101,65 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
+  void _showFullScreenImage(String imageUrl) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            iconTheme: const IconThemeData(color: Colors.white),
+            elevation: 0,
+          ),
+          body: GestureDetector(
+            onTap: () => Navigator.pop(context),
+            child: Center(
+              child: InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: Image.network(
+                  imageUrl,
+                  fit: BoxFit.contain,
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return Center(
+                      child: CircularProgressIndicator(
+                        value: loadingProgress.expectedTotalBytes != null
+                            ? loadingProgress.cumulativeBytesLoaded /
+                                  loadingProgress.expectedTotalBytes!
+                            : null,
+                      ),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 64,
+                            color: Colors.white54,
+                          ),
+                          SizedBox(height: 16),
+                          Text(
+                            'Failed to load image',
+                            style: TextStyle(color: Colors.white54),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   String _formatMediaType(String? mediaType) {
     if (mediaType == null || mediaType.isEmpty) return "Unknown";
 
@@ -502,40 +561,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       return;
     }
 
-    if (selected == AnimeListStatus.completed && mounted) {
-      final shouldScore = await showDialog<bool>(
-        context: context,
-        barrierDismissible: true,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text("Rate this Anime?"),
-          content: Text("Would you like to rate ${widget.anime.title}?"),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text("No"),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text("Yes", style: TextStyle(color: Colors.blue)),
-            ),
-          ],
-        ),
-      );
-      if (shouldScore == true && mounted) {
-        final updatedAnime =
-            provider.getAnimeById(widget.anime.id) ?? widget.anime;
-        final status = _parseAnimeCategory(updatedAnime.currentList!);
-        if (status != null) {
-          await provider.scoreAnime(
-            context,
-            status,
-            updatedAnime,
-            forceShowPicker: true,
-          );
-        }
-      }
-    }
-
     if (selected == AnimeListStatus.completed && episodesToUse != episode) {
       setState(() => currentWatchedEpisode = episodesToUse);
     }
@@ -699,8 +724,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Title with copy on tap and long-press to show Romaji title
-                // Replace the existing title Padding with this:
-                // Replace the existing title Padding with this:
                 Padding(
                   padding: const EdgeInsets.fromLTRB(6, 12, 16, 8),
                   child: Row(
@@ -765,74 +788,196 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                       Expanded(
                         child: Stack(
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: Image.network(
-                                  displayAnime.mainPicture?['large']
-                                          as String? ??
-                                      '',
-                                  fit: BoxFit.cover,
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  errorBuilder: (_, __, ___) =>
-                                      const Icon(Icons.image_not_supported),
+                            GestureDetector(
+                              onTap: () {
+                                final imageUrl =
+                                    displayAnime.mainPicture?['large']
+                                        as String?;
+                                if (imageUrl != null && imageUrl.isNotEmpty) {
+                                  _showFullScreenImage(imageUrl);
+                                }
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.network(
+                                    displayAnime.mainPicture?['large']
+                                            as String? ??
+                                        '',
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    errorBuilder: (_, __, ___) =>
+                                        const Icon(Icons.image_not_supported),
+                                  ),
                                 ),
                               ),
                             ),
+                            // Score Badge with Dropdown Menu - Works from any list
                             Positioned(
                               top: 6,
                               left: 6,
                               child: Material(
                                 color: Colors.transparent,
                                 elevation: 2,
-                                child: InkWell(
-                                  borderRadius: const BorderRadius.only(
-                                    topLeft: Radius.circular(10),
-                                    bottomRight: Radius.circular(8),
-                                  ),
-                                  onTap: () async {
-                                    final currentAnime =
-                                        provider.getAnimeById(
-                                          widget.anime.id,
-                                        ) ??
-                                        widget.anime;
-                                    final status = _parseAnimeCategory(
-                                      currentAnime.currentList!,
-                                    );
-                                    if (status == null) return;
-                                    await provider.scoreAnime(
-                                      context,
-                                      status,
-                                      currentAnime,
-                                      forceShowPicker: true,
-                                    );
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 6,
-                                    ),
-                                    decoration: const BoxDecoration(
-                                      color: Color.fromARGB(180, 33, 149, 243),
-                                      borderRadius: BorderRadius.only(
+                                child: Builder(
+                                  builder: (context) {
+                                    return InkWell(
+                                      borderRadius: const BorderRadius.only(
                                         topLeft: Radius.circular(10),
                                         bottomRight: Radius.circular(8),
                                       ),
-                                    ),
-                                    child: Text(
-                                      displayAnime.score != null &&
-                                              displayAnime.score != 0
-                                          ? "${displayAnime.score}"
-                                          : "-",
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
+                                      onTap: () async {
+                                        final currentAnime =
+                                            provider.getAnimeById(
+                                              widget.anime.id,
+                                            ) ??
+                                            widget.anime;
+                                        final status = _parseAnimeCategory(
+                                          currentAnime.currentList!,
+                                        );
+                                        if (status == null) return;
+
+                                        // Get the position of the badge
+                                        final RenderBox button =
+                                            context.findRenderObject()
+                                                as RenderBox;
+                                        final Offset offset = button
+                                            .localToGlobal(Offset.zero);
+                                        final Size size = button.size;
+
+                                        final selectedScore = await showMenu<int>(
+                                          context: context,
+                                          position: RelativeRect.fromLTRB(
+                                            offset.dx,
+                                            offset.dy + size.height,
+                                            offset.dx + size.width,
+                                            offset.dy + size.height + 200,
+                                          ),
+                                          items: [
+                                            const PopupMenuItem(
+                                              value: 0,
+                                              child: Text(
+                                                '- / No Score',
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                            ),
+                                            ...List.generate(10, (i) {
+                                              final scoreValue =
+                                                  10 -
+                                                  i; // Reverse order: 10, 9, 8, ..., 1
+                                              final Map<int, String>
+                                              scoreLabels = {
+                                                10: 'Masterpiece',
+                                                9: 'Fantastic',
+                                                8: 'Very Good',
+                                                7: 'Good',
+                                                6: 'Okay',
+                                                5: 'Meh',
+                                                4: 'Bad',
+                                                3: 'Very Bad',
+                                                2: 'Terrible',
+                                                1: 'Dreadful',
+                                              };
+                                              return PopupMenuItem(
+                                                value: scoreValue,
+                                                child: Row(
+                                                  children: [
+                                                    SizedBox(
+                                                      width: 20,
+                                                      child: Text(
+                                                        '$scoreValue',
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                    ),
+
+                                                    Text(
+                                                      '/ ${scoreLabels[scoreValue]}',
+                                                      style: const TextStyle(
+                                                        color: Colors.white70,
+                                                      ),
+                                                    ),
+                                                    const Spacer(),
+                                                  ],
+                                                ),
+                                              );
+                                            }),
+                                          ],
+                                          elevation: 8,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                          color: const Color(0xFF1E1E1E),
+                                        );
+
+                                        if (selectedScore != null) {
+                                          final success = await provider
+                                              .updateAnimeScore(
+                                                widget.anime.id,
+                                                selectedScore,
+                                                status,
+                                                currentAnime,
+                                              );
+                                          if (success && mounted) {
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                backgroundColor: Colors.green,
+                                                content: Text(
+                                                  selectedScore == 0
+                                                      ? "Score removed"
+                                                      : "${currentAnime.title} scored $selectedScore ★",
+                                                ),
+
+                                                duration: const Duration(
+                                                  seconds: 1,
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                        }
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        decoration: const BoxDecoration(
+                                          color: Color.fromARGB(
+                                            180,
+                                            33,
+                                            149,
+                                            243,
+                                          ),
+                                          borderRadius: BorderRadius.only(
+                                            topLeft: Radius.circular(10),
+                                            bottomRight: Radius.circular(8),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          displayAnime.score != null &&
+                                                  displayAnime.score != 0
+                                              ? "${displayAnime.score}"
+                                              : "-",
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
+                                    );
+                                  },
                                 ),
                               ),
                             ),
@@ -846,14 +991,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // lib/screens/anime_details_screen.dart
-
-                              // Find the section that contains the "Add to List" button and the area below it.
-                              // Replace that entire section (from the if/else for the button down to the Score display) with this:
-                              // lib/screens/anime_details_screen.dart
-
-                              // Find the section that contains the "Add to List" button and the area below it.
-                              // Replace that entire section (from the if/else for the button down to the Score display) with this:
                               if (displayAnime.inList)
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1048,7 +1185,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
                               const SizedBox(height: 10),
 
-                              // Episode count for shows not in list (placed just above Score)
+                              // Episode count for shows not in list
                               if (!displayAnime.inList)
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
