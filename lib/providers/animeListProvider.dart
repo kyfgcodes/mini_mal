@@ -576,6 +576,7 @@ class Animelistprovider extends ChangeNotifier {
     AnimeListStatus newStatus,
     Anime anime,
     int newEpisode,
+    BuildContext? context, // Add BuildContext parameter
   ) async {
     final accessToken = await getValidAccessToken();
     if (accessToken == null) return false;
@@ -647,10 +648,163 @@ class Animelistprovider extends ChangeNotifier {
 
       notifyListeners();
       debugPrint('Added/updated ${anime.title} to $statusString');
+
+      // If added to Completed list and context is provided, ask if user wants to score
+      if (newStatus == AnimeListStatus.completed &&
+          context != null &&
+          context.mounted) {
+        final shouldScore = await showDialog<bool>(
+          context: context,
+          barrierDismissible: true,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Rate this Anime?'),
+            content: Text(
+              'Would you like to rate ${anime.title}?',
+              style: TextStyle(
+                color: Color.fromARGB(255, 0, 0, 0),
+                fontSize: MediaQuery.sizeOf(context).width / 22,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text(
+                  'No',
+                  style: TextStyle(color: Color.fromARGB(179, 248, 1, 1)),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text(
+                  'Yes',
+                  style: TextStyle(color: Colors.blueAccent),
+                ),
+              ),
+            ],
+            backgroundColor: const Color.fromARGB(255, 255, 255, 255),
+          ),
+        );
+
+        if (shouldScore == true && context.mounted) {
+          // Get the updated anime from provider
+          final updatedAnimeFromProvider =
+              getAnimeById(animeId) ?? updatedAnime;
+          final status = _parseAnimeCategory(
+            updatedAnimeFromProvider.currentList!,
+          );
+
+          // Show the score dropdown menu using showMenu
+          if (status != null) {
+            // Get the button position (we'll use the list button as anchor)
+            final RenderBox button = context.findRenderObject() as RenderBox;
+            final Offset offset = button.localToGlobal(Offset.zero);
+            final Size size = button.size;
+
+            final selectedScore = await showMenu<int>(
+              context: context,
+              position: RelativeRect.fromLTRB(
+                offset.dx,
+                offset.dy + 210,
+                offset.dx + size.width,
+                offset.dy + size.height + 200,
+              ),
+              items: [
+                const PopupMenuItem(
+                  value: 0,
+                  child: Text(
+                    'No Score',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+                ...List.generate(10, (i) {
+                  final scoreValue = 10 - i;
+                  final Map<int, String> scoreLabels = {
+                    10: 'Masterpiece',
+                    9: 'Fantastic',
+                    8: 'Very Good',
+                    7: 'Good',
+                    6: 'Okay',
+                    5: 'Meh',
+                    4: 'Bad',
+                    3: 'Very Bad',
+                    2: 'Terrible',
+                    1: 'Dreadful',
+                  };
+                  return PopupMenuItem(
+                    value: scoreValue,
+                    child: Row(
+                      children: [
+                        Text(
+                          '$scoreValue / ${scoreLabels[scoreValue]}',
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                        const Spacer(),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+              elevation: 8,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              color: const Color(0xFF1E1E1E),
+            );
+
+            if (selectedScore != null && context.mounted) {
+              final success = await updateAnimeScore(
+                animeId,
+                selectedScore,
+                status,
+                updatedAnimeFromProvider,
+              );
+              if (success && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      selectedScore == 0
+                          ? "Score removed"
+                          : "${anime.title} scored $selectedScore ",
+                    ),
+                    duration: const Duration(seconds: 1),
+                    backgroundColor: selectedScore == 0
+                        ? Colors.orange
+                        : Colors.green,
+                  ),
+                );
+              }
+            }
+          }
+        }
+      }
+
       return true;
     } catch (e) {
       debugPrint('Exception adding to list: $e');
       return false;
+    }
+  }
+
+  // Helper method to parse anime category (add this if not already in your provider)
+  AnimeListStatus? _parseAnimeCategory(String category) {
+    final lower = category.toLowerCase().trim();
+    switch (lower) {
+      case 'watching':
+        return AnimeListStatus.watching;
+      case 'plan to watch':
+      case 'plantowatch':
+      case 'plan_to_watch':
+        return AnimeListStatus.plan_to_watch;
+      case 'completed':
+      case 'complete':
+        return AnimeListStatus.completed;
+      case 'on hold':
+      case 'onhold':
+        return AnimeListStatus.on_hold;
+      case 'dropped':
+        return AnimeListStatus.dropped;
+      default:
+        return null;
     }
   }
 

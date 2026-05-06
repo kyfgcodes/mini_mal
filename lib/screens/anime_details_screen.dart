@@ -527,9 +527,21 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       context: context,
       barrierDismissible: true,
       builder: (dialogContext) => AlertDialog(
-        title: Text("Move to ${_getDisplayName(selected)}?"),
+        title: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 0, 0, 10),
+          child: Text(
+            "Move to ${_getDisplayName(selected)}?",
+            style: TextStyle(
+              fontSize: MediaQuery.sizeOf(context).width / 15,
+            ),
+          ),
+        ),
+
         content: Text(
           "Are you sure you want to move ${widget.anime.title} to ${_getDisplayName(selected)}?",
+          style: TextStyle(
+            fontSize: MediaQuery.sizeOf(context).width / 22,
+          ),
         ),
         actions: [
           TextButton(
@@ -550,6 +562,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       selected,
       widget.anime,
       episodesToUse,
+      context,
     );
     if (!success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -999,6 +1012,10 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: Colors.blue,
                                         elevation: 5,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadiusGeometry.circular(8),
+                                        ),
                                       ),
                                       onPressed: () => _showAddToListMenu(
                                         displayAnime.numEpisodesWatched ?? 0,
@@ -1010,11 +1027,10 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                           fontSize:
                                               MediaQuery.sizeOf(context).width /
                                               22,
-                                          fontWeight: FontWeight.bold,
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(height: 5),
+                                    const SizedBox(height: 10),
                                     Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
