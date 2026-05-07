@@ -39,8 +39,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
   String _sortBy = 'popularity';
   final List<String> _sortOptions = ['popularity', 'score', 'title'];
 
-  // Available years from 1962 to current year + 1
-  // Replace the _availableYears getter with this:
+  // Available years from 1962 to current year + 1 (reversed so newest shows first)
   List<int> get _availableYears {
     final List<int> years = [];
     for (int i = DateTime.now().year + 1; i >= 1962; i--) {
@@ -53,16 +52,20 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
   final List<String> _seasons = ['winter', 'spring', 'summer', 'fall'];
 
   List<Anime> get _filteredAnimeList {
-    return _animeList.where((anime) {
+    final filtered = _animeList.where((anime) {
       final mediaType = anime.mediaType ?? '';
-      return mediaType.toUpperCase() == _selectedCategory.toUpperCase();
+      final formattedMediaType = _formatMediaTypeForCategory(mediaType);
+      return formattedMediaType == _selectedCategory;
     }).toList();
+
+    return filtered;
   }
 
   int _getCategoryCount(String category) {
     return _animeList.where((anime) {
       final mediaType = anime.mediaType ?? '';
-      return mediaType.toUpperCase() == category.toUpperCase();
+      final formattedMediaType = _formatMediaTypeForCategory(mediaType);
+      return formattedMediaType == category;
     }).length;
   }
 
@@ -77,12 +80,28 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
     }
 
     List<String> newCategories = mediaTypes.toList();
-    newCategories.sort();
 
-    if (newCategories.contains('TV')) {
-      newCategories.remove('TV');
-      newCategories.insert(0, 'TV');
-    }
+    // Priority order for common categories
+    final List<String> priorityOrder = [
+      'TV',
+      'TV Special',
+      'Movie',
+      'OVA',
+      'ONA',
+      'Special',
+      'Music',
+    ];
+
+    // Sort by priority order first, then alphabetically for the rest
+    newCategories.sort((a, b) {
+      final indexA = priorityOrder.indexOf(a);
+      final indexB = priorityOrder.indexOf(b);
+
+      if (indexA != -1 && indexB != -1) return indexA.compareTo(indexB);
+      if (indexA != -1) return -1;
+      if (indexB != -1) return 1;
+      return a.compareTo(b);
+    });
 
     if (mounted) {
       setState(() {
@@ -299,47 +318,11 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
     int tempYear = _selectedYear;
     String tempSeason = _selectedSeason;
 
-    // Calculate the offset BEFORE creating the dialog
-    final yearIndex = _availableYears.indexOf(tempYear);
-    final itemWidth =
-        72.0; // Width of each year item (including margin and padding)
-    double initialOffset = 0.0;
-
-    if (yearIndex != -1) {
-      // Calculate offset to center the selected year
-      // We'll use a approximate screen width of 400 (typical phone width)
-      // The dialog content area is about 300-350 pixels wide
-      initialOffset = (yearIndex * itemWidth) - 150;
-      if (initialOffset < 0) initialOffset = 0;
-    }
-
     showDialog(
       context: context,
       barrierDismissible: true,
       builder: (BuildContext dialogContext) {
-        final yearScrollController = ScrollController(
-          initialScrollOffset: initialOffset,
-        );
-
-        // Double-check the scroll position after the dialog is built
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (yearScrollController.hasClients) {
-            final index = _availableYears.indexOf(tempYear);
-            if (index != -1) {
-              final targetOffset = (index * itemWidth) - 150;
-              final maxOffset = yearScrollController.position.maxScrollExtent;
-              final clampedOffset = targetOffset.clamp(0.0, maxOffset);
-
-              if (clampedOffset != yearScrollController.offset) {
-                yearScrollController.animateTo(
-                  clampedOffset,
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOut,
-                );
-              }
-            }
-          }
-        });
+        final yearScrollController = ScrollController();
 
         return StatefulBuilder(
           builder: (context, setDialogState) {
@@ -381,21 +364,6 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                                 setDialogState(() {
                                   tempYear = year;
                                 });
-                                // Animate to the newly selected year
-                                final newIndex = _availableYears.indexOf(year);
-                                if (newIndex != -1 &&
-                                    yearScrollController.hasClients) {
-                                  final targetOffset =
-                                      (newIndex * itemWidth) - 150;
-                                  final maxOffset = yearScrollController
-                                      .position
-                                      .maxScrollExtent;
-                                  yearScrollController.animateTo(
-                                    targetOffset.clamp(0.0, maxOffset),
-                                    duration: const Duration(milliseconds: 300),
-                                    curve: Curves.easeOut,
-                                  );
-                                }
                               },
                               child: Container(
                                 margin: const EdgeInsets.symmetric(
@@ -863,9 +831,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
         actions: [
           IconButton(
             icon: const Icon(Icons.filter_alt, color: Colors.white),
-            onPressed: () {
-              _showFilterDialog();
-            },
+            onPressed: _showFilterDialog,
             tooltip: 'Filter by year and season',
           ),
           IconButton(
