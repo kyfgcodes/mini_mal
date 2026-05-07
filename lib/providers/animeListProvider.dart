@@ -61,8 +61,6 @@ class Animelistprovider extends ChangeNotifier {
       return;
     }
 
-    debugPrint('Starting fetch for category: $status');
-
     List<Anime> fetchedItems = [];
     String? nextUrl;
     int page = 1;
@@ -75,11 +73,9 @@ class Animelistprovider extends ChangeNotifier {
               'limit': '1000',
               'nsfw': _showNSFW ? 'true' : 'false',
               'fields':
-                  'list_status,{score,num_episodes,updated_at},title,alternative_titles,main_picture,mean,rank,media_type,status,start_date,end_date,studios,genres,',
+                  'list_status,score,num_episodes_watched,num_episodes,updated_at,title,alternative_titles,main_picture,mean,rank,media_type,status,start_date,end_date,studios,genres',
               'sort': 'list_updated_at',
             });
-
-      debugPrint('Fetching page $page → $uri');
 
       try {
         final response = await http.get(
@@ -89,7 +85,7 @@ class Animelistprovider extends ChangeNotifier {
 
         if (response.statusCode != 200) {
           debugPrint(
-            'Error fetching $status page $page: ${response.statusCode} - ${response.body}',
+            'Error fetching $status page $page: ${response.statusCode}',
           );
           break;
         }
@@ -97,21 +93,23 @@ class Animelistprovider extends ChangeNotifier {
         final Map<String, dynamic> data = json.decode(response.body);
         final List<dynamic> animePage = data['data'] ?? [];
 
-        debugPrint(
-          'Page $page received ${animePage.length} items (total so far: ${fetchedItems.length + animePage.length})',
-        );
+        if (animePage.isEmpty) {
+          break;
+        }
 
         for (var entry in animePage) {
           final node = entry['node'] as Map<String, dynamic>;
           final listStatus = entry['list_status'] as Map<String, dynamic>?;
+
           final userScore = listStatus?['score'] as int?;
+          final episodesWatched = listStatus?['num_episodes_watched'] as int?;
 
           DateTime? updatedAt;
           if (listStatus?['updated_at'] != null) {
             try {
               updatedAt = DateTime.parse(listStatus!['updated_at']);
             } catch (e) {
-              debugPrint('Error parsing updated_at: $e');
+              // Ignore parsing errors
             }
           }
 
@@ -124,14 +122,13 @@ class Animelistprovider extends ChangeNotifier {
           final startDate = node['start_date'] as String?;
           final endDate = node['end_date'] as String?;
           final genresList = node['genres'] as List? ?? [];
+          final rank = node['rank'] as int?;
 
           final originalTitle = node['title'] as String?;
 
-          // For English title, check alternative_titles['en']
           final alt = node['alternative_titles'] as Map<String, dynamic>?;
           final englishTitle = alt != null ? alt['en'] as String? : null;
 
-          // Use English title if available, otherwise use original
           String displayTitle =
               (englishTitle != null && englishTitle.isNotEmpty)
               ? englishTitle
@@ -146,12 +143,12 @@ class Animelistprovider extends ChangeNotifier {
             Anime(
               id: node['id'] as int,
               title: displayTitle,
-              mainPicture: node['main_picture'] as Map<String, dynamic>,
-              numEpisodesWatched: listStatus?['num_episodes_watched'] as int?,
+              mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
+              numEpisodesWatched: episodesWatched ?? 0,
               numTotalEpisodes: node['num_episodes'] as int?,
               score: userScore,
               globalScore: globalScore,
-              rank: node['rank'] as int?,
+              rank: rank,
               mediaType: mediaType,
               airingStatus: node['status'],
               start_date: startDate,
@@ -173,10 +170,6 @@ class Animelistprovider extends ChangeNotifier {
         break;
       }
     } while (nextUrl != null && nextUrl.isNotEmpty);
-
-    debugPrint(
-      'Finished fetching $status → ${fetchedItems.length} total items',
-    );
 
     switch (category) {
       case AnimeListStatus.watching:

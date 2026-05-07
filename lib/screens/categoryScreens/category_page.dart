@@ -652,14 +652,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                                   if (!context.mounted) return;
 
                                   // Show a dialog or snackbar to indicate loading
-                                  final scaffoldMessenger =
-                                      ScaffoldMessenger.of(context);
-                                  scaffoldMessenger.showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Loading anime details...'),
-                                      duration: Duration(seconds: 1),
-                                    ),
-                                  );
 
                                   // Fetch complete anime details with synopsis and episode length
                                   final completeAnime = await provider
@@ -669,14 +661,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
 
                                   if (completeAnime == null) {
                                     // Show error if fetch failed
-                                    scaffoldMessenger.showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Failed to load anime details',
-                                        ),
-                                        backgroundColor: Colors.redAccent,
-                                      ),
-                                    );
+
                                     return;
                                   }
 
