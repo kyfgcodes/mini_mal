@@ -19,32 +19,31 @@ class SeasonalScreen extends StatefulWidget {
 class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
   List<Anime> _animeList = [];
   bool _isLoading = true;
+  bool _isLoadingMore = false;
   String? _errorMessage;
   final ScrollController _scrollController = ScrollController();
+
+  // Pagination variables
+  String? _nextPageUrl;
+  bool _hasMorePages = true;
 
   // Filter variables
   int _selectedYear = DateTime.now().year;
   String _selectedSeason = 'winter';
 
-  // Category selection - removed 'All'
+  // Dynamic categories based on available media types
+  List<String> _categories = ['TV'];
   String _selectedCategory = 'TV';
-  final List<String> _categories = [
-    'TV',
-    'Movie',
-    'OVA',
-    'ONA',
-    'Special',
-    'Music',
-  ];
 
   // Sort options
   String _sortBy = 'popularity';
   final List<String> _sortOptions = ['popularity', 'score', 'title'];
 
-  // Available years from 1950 to current year + 1
+  // Available years from 1962 to current year + 1
+  // Replace the _availableYears getter with this:
   List<int> get _availableYears {
     final List<int> years = [];
-    for (int i = 1962; i <= DateTime.now().year + 1; i++) {
+    for (int i = DateTime.now().year + 1; i >= 1962; i--) {
       years.add(i);
     }
     return years;
@@ -53,7 +52,6 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
   // Available seasons
   final List<String> _seasons = ['winter', 'spring', 'summer', 'fall'];
 
-  // Get filtered anime list based on selected category
   List<Anime> get _filteredAnimeList {
     return _animeList.where((anime) {
       final mediaType = anime.mediaType ?? '';
@@ -61,12 +59,68 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
     }).toList();
   }
 
-  // Get count for each category
   int _getCategoryCount(String category) {
     return _animeList.where((anime) {
       final mediaType = anime.mediaType ?? '';
       return mediaType.toUpperCase() == category.toUpperCase();
     }).length;
+  }
+
+  void _updateCategoriesFromAnimeList() {
+    final Set<String> mediaTypes = {};
+
+    for (final anime in _animeList) {
+      if (anime.mediaType != null && anime.mediaType!.isNotEmpty) {
+        final formattedType = _formatMediaTypeForCategory(anime.mediaType!);
+        mediaTypes.add(formattedType);
+      }
+    }
+
+    List<String> newCategories = mediaTypes.toList();
+    newCategories.sort();
+
+    if (newCategories.contains('TV')) {
+      newCategories.remove('TV');
+      newCategories.insert(0, 'TV');
+    }
+
+    if (mounted) {
+      setState(() {
+        _categories = newCategories;
+        if (!_categories.contains(_selectedCategory) &&
+            _categories.isNotEmpty) {
+          _selectedCategory = _categories[0];
+        }
+      });
+    }
+  }
+
+  String _formatMediaTypeForCategory(String mediaType) {
+    switch (mediaType.toLowerCase()) {
+      case 'tv':
+        return 'TV';
+      case 'tv_special':
+        return 'TV Special';
+      case 'movie':
+        return 'Movie';
+      case 'ova':
+        return 'OVA';
+      case 'ona':
+        return 'ONA';
+      case 'special':
+        return 'Special';
+      case 'music':
+        return 'Music';
+      default:
+        final words = mediaType.replaceAll('_', ' ').split(' ');
+        final formattedWords = words
+            .map((word) {
+              if (word.isEmpty) return word;
+              return word[0].toUpperCase() + word.substring(1).toLowerCase();
+            })
+            .join(' ');
+        return formattedWords;
+    }
   }
 
   Color _getListColor(String? status) {
@@ -109,7 +163,6 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
     }
   }
 
-  // Sort anime list by selected criteria
   void _sortAnimeList() {
     final sortedList = List<Anime>.from(_animeList);
 
@@ -135,7 +188,6 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
         break;
     }
 
-    // Check mounted before setState
     if (mounted) {
       setState(() {
         _animeList = sortedList;
@@ -247,10 +299,48 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
     int tempYear = _selectedYear;
     String tempSeason = _selectedSeason;
 
+    // Calculate the offset BEFORE creating the dialog
+    final yearIndex = _availableYears.indexOf(tempYear);
+    final itemWidth =
+        72.0; // Width of each year item (including margin and padding)
+    double initialOffset = 0.0;
+
+    if (yearIndex != -1) {
+      // Calculate offset to center the selected year
+      // We'll use a approximate screen width of 400 (typical phone width)
+      // The dialog content area is about 300-350 pixels wide
+      initialOffset = (yearIndex * itemWidth) - 150;
+      if (initialOffset < 0) initialOffset = 0;
+    }
+
     showDialog(
       context: context,
       barrierDismissible: true,
       builder: (BuildContext dialogContext) {
+        final yearScrollController = ScrollController(
+          initialScrollOffset: initialOffset,
+        );
+
+        // Double-check the scroll position after the dialog is built
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (yearScrollController.hasClients) {
+            final index = _availableYears.indexOf(tempYear);
+            if (index != -1) {
+              final targetOffset = (index * itemWidth) - 150;
+              final maxOffset = yearScrollController.position.maxScrollExtent;
+              final clampedOffset = targetOffset.clamp(0.0, maxOffset);
+
+              if (clampedOffset != yearScrollController.offset) {
+                yearScrollController.animateTo(
+                  clampedOffset,
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
+                );
+              }
+            }
+          }
+        });
+
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
@@ -280,12 +370,8 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                         child: ListView.builder(
                           scrollDirection: Axis.horizontal,
                           shrinkWrap: true,
+                          controller: yearScrollController,
                           itemCount: _availableYears.length,
-                          controller: ScrollController(
-                            initialScrollOffset:
-                                (_availableYears.indexOf(tempYear) * 62.0)
-                                    .clamp(0.0, double.infinity),
-                          ),
                           itemBuilder: (context, index) {
                             final year = _availableYears[index];
                             final isSelected = year == tempYear;
@@ -295,6 +381,21 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                                 setDialogState(() {
                                   tempYear = year;
                                 });
+                                // Animate to the newly selected year
+                                final newIndex = _availableYears.indexOf(year);
+                                if (newIndex != -1 &&
+                                    yearScrollController.hasClients) {
+                                  final targetOffset =
+                                      (newIndex * itemWidth) - 150;
+                                  final maxOffset = yearScrollController
+                                      .position
+                                      .maxScrollExtent;
+                                  yearScrollController.animateTo(
+                                    targetOffset.clamp(0.0, maxOffset),
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: Curves.easeOut,
+                                  );
+                                }
                               },
                               child: Container(
                                 margin: const EdgeInsets.symmetric(
@@ -339,7 +440,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                       ),
                       const SizedBox(height: 12),
 
-                      // 2x2 Season Grid - Square corners
+                      // 2x2 Season Grid
                       GridView.count(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
@@ -362,7 +463,6 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                                 color: isSelected
                                     ? Colors.blueAccent
                                     : Colors.grey[800],
-                                // No border radius = square corners
                                 borderRadius: BorderRadius.circular(5),
                               ),
                               alignment: Alignment.center,
@@ -403,7 +503,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                       });
                     }
                     Navigator.pop(dialogContext);
-                    _fetchSeasonalAnime();
+                    _resetAndFetchSeasonalAnime();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.blueAccent,
@@ -420,26 +520,32 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
     );
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _selectedSeason = _getCurrentSeason();
-    _fetchSeasonalAnime();
+  void _setupScrollListener() {
+    _scrollController.addListener(() {
+      if (_scrollController.position.pixels >=
+              _scrollController.position.maxScrollExtent - 200 &&
+          !_isLoadingMore &&
+          _hasMorePages &&
+          !_isLoading) {
+        _loadMoreSeasonalAnime();
+      }
+    });
   }
 
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
+  Future<void> _resetAndFetchSeasonalAnime() async {
+    _nextPageUrl = null;
+    _hasMorePages = true;
+    await _fetchSeasonalAnime(resetList: true);
   }
 
-  Future<void> _fetchSeasonalAnime() async {
-    // Check mounted before setState
+  Future<void> _fetchSeasonalAnime({bool resetList = true}) async {
     if (mounted) {
       setState(() {
-        _isLoading = true;
+        if (resetList) {
+          _isLoading = true;
+          _animeList = [];
+        }
         _errorMessage = null;
-        _animeList = [];
       });
     }
 
@@ -448,7 +554,6 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
         key: 'access_token',
       );
       if (accessToken == null || accessToken.isEmpty) {
-        // Check mounted before setState
         if (mounted) {
           setState(() {
             _errorMessage = 'Please log in to view seasonal anime';
@@ -461,16 +566,21 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
       final provider = Provider.of<Animelistprovider>(context, listen: false);
       final bool showNSFW = provider.showNSFW;
 
-      final url = Uri.https(
-        'api.myanimelist.net',
-        '/v2/anime/season/$_selectedYear/$_selectedSeason',
-        {
-          'limit': '100',
-          'fields':
-              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,genres,nsfw',
-          'nsfw': showNSFW ? 'true' : 'false',
-        },
-      );
+      Uri url;
+      if (!resetList && _nextPageUrl != null) {
+        url = Uri.parse(_nextPageUrl!);
+      } else {
+        url = Uri.https(
+          'api.myanimelist.net',
+          '/v2/anime/season/$_selectedYear/$_selectedSeason',
+          {
+            'limit': '500',
+            'fields':
+                'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,genres,nsfw',
+            'nsfw': showNSFW ? 'true' : 'false',
+          },
+        );
+      }
 
       debugPrint('Fetching seasonal anime: $url');
 
@@ -479,12 +589,21 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
         headers: {'Authorization': 'Bearer $accessToken'},
       );
 
-      // Check if widget is still mounted before processing response
       if (!mounted) return;
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final List<dynamic> animeData = data['data'] ?? [];
+
+        final pagination = data['pagination'] as Map<String, dynamic>?;
+        final nextPage = pagination?['next'] as String?;
+
+        if (mounted) {
+          setState(() {
+            _nextPageUrl = nextPage;
+            _hasMorePages = nextPage != null && nextPage.isNotEmpty;
+          });
+        }
 
         final List<Anime> newAnimeList = [];
 
@@ -492,9 +611,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
           final node = item['node'] as Map<String, dynamic>;
 
           final isNsfw = node['nsfw'] == true;
-          if (isNsfw && !showNSFW) {
-            continue;
-          }
+          if (isNsfw && !showNSFW) continue;
 
           final animeId = node['id'] as int;
 
@@ -563,45 +680,80 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
           );
         }
 
-        // Check mounted before setState
         if (mounted) {
           setState(() {
-            _animeList = newAnimeList;
+            if (resetList) {
+              _animeList = newAnimeList;
+            } else {
+              _animeList.addAll(newAnimeList);
+            }
             _isLoading = false;
+            _isLoadingMore = false;
           });
         }
 
+        _updateCategoriesFromAnimeList();
         _sortAnimeList();
 
-        debugPrint('Loaded ${_animeList.length} seasonal anime');
+        debugPrint('Loaded ${_animeList.length} seasonal anime total');
+
+        if (resetList && _hasMorePages && mounted) {
+          await _loadMoreSeasonalAnime();
+        }
       } else if (response.statusCode == 404) {
-        // Check mounted before setState
         if (mounted) {
           setState(() {
             _errorMessage = 'No seasonal anime found';
             _isLoading = false;
+            _isLoadingMore = false;
           });
         }
       } else {
-        // Check mounted before setState
         if (mounted) {
           setState(() {
             _errorMessage =
                 "Failed to fetch seasonal anime. HTTP ${response.statusCode}";
             _isLoading = false;
+            _isLoadingMore = false;
           });
         }
       }
     } catch (e) {
       debugPrint('Error: $e');
-      // Check mounted before setState
       if (mounted) {
         setState(() {
           _errorMessage = "Error: ${e.toString()}";
           _isLoading = false;
+          _isLoadingMore = false;
         });
       }
     }
+  }
+
+  Future<void> _loadMoreSeasonalAnime() async {
+    if (_isLoadingMore || !_hasMorePages || _isLoading) return;
+
+    if (mounted) {
+      setState(() {
+        _isLoadingMore = true;
+      });
+    }
+
+    await _fetchSeasonalAnime(resetList: false);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedSeason = _getCurrentSeason();
+    _resetAndFetchSeasonalAnime();
+    _setupScrollListener();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _navigateToAnimeDetails(Anime lightweightAnime) async {
@@ -689,14 +841,12 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
   Widget build(BuildContext context) {
     final filteredList = _filteredAnimeList;
     final seasonDisplay = _getSeasonDisplayName(_selectedSeason);
+    final showLoadingMore = _isLoadingMore && !_isLoading;
 
-    // Always show the Column structure, regardless of whether filteredList is empty
     return Scaffold(
       backgroundColor: const Color(0xFF0D1117),
       appBar: AppBar(
-        iconTheme: const IconThemeData(
-          color: Colors.white,
-        ),
+        iconTheme: const IconThemeData(color: Colors.white),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
@@ -713,7 +863,9 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
         actions: [
           IconButton(
             icon: const Icon(Icons.filter_alt, color: Colors.white),
-            onPressed: _showFilterDialog,
+            onPressed: () {
+              _showFilterDialog();
+            },
             tooltip: 'Filter by year and season',
           ),
           IconButton(
@@ -731,11 +883,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Icons.error_outline,
-                    size: 64,
-                    color: Colors.red,
-                  ),
+                  const Icon(Icons.error_outline, size: 64, color: Colors.red),
                   const SizedBox(height: 16),
                   Text(
                     _errorMessage!,
@@ -744,9 +892,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: () {
-                      _fetchSeasonalAnime();
-                    },
+                    onPressed: _resetAndFetchSeasonalAnime,
                     child: const Text('Retry'),
                   ),
                 ],
@@ -754,171 +900,195 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
             )
           : Column(
               children: [
-                // Category tabs - ALWAYS displayed
-                Container(
-                  height: 50,
-                  margin: const EdgeInsets.only(top: 8),
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _categories.length,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    itemBuilder: (context, index) {
-                      final category = _categories[index];
-                      final isSelected = _selectedCategory == category;
-                      final count = _getCategoryCount(category);
+                if (_categories.isNotEmpty)
+                  Container(
+                    height: 50,
+                    margin: const EdgeInsets.only(top: 8),
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _categories.length,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      itemBuilder: (context, index) {
+                        final category = _categories[index];
+                        final isSelected = _selectedCategory == category;
+                        final count = _getCategoryCount(category);
 
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: FilterChip(
-                          label: Text(
-                            count > 0 ? '$category ($count)' : category,
-                            style: TextStyle(
-                              color: isSelected ? Colors.white : Colors.white70,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: FilterChip(
+                            label: Text(
+                              count > 0 ? '$category ($count)' : category,
+                              style: TextStyle(
+                                color: isSelected
+                                    ? Colors.white
+                                    : Colors.white70,
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
                             ),
+                            selected: isSelected,
+                            onSelected: (_) {
+                              setState(() {
+                                _selectedCategory = category;
+                              });
+                            },
+                            backgroundColor: const Color(0xFF1A1A1A),
+                            selectedColor: Colors.blueAccent,
+                            elevation: 0,
+                            pressElevation: 0,
+                            side: BorderSide.none,
                           ),
-                          selected: isSelected,
-                          onSelected: (_) {
-                            setState(() {
-                              _selectedCategory = category;
-                            });
-                          },
-                          backgroundColor: const Color(0xFF1A1A1A),
-                          selectedColor: Colors.blueAccent,
-                          elevation: 0,
-                          pressElevation: 0,
-                          side: BorderSide.none,
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
-                ),
-                // Content area - shows either grid or empty message
                 Expanded(
                   child: filteredList.isEmpty
                       ? Center(
                           child: Text(
-                            "No ${_selectedCategory} anime found for $seasonDisplay $_selectedYear",
+                            "No $_selectedCategory anime found for $seasonDisplay $_selectedYear",
                             style: const TextStyle(color: Colors.white),
                           ),
                         )
-                      : GridView.builder(
-                          controller: _scrollController,
-                          padding: const EdgeInsets.all(16),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                childAspectRatio: 0.65,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 16,
-                              ),
-                          itemCount: filteredList.length,
-                          itemBuilder: (context, index) {
-                            final anime = filteredList[index];
-
-                            return GestureDetector(
-                              onTap: () => _navigateToAnimeDetails(anime),
-                              child: InkWell(
-                                onTap: () => _navigateToAnimeDetails(anime),
-                                borderRadius: BorderRadius.circular(12),
-                                splashColor: const Color.fromARGB(
-                                  255,
-                                  49,
-                                  158,
-                                  248,
+                      : NotificationListener<ScrollNotification>(
+                          onNotification: (scrollInfo) {
+                            if (!_isLoadingMore &&
+                                _hasMorePages &&
+                                scrollInfo.metrics.pixels >=
+                                    scrollInfo.metrics.maxScrollExtent - 200) {
+                              _loadMoreSeasonalAnime();
+                            }
+                            return false;
+                          },
+                          child: GridView.builder(
+                            controller: _scrollController,
+                            padding: const EdgeInsets.all(16),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  childAspectRatio: 0.65,
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 16,
                                 ),
-                                highlightColor: Colors.white.withValues(
-                                  alpha: 0.1,
-                                ),
-                                child: Card(
-                                  elevation: 4,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(13),
+                            itemCount: showLoadingMore
+                                ? filteredList.length + 1
+                                : filteredList.length,
+                            itemBuilder: (context, index) {
+                              if (index == filteredList.length &&
+                                  showLoadingMore) {
+                                return const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(16.0),
+                                    child: CircularProgressIndicator(),
                                   ),
-                                  clipBehavior: Clip.hardEdge,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Expanded(
-                                        child:
-                                            anime.mainPicture != null &&
-                                                anime.mainPicture!['large'] !=
-                                                    null
-                                            ? Image.network(
-                                                anime.mainPicture!['large']
-                                                    as String,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) =>
-                                                    Container(
-                                                      color: Colors.grey[800],
-                                                      child: const Icon(
-                                                        Icons.movie,
-                                                        size: 50,
-                                                        color: Colors.white54,
+                                );
+                              }
+
+                              final anime = filteredList[index];
+
+                              return GestureDetector(
+                                onTap: () => _navigateToAnimeDetails(anime),
+                                child: InkWell(
+                                  onTap: () => _navigateToAnimeDetails(anime),
+                                  borderRadius: BorderRadius.circular(12),
+                                  splashColor: const Color.fromARGB(
+                                    255,
+                                    49,
+                                    158,
+                                    248,
+                                  ),
+                                  highlightColor: Colors.white.withValues(
+                                    alpha: 0.1,
+                                  ),
+                                  child: Card(
+                                    elevation: 4,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(13),
+                                    ),
+                                    clipBehavior: Clip.hardEdge,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Expanded(
+                                          child:
+                                              anime.mainPicture != null &&
+                                                  anime.mainPicture!['large'] !=
+                                                      null
+                                              ? Image.network(
+                                                  anime.mainPicture!['large']
+                                                      as String,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      Container(
+                                                        color: Colors.grey[800],
+                                                        child: const Icon(
+                                                          Icons.movie,
+                                                          size: 50,
+                                                          color: Colors.white54,
+                                                        ),
                                                       ),
-                                                    ),
-                                              )
-                                            : Container(
-                                                color: Colors.grey[800],
-                                                child: const Icon(
-                                                  Icons.movie,
-                                                  size: 50,
-                                                  color: Colors.white54,
+                                                )
+                                              : Container(
+                                                  color: Colors.grey[800],
+                                                  child: const Icon(
+                                                    Icons.movie,
+                                                    size: 50,
+                                                    color: Colors.white54,
+                                                  ),
                                                 ),
-                                              ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.all(8.0),
-                                        child: Text(
-                                          anime.title,
-                                          textAlign: TextAlign.center,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.black,
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.all(8.0),
+                                          child: Text(
+                                            anime.title,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.black,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      if (anime.inList)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: 6,
-                                          ),
-                                          child: Center(
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 10,
-                                                    vertical: 4,
+                                        if (anime.inList)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              bottom: 6,
+                                            ),
+                                            child: Center(
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 4,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: _getListColor(
+                                                    anime.currentList,
                                                   ),
-                                              decoration: BoxDecoration(
-                                                color: _getListColor(
-                                                  anime.currentList,
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
                                                 ),
-                                                borderRadius:
-                                                    BorderRadius.circular(12),
-                                              ),
-                                              child: Text(
-                                                anime.displayListName,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 14,
+                                                child: Text(
+                                                  anime.displayListName,
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 14,
+                                                  ),
                                                 ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            );
-                          },
+                              );
+                            },
+                          ),
                         ),
                 ),
               ],
