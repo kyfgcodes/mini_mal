@@ -23,6 +23,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
   bool _isLoading = false;
   String? _errorMessage;
   bool _isRankSearch = false;
+  bool _isGenreSearch = false;
   bool _isDisposed = false;
 
   Color _getListColor(String? status) {
@@ -46,7 +47,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
   void initState() {
     super.initState();
     _isDisposed = false;
-    // Use a timer to add the listener after the frame is complete
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_isDisposed && mounted) {
         final provider = Provider.of<Animelistprovider>(context, listen: false);
@@ -86,6 +86,14 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
           _isLoading = false;
         });
       }
+    } else if (_isGenreSearch) {
+      final freshResults = await searchByGenre(_searchTitle, provider);
+      if (mounted) {
+        setState(() {
+          _results = freshResults;
+          _isLoading = false;
+        });
+      }
     } else {
       final freshResults = await searchAnime(_searchTitle, provider);
       if (mounted) {
@@ -97,18 +105,255 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
     }
   }
 
+  /// Search by genre - detects if the query matches a genre name
+  Future<List<Anime>> searchByGenre(
+    String genreName,
+    Animelistprovider provider,
+  ) async {
+    final String? accessToken = await const FlutterSecureStorage().read(
+      key: 'access_token',
+    );
+    if (accessToken == null || accessToken.isEmpty) {
+      debugPrint('No access token found for genre search');
+      return [];
+    }
+
+    final bool showNSFW = provider.showNSFW;
+    debugPrint(
+      '🔞 Genre search NSFW filter: ${showNSFW ? "ENABLED" : "DISABLED"}',
+    );
+
+    try {
+      List<Anime> allGenreResults = [];
+      int currentOffset = 0;
+      const int limit = 500;
+      bool hasMore = true;
+      int pageCount = 0;
+      const int maxPages = 4; // Fetch up to 1000 items
+
+      while (hasMore && pageCount < maxPages) {
+        pageCount++;
+
+        final uri = Uri.https(
+          'api.myanimelist.net',
+          '/v2/anime/ranking',
+          {
+            'ranking_type': 'all',
+            'limit': limit.toString(),
+            'offset': currentOffset.toString(),
+            'fields':
+                'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,genres,nsfw',
+            'nsfw': showNSFW ? 'true' : 'false',
+          },
+        );
+
+        final response = await http.get(
+          uri,
+          headers: {'Authorization': 'Bearer $accessToken'},
+        );
+
+        if (response.statusCode != 200) {
+          debugPrint(
+            'Genre search failed on page $pageCount → ${response.statusCode}',
+          );
+          break;
+        }
+
+        final data = json.decode(response.body);
+        final List<dynamic> rankingItems = data['data'] ?? [];
+        final paging = data['paging'];
+
+        if (rankingItems.isEmpty) {
+          hasMore = false;
+          break;
+        }
+
+        for (final item in rankingItems) {
+          final node = item['node'] as Map<String, dynamic>;
+
+          // Check NSFW filter
+          final isNsfw = node['nsfw'] == true;
+          if (isNsfw && !showNSFW) continue;
+
+          // Check if anime has the target genre
+          final genres = node['genres'] as List<dynamic>?;
+          bool hasGenre = false;
+
+          if (genres != null) {
+            for (final genre in genres) {
+              final genreMap = genre as Map<String, dynamic>;
+              final genreNode = genreMap['node'] as Map<String, dynamic>?;
+              final genreNameFromApi =
+                  genreNode?['name'] as String? ?? genreMap['name'] as String?;
+
+              if (genreNameFromApi != null &&
+                  genreNameFromApi.toLowerCase() == genreName.toLowerCase()) {
+                hasGenre = true;
+                break;
+              }
+            }
+          }
+
+          if (!hasGenre) continue;
+
+          final animeId = node['id'] as int;
+          final dynamic meanValue = node['mean'];
+          final double? globalScore = meanValue != null
+              ? (meanValue is int ? meanValue.toDouble() : meanValue as double)
+              : null;
+
+          final mediaType = node['media_type'];
+          final startDate = node['start_date'] as String?;
+          final endDate = node['end_date'] as String?;
+          final rank = node['rank'] as int?;
+          final airingStatus = node['status'] as String?;
+
+          String displayTitle = node['title'] as String? ?? 'Unknown Title';
+          final alt = node['alternative_titles'] as Map<String, dynamic>?;
+          if (alt != null) {
+            final en = alt['en'] as String?;
+            if (en != null && en.isNotEmpty) displayTitle = en;
+          }
+
+          // Check if anime is in user's list
+          bool inList = false;
+          String? currentList;
+          int episodesWatched = 0;
+
+          for (final a in provider.watching) {
+            if (a.id == animeId) {
+              inList = true;
+              currentList = 'watching';
+              episodesWatched = a.numEpisodesWatched ?? 0;
+              break;
+            }
+          }
+          if (!inList) {
+            for (final a in provider.planToWatch) {
+              if (a.id == animeId) {
+                inList = true;
+                currentList = 'plan_to_watch';
+                episodesWatched = a.numEpisodesWatched ?? 0;
+                break;
+              }
+            }
+          }
+          if (!inList) {
+            for (final a in provider.completed) {
+              if (a.id == animeId) {
+                inList = true;
+                currentList = 'completed';
+                episodesWatched = a.numEpisodesWatched ?? 0;
+                break;
+              }
+            }
+          }
+          if (!inList) {
+            for (final a in provider.onHold) {
+              if (a.id == animeId) {
+                inList = true;
+                currentList = 'on_hold';
+                episodesWatched = a.numEpisodesWatched ?? 0;
+                break;
+              }
+            }
+          }
+          if (!inList) {
+            for (final a in provider.dropped) {
+              if (a.id == animeId) {
+                inList = true;
+                currentList = 'dropped';
+                episodesWatched = a.numEpisodesWatched ?? 0;
+                break;
+              }
+            }
+          }
+
+          final studios = node['studios'] as List<dynamic>?;
+          final mainStudio = studios != null && studios.isNotEmpty
+              ? studios[0]['name'] as String
+              : null;
+
+          final genreNames =
+              genres
+                  ?.map((g) {
+                    final gMap = g as Map<String, dynamic>;
+                    final genreNode = gMap['node'] as Map<String, dynamic>?;
+                    return genreNode?['name'] as String? ??
+                        gMap['name'] as String?;
+                  })
+                  .whereType<String>()
+                  .toList() ??
+              [];
+
+          allGenreResults.add(
+            Anime(
+              id: animeId,
+              title: displayTitle,
+              mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
+              numEpisodesWatched: episodesWatched,
+              numTotalEpisodes: node['num_episodes'] as int?,
+              currentList: currentList,
+              globalScore: globalScore,
+              mediaType: mediaType,
+              airingStatus: airingStatus,
+              start_date: startDate,
+              end_date: endDate,
+              rank: rank,
+              inList: inList,
+              studio: mainStudio,
+              genres: genreNames,
+            ),
+          );
+        }
+
+        // Check if there's a next page
+        if (paging != null && paging['next'] != null) {
+          currentOffset += limit;
+        } else {
+          hasMore = false;
+        }
+
+        if (hasMore) {
+          await Future.delayed(const Duration(milliseconds: 100));
+        }
+      }
+
+      // Sort by score (highest first)
+      allGenreResults.sort((a, b) {
+        final scoreA = a.globalScore ?? 0;
+        final scoreB = b.globalScore ?? 0;
+        return scoreB.compareTo(scoreA);
+      });
+
+      debugPrint(
+        'Genre search returned ${allGenreResults.length} items for genre "$genreName" (fetched $pageCount pages)',
+      );
+
+      if (allGenreResults.isEmpty && mounted) {
+        setState(() {
+          _errorMessage =
+              "No anime found for genre '$genreName'. Please try a different genre.";
+        });
+      }
+
+      return allGenreResults;
+    } catch (e) {
+      debugPrint('Genre search error: $e');
+      return [];
+    }
+  }
+
   /// Search by rank - fetches ranking list with pagination (2 pages) and filters by rank range
   Future<List<Anime>> searchByRank(
     int targetRank,
     Animelistprovider provider,
   ) async {
-    // Get NSFW preference from provider
     final bool showNSFW = provider.showNSFW;
     debugPrint(
       '🔞 Rank search NSFW filter: ${showNSFW ? "ENABLED" : "DISABLED"}',
     );
 
-    // Validate rank range first
     if (targetRank < 1 || targetRank > 1000) {
       debugPrint('Rank search failed: Rank must be between 1 and 1000');
       if (mounted) {
@@ -128,14 +373,13 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
     }
 
     try {
-      // Show ranks from targetRank to targetRank+100
       final int maxRank = targetRank + 100;
       List<Anime> allRankedResults = [];
       int currentOffset = 0;
       const int limit = 500;
       bool hasMore = true;
       int pageCount = 0;
-      const int maxPages = 2; // Fetch 2 pages (1000 ranks total)
+      const int maxPages = 2;
 
       while (hasMore && pageCount < maxPages) {
         pageCount++;
@@ -148,7 +392,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
             'limit': limit.toString(),
             'offset': currentOffset.toString(),
             'fields':
-                'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios',
+                'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,genres,nsfw',
             'nsfw': showNSFW ? 'true' : 'false',
           },
         );
@@ -180,9 +424,11 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
           final node = item['node'] as Map<String, dynamic>;
           final rank = node['rank'] as int?;
 
-          // Only include anime with rank in our range
           if (rank != null && rank >= targetRank && rank <= maxRank) {
             foundTargetRank = true;
+
+            final isNsfw = node['nsfw'] == true;
+            if (isNsfw && !showNSFW) continue;
 
             final dynamic meanValue = node['mean'];
             final double? globalScore = meanValue != null
@@ -205,12 +451,10 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
 
             final animeId = node['id'] as int;
 
-            // Check if anime is in user's list
             bool inList = false;
             String? currentList;
             int episodesWatched = 0;
 
-            // Check all provider lists
             for (final a in provider.watching) {
               if (a.id == animeId) {
                 inList = true;
@@ -265,6 +509,19 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                 ? studios[0]['name'] as String
                 : null;
 
+            final genres = node['genres'] as List<dynamic>?;
+            final genreNames =
+                genres
+                    ?.map((g) {
+                      final gMap = g as Map<String, dynamic>;
+                      final genreNode = gMap['node'] as Map<String, dynamic>?;
+                      return genreNode?['name'] as String? ??
+                          gMap['name'] as String?;
+                    })
+                    .whereType<String>()
+                    .toList() ??
+                [];
+
             allRankedResults.add(
               Anime(
                 id: animeId,
@@ -282,62 +539,41 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                 rank: rank,
                 inList: inList,
                 studio: mainStudio,
+                genres: genreNames,
               ),
             );
           }
         }
 
-        // If we found the target rank and have enough results, we can stop
         if (foundTargetRank && allRankedResults.length >= 50) {
           hasMore = false;
           break;
         }
 
-        // Check if there's a next page
         if (paging != null && paging['next'] != null) {
           currentOffset += limit;
         } else {
           hasMore = false;
         }
 
-        // Add a small delay to avoid rate limiting
         if (hasMore) {
           await Future.delayed(const Duration(milliseconds: 100));
         }
       }
 
-      // Sort by rank
       allRankedResults.sort(
         (a, b) => (a.rank ?? 9999).compareTo(b.rank ?? 9999),
       );
 
-      // Show message if no results found
       if (allRankedResults.isEmpty && mounted) {
         setState(() {
           _errorMessage =
               "No anime found with rank $targetRank. Please try a different rank.";
         });
-      } else if (allRankedResults.isNotEmpty && mounted) {
-        // Show a message if the target rank wasn't found exactly
-        final lowestRank = allRankedResults.first.rank;
-        if (lowestRank != targetRank) {
-          setState(() {
-            _errorMessage =
-                "Note: Rank $targetRank doesn't exist. Showing ranks starting from $lowestRank.";
-          });
-          // Clear error after 3 seconds
-          Future.delayed(const Duration(seconds: 3), () {
-            if (mounted && _errorMessage != null) {
-              setState(() {
-                _errorMessage = null;
-              });
-            }
-          });
-        }
       }
 
       debugPrint(
-        'Rank search returned ${allRankedResults.length} items for ranks $targetRank-$maxRank (fetched $pageCount pages)',
+        'Rank search returned ${allRankedResults.length} items for ranks $targetRank-$maxRank',
       );
       return allRankedResults;
     } catch (e) {
@@ -346,9 +582,56 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
     }
   }
 
-  /// Searches for anime using the MAL API and marks each result with inList flag
-  /// based on whether the anime ID exists in any of the user's lists.
-  /// Prioritizes exact title matches at the top and shows English titles when available.
+  /// Checks if a query is likely a genre
+  bool _isGenreQuery(String query) {
+    // Common anime genres (case-insensitive)
+    final Set<String> commonGenres = {
+      'action',
+      'adventure',
+      'comedy',
+      'drama',
+      'fantasy',
+      'horror',
+      'mystery',
+      'romance',
+      'sci-fi',
+      'slice of life',
+      'sports',
+      'thriller',
+      'psychological',
+      'supernatural',
+      'mecha',
+      'ecchi',
+      'harem',
+      'isekai',
+      'magic',
+      'martial arts',
+      'historical',
+      'music',
+      'parody',
+      'police',
+      'samurai',
+      'school',
+      'shoujo',
+      'shounen',
+      'space',
+      'vampire',
+      'yaoi',
+      'yuri',
+      'gore',
+      'demons',
+      'cyberpunk',
+      'post-apocalyptic',
+      'time travel',
+      'game',
+      'military',
+    };
+
+    final lowerQuery = query.toLowerCase().trim();
+    return commonGenres.contains(lowerQuery);
+  }
+
+  /// Searches for anime using the MAL API
   Future<List<Anime>> searchAnime(
     String query,
     Animelistprovider provider,
@@ -363,10 +646,9 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
       return [];
     }
 
-    // Get NSFW preference from provider
     final bool showNSFW = provider.showNSFW;
     debugPrint(
-      '🔞 NSFW filter is set to: ${showNSFW ? "ENABLED (showing NSFW)" : "DISABLED (hiding NSFW)"}',
+      '🔞 NSFW filter is set to: ${showNSFW ? "ENABLED" : "DISABLED"}',
     );
 
     try {
@@ -399,26 +681,8 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
 
       debugPrint('📊 Search returned ${animeItems.length} raw results');
 
-      // Log how many NSFW items were found vs filtered
-      int nsfwCount = 0;
-      for (final item in animeItems) {
-        final node = item['node'] as Map<String, dynamic>;
-        final isNsfw = node['nsfw'] == true;
-        if (isNsfw) {
-          nsfwCount++;
-          debugPrint('  🔞 NSFW item found: ${node['title']}');
-        }
-      }
-
-      debugPrint(
-        '📊 Contains $nsfwCount NSFW items out of ${animeItems.length} total',
-      );
-
       if (animeItems.isEmpty) return [];
 
-      // ───────────────────────────────────────────────
-      // Build a map: animeId → {status, episodesWatched}
-      // ───────────────────────────────────────────────
       final Map<int, Map<String, dynamic>> animeDataMap = {};
 
       void addToListData(List<Anime> list, String status) {
@@ -436,8 +700,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
       addToListData(provider.onHold, 'on_hold');
       addToListData(provider.dropped, 'dropped');
 
-      // ───────────────────────────────────────────────
-
       final List<Anime> results = [];
       List<Anime> exactMatches = [];
       List<Anime> startsWithMatches = [];
@@ -448,11 +710,10 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
       for (final item in animeItems) {
         final node = item['node'] as Map<String, dynamic>;
 
-        // Check if this is NSFW and we're filtering it out
         final isNsfw = node['nsfw'] == true;
         if (isNsfw && !showNSFW) {
           debugPrint('  🚫 Filtering out NSFW item: ${node['title']}');
-          continue; // Skip NSFW items when filter is disabled
+          continue;
         }
 
         final dynamic meanValue = node['mean'];
@@ -466,16 +727,13 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
         final rank = node['rank'] as int?;
         final airingStatus = node['status'] as String?;
 
-        // Get titles - prioritize English title for display
         final alt = node['alternative_titles'] as Map<String, dynamic>?;
         final englishTitle = alt != null ? alt['en'] as String? : null;
 
-        // Use English title if available, otherwise use main title
         String displayTitle = (englishTitle != null && englishTitle.isNotEmpty)
             ? englishTitle
             : (node['title'] as String? ?? 'Unknown Title');
 
-        // For matching, use all title variations
         final List<String> titleVariations = [displayTitle.toLowerCase()];
         titleVariations.add((node['title'] as String? ?? '').toLowerCase());
 
@@ -493,11 +751,17 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
             ? studios[0]['name'] as String
             : null;
 
-        // Extract genres
         final genres = node['genres'] as List<dynamic>?;
         List<String> genreNames = [];
         if (genres != null) {
-          genreNames = genres.map((g) => g['name'] as String).toList();
+          genreNames = genres
+              .map((g) {
+                final gMap = g as Map<String, dynamic>;
+                final genreNode = gMap['node'] as Map<String, dynamic>?;
+                return genreNode?['name'] as String? ?? gMap['name'] as String?;
+              })
+              .whereType<String>()
+              .toList();
         }
 
         final anime = Anime(
@@ -518,7 +782,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
           genres: genreNames,
         );
 
-        // Check for exact match (case-insensitive)
         bool isExactMatch = false;
         for (final title in titleVariations) {
           if (title == searchQuery) {
@@ -529,33 +792,20 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
 
         if (isExactMatch) {
           exactMatches.add(anime);
-        }
-        // Check if title starts with search query
-        else if (titleVariations.any(
+        } else if (titleVariations.any(
           (title) => title.startsWith(searchQuery),
         )) {
           startsWithMatches.add(anime);
-        }
-        // Check if title contains search query
-        else if (titleVariations.any((title) => title.contains(searchQuery))) {
-          containsMatches.add(anime);
         } else {
           containsMatches.add(anime);
         }
       }
 
-      // Combine results: exact matches first, then starts with, then contains
       results.addAll(exactMatches);
       results.addAll(startsWithMatches);
       results.addAll(containsMatches);
 
-      debugPrint(
-        '📊 Search returned ${results.length} items after filtering (Exact: ${exactMatches.length}, StartsWith: ${startsWithMatches.length}, Contains: ${containsMatches.length})',
-      );
-      debugPrint(
-        '🔞 NSFW filter ${showNSFW ? "ENABLED" : "DISABLED"} - ${showNSFW ? "Showing NSFW" : "NSFW hidden"}',
-      );
-
+      debugPrint('📊 Search returned ${results.length} items after filtering');
       return results;
     } catch (e) {
       debugPrint('Search error: $e');
@@ -585,125 +835,144 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
       ),
       body: Column(
         children: [
-          // Search bar row (stays at the top)
+          // Search bar row
           Padding(
             padding: const EdgeInsets.all(16.0),
-            child: Column(
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.search, size: 28),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        decoration: InputDecoration(
-                          hintText: 'Title or rank number (1-1000)',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          errorText: _errorMessage,
-                        ),
-                        textInputAction: TextInputAction.search,
-                        onChanged: (value) {
-                          // Clear error when user starts typing
-                          if (_errorMessage != null) {
-                            setState(() {
-                              _errorMessage = null;
-                            });
-                          }
-                        },
-                        onSubmitted: (value) async {
-                          final provider = Provider.of<Animelistprovider>(
-                            context,
-                            listen: false,
-                          );
-
-                          final query = value.trim();
-
-                          if (query.isEmpty) return;
-
-                          // Check if query is a number (rank search)
-                          final int? rankNumber = int.tryParse(query);
-
-                          if (rankNumber != null) {
-                            // This is a number, so it's a rank search
-                            // Validate rank range (1-1000)
-                            if (rankNumber < 1 || rankNumber > 1000) {
-                              setState(() {
-                                _errorMessage =
-                                    "Please search a rank between 1 - 1000";
-                                _results = [];
-                                _isLoading = false;
-                                _isRankSearch = false;
-                              });
-                              return;
-                            }
-
-                            // Valid rank number
-                            setState(() {
-                              _searchTitle = query;
-                              _isLoading = true;
-                              _errorMessage = null;
-                              _isRankSearch = true;
-                            });
-                            _controller.clear();
-
-                            final results = await searchByRank(
-                              rankNumber,
-                              provider,
-                            );
-
-                            if (mounted) {
-                              setState(() {
-                                _results = results;
-                                _isLoading = false;
-                              });
-                            }
-                            print(
-                              'Rank search → ${results.length} results for rank $rankNumber',
-                            );
-                          } else {
-                            // Not a number, so it's a text search
-                            // Validate minimum length
-                            if (query.length < 3) {
-                              setState(() {
-                                _errorMessage =
-                                    "Search query must be at least 3 characters long";
-                                _results = [];
-                                _isLoading = false;
-                                _isRankSearch = false;
-                              });
-                              return;
-                            }
-
-                            setState(() {
-                              _searchTitle = query;
-                              _isLoading = true;
-                              _errorMessage = null;
-                              _isRankSearch = false;
-                            });
-                            _controller.clear();
-
-                            final results = await searchAnime(query, provider);
-
-                            if (mounted) {
-                              setState(() {
-                                _results = results;
-                                _isLoading = false;
-                              });
-                            }
-                            print('Text search → ${results.length} results');
-                          }
-                        },
+                const Icon(Icons.search, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    decoration: InputDecoration(
+                      hintText:
+                          'Title, rank (1-1000),genre("sci-fi","action","romance")',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      errorText: _errorMessage,
                     ),
-                    const SizedBox(width: 12),
-                  ],
+                    textInputAction: TextInputAction.search,
+                    onChanged: (value) {
+                      if (_errorMessage != null) {
+                        setState(() {
+                          _errorMessage = null;
+                        });
+                      }
+                    },
+                    onSubmitted: (value) async {
+                      final provider = Provider.of<Animelistprovider>(
+                        context,
+                        listen: false,
+                      );
+
+                      final query = value.trim();
+
+                      if (query.isEmpty) return;
+
+                      // Check if it's a rank number
+                      final int? rankNumber = int.tryParse(query);
+
+                      if (rankNumber != null) {
+                        // Rank search
+                        if (rankNumber < 1 || rankNumber > 1000) {
+                          setState(() {
+                            _errorMessage =
+                                "Please search a rank between 1 - 1000";
+                            _results = [];
+                            _isLoading = false;
+                            _isRankSearch = false;
+                            _isGenreSearch = false;
+                          });
+                          return;
+                        }
+
+                        setState(() {
+                          _searchTitle = query;
+                          _isLoading = true;
+                          _errorMessage = null;
+                          _isRankSearch = true;
+                          _isGenreSearch = false;
+                        });
+                        _controller.clear();
+
+                        final results = await searchByRank(
+                          rankNumber,
+                          provider,
+                        );
+
+                        if (mounted) {
+                          setState(() {
+                            _results = results;
+                            _isLoading = false;
+                          });
+                        }
+                        print(
+                          'Rank search → ${results.length} results for rank $rankNumber',
+                        );
+                      }
+                      // Check if it's a genre
+                      else if (_isGenreQuery(query)) {
+                        setState(() {
+                          _searchTitle = query;
+                          _isLoading = true;
+                          _errorMessage = null;
+                          _isRankSearch = false;
+                          _isGenreSearch = true;
+                        });
+                        _controller.clear();
+
+                        final results = await searchByGenre(query, provider);
+
+                        if (mounted) {
+                          setState(() {
+                            _results = results;
+                            _isLoading = false;
+                          });
+                        }
+                        print(
+                          'Genre search → ${results.length} results for genre "$query"',
+                        );
+                      } else {
+                        // Text search (minimum 3 characters)
+                        if (query.length < 3) {
+                          setState(() {
+                            _errorMessage =
+                                "Search query must be at least 3 characters long";
+                            _results = [];
+                            _isLoading = false;
+                            _isRankSearch = false;
+                            _isGenreSearch = false;
+                          });
+                          return;
+                        }
+
+                        setState(() {
+                          _searchTitle = query;
+                          _isLoading = true;
+                          _errorMessage = null;
+                          _isRankSearch = false;
+                          _isGenreSearch = false;
+                        });
+                        _controller.clear();
+
+                        final results = await searchAnime(query, provider);
+
+                        if (mounted) {
+                          setState(() {
+                            _results = results;
+                            _isLoading = false;
+                          });
+                        }
+                        print('Text search → ${results.length} results');
+                      }
+                    },
+                  ),
                 ),
               ],
             ),
@@ -722,6 +991,8 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                 child: Text(
                   _isRankSearch && _results.isNotEmpty
                       ? "Showing ranks ${_results.first.rank} - ${_results.last.rank}"
+                      : _isGenreSearch
+                      ? "Top rated ${_searchTitle.toUpperCase()} anime (${_results.length} results)"
                       : "Search results for: $_searchTitle",
                   style: TextStyle(
                     fontSize: 14,
@@ -732,31 +1003,33 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
               ),
             ),
 
-          // Main content area with RefreshIndicator
+          // Main content area
           Expanded(
             child: RefreshIndicator(
               onRefresh: _refreshResults,
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : _results.isEmpty
-                  ? const Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.movie_filter_outlined,
-                          size: 80,
-                          color: Colors.grey,
-                        ),
-                        SizedBox(height: 16),
-                        Text(
-                          "Search for your favorite anime\nor enter a rank number (1-1000)",
-                          style: TextStyle(
-                            fontSize: 18,
+                  ? const Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.movie_filter_outlined,
+                            size: 80,
                             color: Colors.grey,
                           ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+                          SizedBox(height: 16),
+                          Text(
+                            "Search for anime by:\n• Title (e.g., 'Attack on Titan')\n• Rank 1-1000 (e.g., '5')\n• Genre (e.g., 'action', 'romance', 'sci-fi')",
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Colors.grey,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
                     )
                   : Column(
                       children: [
@@ -801,6 +1074,8 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                           anime.id,
                                         ) ??
                                         'No synopsis available';
+                                    final completeAnime = await provider
+                                        .fetchSingleAnimeDetails(anime.id);
 
                                     if (!context.mounted) return;
 
@@ -809,7 +1084,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                       MaterialPageRoute(
                                         builder: (context) =>
                                             AnimeDetailsScreen(
-                                              anime: anime,
+                                              anime: completeAnime!,
                                               episodeLength: episodeLength,
                                               synopsis: synopsis,
                                               animeCategory:
@@ -875,7 +1150,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                        // Image takes most of the space
                                         Expanded(
                                           child:
                                               anime.mainPicture.isNotEmpty &&
@@ -902,8 +1176,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                                   color: Colors.grey,
                                                 ),
                                         ),
-
-                                        // Title below the image
                                         Padding(
                                           padding: const EdgeInsets.all(8.0),
                                           child: Text(
@@ -921,8 +1193,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                             ),
                                           ),
                                         ),
-
-                                        // Show rank if available
                                         if (anime.rank != null)
                                           Padding(
                                             padding: const EdgeInsets.symmetric(
@@ -941,8 +1211,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                               ),
                                             ),
                                           ),
-
-                                        // Optional: small badge if in user's list
                                         if (anime.inList)
                                           Padding(
                                             padding: const EdgeInsets.only(
