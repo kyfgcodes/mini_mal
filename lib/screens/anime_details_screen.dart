@@ -233,11 +233,54 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     });
   }
 
+  void _showNoJapaneseTitleMessage() {
+    final overlay = Overlay.of(context);
+    final overlayEntry = OverlayEntry(
+      builder: (context) => Positioned(
+        top: MediaQuery.of(context).size.height / 2.5,
+        left: 0,
+        right: 0,
+        child: Material(
+          color: Colors.transparent,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.black87,
+                borderRadius: BorderRadius.circular(30),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.2),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: const Text(
+                'No Japanese Title',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    overlay.insert(overlayEntry);
+
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      overlayEntry.remove();
+    });
+  }
+
   void _showRomajiTitleDialog(String romajiTitle) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Romaji Title'),
+        title: const Text('Japanese Title'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -722,8 +765,19 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   Widget build(BuildContext context) {
     return Consumer<Animelistprovider>(
       builder: (context, provider, child) {
-        final displayAnime =
-            provider.getAnimeById(widget.anime.id) ?? widget.anime;
+        final displayAnime = widget.anime;
+
+        // Determine which title to show as main title (prioritize English)
+        final mainDisplayTitle =
+            (displayAnime.englishTitle != null &&
+                displayAnime.englishTitle!.isNotEmpty)
+            ? displayAnime.englishTitle!
+            : displayAnime.title;
+
+        // Check if romaji title is different from English title
+        final englishTitle = displayAnime.englishTitle ?? displayAnime.title;
+        final romajiTitle = displayAnime.title;
+        final hasDifferentJapaneseTitle = romajiTitle != englishTitle;
 
         return Scaffold(
           backgroundColor: const Color.fromARGB(255, 155, 209, 240),
@@ -736,7 +790,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Title with copy on tap and long-press to show Romaji title
+                // Title with copy on tap and dropdown to show Japanese title
                 Padding(
                   padding: const EdgeInsets.fromLTRB(6, 12, 16, 8),
                   child: Row(
@@ -746,12 +800,12 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                         child: GestureDetector(
                           onTap: () {
                             Clipboard.setData(
-                              ClipboardData(text: displayAnime.title),
+                              ClipboardData(text: mainDisplayTitle),
                             );
                             _showCopyConfirmation();
                           },
                           child: Text(
-                            displayAnime.title,
+                            mainDisplayTitle,
                             style: TextStyle(
                               fontSize: MediaQuery.sizeOf(context).width / 18,
                               fontStyle: FontStyle.italic,
@@ -769,17 +823,10 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                       const SizedBox(width: 8),
                       GestureDetector(
                         onTap: () {
-                          final originalTitle = displayAnime.originalTitle;
-                          if (originalTitle != null &&
-                              originalTitle.isNotEmpty) {
-                            _showRomajiTitleDialog(originalTitle);
+                          if (hasDifferentJapaneseTitle) {
+                            _showRomajiTitleDialog(romajiTitle);
                           } else {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('No Romaji title available'),
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
+                            _showNoJapaneseTitleMessage();
                           }
                         },
                         child: Icon(

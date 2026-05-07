@@ -135,9 +135,12 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
         break;
     }
 
-    setState(() {
-      _animeList = sortedList;
-    });
+    // Check mounted before setState
+    if (mounted) {
+      setState(() {
+        _animeList = sortedList;
+      });
+    }
   }
 
   void _showSortOptionsDialog() {
@@ -393,10 +396,12 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                 ),
                 ElevatedButton(
                   onPressed: () {
-                    setState(() {
-                      _selectedYear = tempYear;
-                      _selectedSeason = tempSeason;
-                    });
+                    if (mounted) {
+                      setState(() {
+                        _selectedYear = tempYear;
+                        _selectedSeason = tempSeason;
+                      });
+                    }
                     Navigator.pop(dialogContext);
                     _fetchSeasonalAnime();
                   },
@@ -429,21 +434,27 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
   }
 
   Future<void> _fetchSeasonalAnime() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-      _animeList = [];
-    });
+    // Check mounted before setState
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+        _animeList = [];
+      });
+    }
 
     try {
       final String? accessToken = await const FlutterSecureStorage().read(
         key: 'access_token',
       );
       if (accessToken == null || accessToken.isEmpty) {
-        setState(() {
-          _errorMessage = 'Please log in to view seasonal anime';
-          _isLoading = false;
-        });
+        // Check mounted before setState
+        if (mounted) {
+          setState(() {
+            _errorMessage = 'Please log in to view seasonal anime';
+            _isLoading = false;
+          });
+        }
         return;
       }
 
@@ -467,6 +478,9 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
         url,
         headers: {'Authorization': 'Bearer $accessToken'},
       );
+
+      // Check if widget is still mounted before processing response
+      if (!mounted) return;
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -549,32 +563,44 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
           );
         }
 
-        setState(() {
-          _animeList = newAnimeList;
-          _isLoading = false;
-        });
+        // Check mounted before setState
+        if (mounted) {
+          setState(() {
+            _animeList = newAnimeList;
+            _isLoading = false;
+          });
+        }
 
         _sortAnimeList();
 
         debugPrint('Loaded ${_animeList.length} seasonal anime');
       } else if (response.statusCode == 404) {
-        setState(() {
-          _errorMessage = 'No seasonal anime found';
-          _isLoading = false;
-        });
+        // Check mounted before setState
+        if (mounted) {
+          setState(() {
+            _errorMessage = 'No seasonal anime found';
+            _isLoading = false;
+          });
+        }
       } else {
-        setState(() {
-          _errorMessage =
-              "Failed to fetch seasonal anime. HTTP ${response.statusCode}";
-          _isLoading = false;
-        });
+        // Check mounted before setState
+        if (mounted) {
+          setState(() {
+            _errorMessage =
+                "Failed to fetch seasonal anime. HTTP ${response.statusCode}";
+            _isLoading = false;
+          });
+        }
       }
     } catch (e) {
       debugPrint('Error: $e');
-      setState(() {
-        _errorMessage = "Error: ${e.toString()}";
-        _isLoading = false;
-      });
+      // Check mounted before setState
+      if (mounted) {
+        setState(() {
+          _errorMessage = "Error: ${e.toString()}";
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -619,7 +645,8 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
       final animeWithRelated = Anime(
         id: animeToUse.id,
         title: animeToUse.title,
-        originalTitle: animeToUse.originalTitle,
+        romajiTitle: animeToUse.romajiTitle,
+        englishTitle: animeToUse.englishTitle,
         mainPicture: animeToUse.mainPicture,
         numEpisodesWatched: animeToUse.numEpisodesWatched,
         numTotalEpisodes: animeToUse.numTotalEpisodes,

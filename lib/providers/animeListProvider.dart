@@ -146,7 +146,6 @@ class Animelistprovider extends ChangeNotifier {
             Anime(
               id: node['id'] as int,
               title: displayTitle,
-              originalTitle: originalTitle,
               mainPicture: node['main_picture'] as Map<String, dynamic>,
               numEpisodesWatched: listStatus?['num_episodes_watched'] as int?,
               numTotalEpisodes: node['num_episodes'] as int?,
@@ -1545,7 +1544,7 @@ class Animelistprovider extends ChangeNotifier {
   Future<Anime?> fetchSingleAnimeDetails(int animeId) async {
     final String? accessToken = await getValidAccessToken();
     if (accessToken == null) {
-      debugPrint('No access token found');
+      debugPrint('❌ No access token found');
       return null;
     }
 
@@ -1555,26 +1554,130 @@ class Animelistprovider extends ChangeNotifier {
         '/v2/anime/$animeId',
         {
           'fields':
-              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,list_status,related_anime{node{alternative_titles}}',
+              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,list_status,related_anime{node{alternative_titles}},genres',
           'nsfw': _showNSFW ? 'true' : 'false',
         },
       );
 
-      debugPrint('Fetching anime details for ID: $animeId');
+      debugPrint('🌐 Fetching anime details for ID: $animeId');
+      debugPrint('📡 API URL: $uri');
 
       final response = await http.get(
         uri,
         headers: {'Authorization': 'Bearer $accessToken'},
       );
 
+      debugPrint('📊 Response status code: ${response.statusCode}');
+
       if (response.statusCode != 200) {
         debugPrint(
-          'Failed to fetch anime details: ${response.statusCode} - ${response.body}',
+          '❌ Failed to fetch anime details: ${response.statusCode} - ${response.body}',
         );
         return null;
       }
 
       final Map<String, dynamic> data = json.decode(response.body);
+
+      // ============================================================
+      // DEBUG: Print ALL data from the API response
+      // ============================================================
+      debugPrint('═══════════════════════════════════════════════════════════');
+      debugPrint('📦 FULL API RESPONSE for anime ID: $animeId');
+      debugPrint('═══════════════════════════════════════════════════════════');
+
+      // Print basic info
+      debugPrint('🔹 ID: ${data['id']}');
+      debugPrint('🔹 Title: ${data['title']}');
+      debugPrint('🔹 Type: ${data['media_type']}');
+      debugPrint('🔹 Status: ${data['status']}');
+      debugPrint('🔹 Episodes: ${data['num_episodes']}');
+      debugPrint('🔹 Score: ${data['mean']}');
+      debugPrint('🔹 Rank: ${data['rank']}');
+
+      // Print alternative titles (important!)
+      debugPrint('🔸 ALTERNATIVE TITLES:');
+      if (data['alternative_titles'] != null) {
+        final altTitles = data['alternative_titles'] as Map<String, dynamic>;
+        debugPrint('  - en (English): ${altTitles['en']}');
+        debugPrint('  - ja (Japanese/Romaji): ${altTitles['ja']}');
+        debugPrint('  - synonyms: ${altTitles['synonyms']}');
+      } else {
+        debugPrint('  - No alternative titles available');
+      }
+
+      // Print main picture
+      debugPrint('🔸 MAIN PICTURE:');
+      if (data['main_picture'] != null) {
+        final mainPic = data['main_picture'] as Map<String, dynamic>;
+        debugPrint('  - medium: ${mainPic['medium']}');
+        debugPrint('  - large: ${mainPic['large']}');
+      }
+
+      // Print start and end dates
+      debugPrint('🔸 DATES:');
+      debugPrint('  - Start: ${data['start_date']}');
+      debugPrint('  - End: ${data['end_date']}');
+
+      // Print studios
+      debugPrint('🔸 STUDIOS:');
+      if (data['studios'] != null && data['studios'] is List) {
+        final studios = data['studios'] as List;
+        for (var i = 0; i < studios.length; i++) {
+          final studio = studios[i] as Map<String, dynamic>;
+          debugPrint('  - ${i + 1}. ${studio['name']} (ID: ${studio['id']})');
+        }
+      } else {
+        debugPrint('  - No studios available');
+      }
+
+      // Print genres
+      debugPrint('🔸 GENRES:');
+      if (data['genres'] != null && data['genres'] is List) {
+        final genres = data['genres'] as List;
+        for (var i = 0; i < genres.length; i++) {
+          final genre = genres[i] as Map<String, dynamic>;
+          debugPrint('  - ${i + 1}. ${genre['name']}');
+        }
+      } else {
+        debugPrint('  - No genres available');
+      }
+
+      // Print list status (if in user's list)
+      debugPrint('🔸 LIST STATUS:');
+      if (data['list_status'] != null) {
+        final listStatus = data['list_status'] as Map<String, dynamic>;
+        debugPrint('  - Status: ${listStatus['status']}');
+        debugPrint('  - Score: ${listStatus['score']}');
+        debugPrint(
+          '  - Episodes watched: ${listStatus['num_episodes_watched']}',
+        );
+        debugPrint('  - Updated at: ${listStatus['updated_at']}');
+      } else {
+        debugPrint('  - Not in user\'s list');
+      }
+
+      // Print related anime
+      debugPrint('🔸 RELATED ANIME:');
+      if (data['related_anime'] != null && data['related_anime'] is List) {
+        final related = data['related_anime'] as List;
+        for (var i = 0; i < related.length; i++) {
+          final relation = related[i] as Map<String, dynamic>;
+          final node = relation['node'] as Map<String, dynamic>;
+          final altTitles = node['alternative_titles'] as Map<String, dynamic>?;
+          debugPrint(
+            '  - ${i + 1}. ${node['title']} (${relation['relation_type_formatted']})',
+          );
+          if (altTitles != null) {
+            debugPrint('      English: ${altTitles['en']}');
+            debugPrint('      Romaji: ${altTitles['ja']}');
+          }
+        }
+      } else {
+        debugPrint('  - No related anime');
+      }
+
+      debugPrint('═══════════════════════════════════════════════════════════');
+      // ============================================================
 
       final List<RelatedAnime> relatedAnimeList = [];
       final relatedAnimeData = data['related_anime'];
@@ -1595,6 +1698,7 @@ class Animelistprovider extends ChangeNotifier {
             final altTitles =
                 nodeData['alternative_titles'] as Map<String, dynamic>?;
             final englishTitle = altTitles?['en'] as String?;
+            final romajiTitle = altTitles?['ja'] as String?;
 
             relatedAnimeList.add(
               RelatedAnime(
@@ -1603,6 +1707,7 @@ class Animelistprovider extends ChangeNotifier {
                 englishTitle: englishTitle,
                 relationType: relationType,
                 imageUrl: null,
+                romajiTitle: romajiTitle,
               ),
             );
           }
@@ -1634,28 +1739,39 @@ class Animelistprovider extends ChangeNotifier {
       final airingStatus = data['status'] as String?;
       final rank = data['rank'] as int?;
 
-      final originalTitle = data['title'] as String?;
-
-      // For English title, check alternative_titles['en']
-      final alt = data['alternative_titles'] as Map<String, dynamic>?;
-      final englishTitle = alt != null ? alt['en'] as String? : null;
-
-      // Use English title if available, otherwise use original
-      String displayTitle = (englishTitle != null && englishTitle.isNotEmpty)
-          ? englishTitle
-          : (originalTitle ?? 'Unknown Title');
-
+      // Get studios
       final studios = data['studios'] as List<dynamic>?;
       final mainStudio = studios != null && studios.isNotEmpty
           ? studios[0]['name'] as String
           : null;
 
+      // Get genres
       final genresList = data['genres'] as List? ?? [];
+
+      // Get the original title from MAL (this is typically Romaji for Japanese anime)
+      final originalRomajiTitle = data['title'] as String?;
+
+      // Get alternative titles
+      final alt = data['alternative_titles'] as Map<String, dynamic>?;
+      final englishTitle = alt != null ? alt['en'] as String? : null;
+      final romajiTitle = alt != null ? alt['ja'] as String? : null;
+
+      // Store Romaji as the main title (original)
+      final mainTitle = originalRomajiTitle ?? romajiTitle ?? 'Unknown Title';
+
+      // Log the titles for debugging
+      debugPrint('📋 FINAL TITLE MAPPING for anime ID $animeId:');
+      debugPrint('  - Main Title (Romaji/Original): $mainTitle');
+      debugPrint('  - English Title: $englishTitle');
+      debugPrint('  - Romaji Title (from alternative_titles): $romajiTitle');
+      debugPrint('  - Main Studio: $mainStudio');
+      debugPrint('  - Genres: $genresList');
 
       final anime = Anime(
         id: data['id'] as int,
-        title: displayTitle,
-        originalTitle: originalTitle,
+        title: mainTitle, // Store Romaji/Original as the main title
+        romajiTitle: romajiTitle, // Store alternative romaji if available
+        englishTitle: englishTitle, // Store English title separately
         mainPicture: data['main_picture'] as Map<String, dynamic>? ?? {},
         numEpisodesWatched: numEpisodesWatched ?? 0,
         numTotalEpisodes: data['num_episodes'] as int?,
@@ -1674,10 +1790,10 @@ class Animelistprovider extends ChangeNotifier {
         updatedAt: updatedAt,
       );
 
-      debugPrint('Successfully fetched complete anime: ${anime.title}');
+      debugPrint('✅ Successfully fetched complete anime: ${anime.title}');
       return anime;
     } catch (e) {
-      debugPrint('Error fetching single anime: $e');
+      debugPrint('❌ Error fetching single anime: $e');
       return null;
     }
   }

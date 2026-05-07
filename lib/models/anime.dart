@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 class Anime {
   Anime({
     required this.id,
-    this.originalTitle,
-    this.japaneseTitle,
+    this.englishTitle,
+    this.romajiTitle,
     required this.title,
     required this.mainPicture,
     this.numEpisodesWatched,
@@ -40,8 +40,8 @@ class Anime {
 
   final int id;
   final int? score;
-  final String? originalTitle;
-  final String? japaneseTitle;
+  final String? englishTitle;
+  final String? romajiTitle;
   final String title;
   final String? currentList;
   final Map<String, dynamic> mainPicture;
@@ -115,6 +115,7 @@ class Anime {
 class RelatedAnime {
   final int id;
   final String title;
+  final String? romajiTitle;
   final String? imageUrl;
   final String? englishTitle;
   final String relationType; // e.g., "Sequel", "Prequel", "Spin-off", etc.
@@ -122,17 +123,22 @@ class RelatedAnime {
   RelatedAnime({
     required this.id,
     required this.title,
+    this.romajiTitle,
     this.imageUrl,
     this.englishTitle,
     required this.relationType,
   });
 
   factory RelatedAnime.fromJson(Map<String, dynamic> json) {
+    final altTitles =
+        json['node']?['alternative_titles'] as Map<String, dynamic>?;
     return RelatedAnime(
       id: json['mal_id'] as int,
-      title: json['title'] as String,
+      title: json['title'] as String? ?? 'Unknown',
       imageUrl: json['images']?['jpg']?['image_url'] as String?,
       relationType: json['relation_type'] as String? ?? 'Related',
+      englishTitle: altTitles?['en'] as String?,
+      romajiTitle: altTitles?['ja'] as String?, // Add this
     );
   }
 }

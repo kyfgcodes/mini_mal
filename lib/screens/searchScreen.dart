@@ -835,6 +835,8 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                             anime.id,
                                           ) ??
                                           'No synopsis available';
+                                      final completeAnime = await provider
+                                          .fetchSingleAnimeDetails(anime.id);
 
                                       if (!context.mounted) return;
 
@@ -843,7 +845,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                         MaterialPageRoute(
                                           builder: (context) =>
                                               AnimeDetailsScreen(
-                                                anime: anime,
+                                                anime: completeAnime!,
                                                 episodeLength: episodeLength,
                                                 synopsis: synopsis,
                                                 animeCategory:

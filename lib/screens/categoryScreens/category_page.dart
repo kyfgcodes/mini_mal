@@ -648,19 +648,57 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                               anime: anime,
                               onTap: () async {
                                 await navigateOnce(() async {
-                                  final episodeLength = await provider
-                                      .fetchEpisodeLengthJikan(anime.id);
+                                  // Show loading indicator
+                                  if (!context.mounted) return;
+
+                                  // Show a dialog or snackbar to indicate loading
+                                  final scaffoldMessenger =
+                                      ScaffoldMessenger.of(context);
+                                  scaffoldMessenger.showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Loading anime details...'),
+                                      duration: Duration(seconds: 1),
+                                    ),
+                                  );
+
+                                  // Fetch complete anime details with synopsis and episode length
+                                  final completeAnime = await provider
+                                      .fetchSingleAnimeDetails(anime.id);
+
+                                  if (!context.mounted) return;
+
+                                  if (completeAnime == null) {
+                                    // Show error if fetch failed
+                                    scaffoldMessenger.showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Failed to load anime details',
+                                        ),
+                                        backgroundColor: Colors.redAccent,
+                                      ),
+                                    );
+                                    return;
+                                  }
+
+                                  // Fetch synopsis (still needed for the details screen)
                                   final synopsis = await provider.fetchSynopsis(
                                     anime.id,
                                   );
+
+                                  // Fetch episode length
+                                  final episodeLength = await provider
+                                      .fetchEpisodeLengthJikan(anime.id);
+
                                   if (!context.mounted) return;
 
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(
                                       builder: (context) => AnimeDetailsScreen(
-                                        anime: anime,
-                                        synopsis: synopsis!,
+                                        anime: completeAnime,
+                                        synopsis:
+                                            synopsis ??
+                                            'No synopsis available.',
                                         episodeLength: episodeLength,
                                         animeCategory: widget.currentLabel,
                                       ),
