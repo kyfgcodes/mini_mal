@@ -663,6 +663,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
     final filteredList = _filteredAnimeList;
     final seasonDisplay = _getSeasonDisplayName(_selectedSeason);
 
+    // Always show the Column structure, regardless of whether filteredList is empty
     return Scaffold(
       backgroundColor: const Color(0xFF0D1117),
       appBar: AppBar(
@@ -683,13 +684,11 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
         ),
         backgroundColor: const Color.fromARGB(255, 0, 0, 0),
         actions: [
-          // Filter button
           IconButton(
             icon: const Icon(Icons.filter_alt, color: Colors.white),
             onPressed: _showFilterDialog,
             tooltip: 'Filter by year and season',
           ),
-          // Sort button
           IconButton(
             icon: const Icon(Icons.sort, color: Colors.white),
             onPressed: _showSortOptionsDialog,
@@ -726,16 +725,9 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                 ],
               ),
             )
-          : filteredList.isEmpty
-          ? Center(
-              child: Text(
-                "No ${_selectedCategory} anime found for $seasonDisplay $_selectedYear",
-                style: const TextStyle(color: Colors.white),
-              ),
-            )
           : Column(
               children: [
-                // Category tabs
+                // Category tabs - ALWAYS displayed
                 Container(
                   height: 50,
                   margin: const EdgeInsets.only(top: 8),
@@ -776,47 +768,73 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                     },
                   ),
                 ),
-                // Grid
+                // Content area - shows either grid or empty message
                 Expanded(
-                  child: GridView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 0.65,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 16,
-                        ),
-                    itemCount: filteredList.length,
-                    itemBuilder: (context, index) {
-                      final anime = filteredList[index];
+                  child: filteredList.isEmpty
+                      ? Center(
+                          child: Text(
+                            "No ${_selectedCategory} anime found for $seasonDisplay $_selectedYear",
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        )
+                      : GridView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.all(16),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                childAspectRatio: 0.65,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 16,
+                              ),
+                          itemCount: filteredList.length,
+                          itemBuilder: (context, index) {
+                            final anime = filteredList[index];
 
-                      return GestureDetector(
-                        onTap: () => _navigateToAnimeDetails(anime),
-                        child: InkWell(
-                          onTap: () => _navigateToAnimeDetails(anime),
-                          borderRadius: BorderRadius.circular(12),
-                          splashColor: const Color.fromARGB(255, 49, 158, 248),
-                          highlightColor: Colors.white.withValues(alpha: 0.1),
-                          child: Card(
-                            elevation: 4,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(13),
-                            ),
-                            clipBehavior: Clip.hardEdge,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(
-                                  child:
-                                      anime.mainPicture != null &&
-                                          anime.mainPicture!['large'] != null
-                                      ? Image.network(
-                                          anime.mainPicture!['large'] as String,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
-                                              Container(
+                            return GestureDetector(
+                              onTap: () => _navigateToAnimeDetails(anime),
+                              child: InkWell(
+                                onTap: () => _navigateToAnimeDetails(anime),
+                                borderRadius: BorderRadius.circular(12),
+                                splashColor: const Color.fromARGB(
+                                  255,
+                                  49,
+                                  158,
+                                  248,
+                                ),
+                                highlightColor: Colors.white.withValues(
+                                  alpha: 0.1,
+                                ),
+                                child: Card(
+                                  elevation: 4,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                  clipBehavior: Clip.hardEdge,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(
+                                        child:
+                                            anime.mainPicture != null &&
+                                                anime.mainPicture!['large'] !=
+                                                    null
+                                            ? Image.network(
+                                                anime.mainPicture!['large']
+                                                    as String,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (_, __, ___) =>
+                                                    Container(
+                                                      color: Colors.grey[800],
+                                                      child: const Icon(
+                                                        Icons.movie,
+                                                        size: 50,
+                                                        color: Colors.white54,
+                                                      ),
+                                                    ),
+                                              )
+                                            : Container(
                                                 color: Colors.grey[800],
                                                 child: const Icon(
                                                   Icons.movie,
@@ -824,64 +842,57 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                                                   color: Colors.white54,
                                                 ),
                                               ),
-                                        )
-                                      : Container(
-                                          color: Colors.grey[800],
-                                          child: const Icon(
-                                            Icons.movie,
-                                            size: 50,
-                                            color: Colors.white54,
-                                          ),
-                                        ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.all(8.0),
-                                  child: Text(
-                                    anime.title,
-                                    textAlign: TextAlign.center,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.black,
-                                    ),
-                                  ),
-                                ),
-                                if (anime.inList)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 6),
-                                    child: Center(
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: _getListColor(
-                                            anime.currentList,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.all(8.0),
                                         child: Text(
-                                          anime.displayListName,
+                                          anime.title,
+                                          textAlign: TextAlign.center,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
-                                            color: Colors.white,
                                             fontSize: 14,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.black,
                                           ),
                                         ),
                                       ),
-                                    ),
+                                      if (anime.inList)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 6,
+                                          ),
+                                          child: Center(
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 4,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: _getListColor(
+                                                  anime.currentList,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              child: Text(
+                                                anime.displayListName,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                              ],
-                            ),
-                          ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
                 ),
               ],
             ),
