@@ -583,6 +583,27 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           });
 
           _updateCategoriesFromAnimeList();
+
+          final titleCounts = <String, int>{};
+          for (final anime in allAnime) {
+            final title = anime.title.toLowerCase();
+            titleCounts[title] = (titleCounts[title] ?? 0) + 1;
+          }
+          final duplicates = titleCounts.entries
+              .where((e) => e.value > 1)
+              .toList();
+          if (duplicates.isNotEmpty) {
+            debugPrint(
+              '⚠️ WARNING: Found ${duplicates.length} duplicate titles in final list!',
+            );
+            for (final dup in duplicates.take(5)) {
+              debugPrint('  - "${dup.key}" appears ${dup.value} times');
+            }
+          } else {
+            debugPrint(
+              '✅ No duplicates found in final list. All ${allAnime.length} titles are unique!',
+            );
+          }
         }
       } else {
         debugPrint(
@@ -1016,15 +1037,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
                 fontSize: MediaQuery.sizeOf(context).width / 18,
               ),
             ),
-            if (_isLoadingComplete && _totalResults > 0)
-              Text(
-                '$_totalResults Anime',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.normal,
-                  color: Colors.grey,
-                ),
-              ),
           ],
         ),
         backgroundColor: const Color.fromARGB(255, 0, 0, 0),
