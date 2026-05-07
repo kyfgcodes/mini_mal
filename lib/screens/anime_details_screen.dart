@@ -765,7 +765,13 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   Widget build(BuildContext context) {
     return Consumer<Animelistprovider>(
       builder: (context, provider, child) {
-        final displayAnime = widget.anime;
+        final upToDateAnime =
+            provider.getAnimeById(widget.anime.id) ?? widget.anime;
+        final displayAnime = upToDateAnime;
+
+        debugPrint(
+          '🎯 Anime: ${displayAnime.title}, inList: ${displayAnime.inList}, currentList: ${displayAnime.currentList}',
+        );
 
         // Determine which title to show as main title (prioritize English)
         final mainDisplayTitle =
