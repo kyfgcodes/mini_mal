@@ -32,18 +32,11 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
   final ScrollController _scrollController = ScrollController();
   int? _producerId;
   int _totalResults = 0;
+  bool _isLoadingComplete = false;
 
-  // Category selection
+  // Dynamic categories based on available media types
+  List<String> _categories = ['All'];
   String _selectedCategory = 'All';
-  final List<String> _categories = [
-    'All',
-    'TV',
-    'Movie',
-    'OVA',
-    'ONA',
-    'Special',
-    'Music',
-  ];
 
   // Hardcoded studio IDs for problematic studios
   final Map<String, int> _hardcodedStudioIds = {
@@ -78,6 +71,80 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     'studio trigger': 803,
   };
 
+  void _updateCategoriesFromAnimeList() {
+    final Set<String> mediaTypes = {'All'}; // Always include 'All'
+
+    for (final anime in _animeList) {
+      if (anime.mediaType != null && anime.mediaType!.isNotEmpty) {
+        final formattedType = _formatMediaTypeForCategory(anime.mediaType!);
+        mediaTypes.add(formattedType);
+      }
+    }
+
+    List<String> newCategories = mediaTypes.toList();
+
+    // Priority order for common categories
+    final List<String> priorityOrder = [
+      'All',
+      'TV',
+      'TV Special',
+      'Movie',
+      'OVA',
+      'ONA',
+      'Special',
+      'Music',
+    ];
+
+    // Sort by priority order first, then alphabetically for the rest
+    newCategories.sort((a, b) {
+      final indexA = priorityOrder.indexOf(a);
+      final indexB = priorityOrder.indexOf(b);
+
+      if (indexA != -1 && indexB != -1) return indexA.compareTo(indexB);
+      if (indexA != -1) return -1;
+      if (indexB != -1) return 1;
+      return a.compareTo(b);
+    });
+
+    if (mounted) {
+      setState(() {
+        _categories = newCategories;
+        if (!_categories.contains(_selectedCategory) &&
+            _categories.isNotEmpty) {
+          _selectedCategory = _categories[0];
+        }
+      });
+    }
+  }
+
+  String _formatMediaTypeForCategory(String mediaType) {
+    switch (mediaType.toLowerCase()) {
+      case 'tv':
+        return 'TV';
+      case 'tv_special':
+        return 'TV Special';
+      case 'movie':
+        return 'Movie';
+      case 'ova':
+        return 'OVA';
+      case 'ona':
+        return 'ONA';
+      case 'special':
+        return 'Special';
+      case 'music':
+        return 'Music';
+      default:
+        final words = mediaType.replaceAll('_', ' ').split(' ');
+        final formattedWords = words
+            .map((word) {
+              if (word.isEmpty) return word;
+              return word[0].toUpperCase() + word.substring(1).toLowerCase();
+            })
+            .join(' ');
+        return formattedWords;
+    }
+  }
+
   // Get filtered anime list based on selected category
   List<Anime> get _filteredAnimeList {
     if (_selectedCategory == 'All') {
@@ -85,8 +152,19 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     }
     return _animeList.where((anime) {
       final mediaType = anime.mediaType ?? '';
-      return mediaType == _selectedCategory;
+      final formattedMediaType = _formatMediaTypeForCategory(mediaType);
+      return formattedMediaType == _selectedCategory;
     }).toList();
+  }
+
+  // Get count for each category (only show numbers when loading is complete)
+  String _getCategoryDisplayText(String category) {
+    if (!_isLoadingComplete) {
+      return category; // Just show category name without count
+    }
+
+    final count = _getCategoryCount(category);
+    return count > 0 ? '$category ($count)' : category;
   }
 
   // Get count for each category
@@ -94,7 +172,11 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     if (category == 'All') {
       return _animeList.length;
     }
-    return _animeList.where((anime) => anime.mediaType == category).length;
+    return _animeList.where((anime) {
+      final mediaType = anime.mediaType ?? '';
+      final formattedMediaType = _formatMediaTypeForCategory(mediaType);
+      return formattedMediaType == category;
+    }).length;
   }
 
   Color _getListColor(String? status) {
@@ -149,6 +231,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     try {
       setState(() {
         _debugInfo = 'Searching for studio: ${widget.studioName}';
+        _isLoadingComplete = false;
       });
 
       String lowerStudioName = widget.studioName.toLowerCase().trim();
@@ -255,6 +338,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               _errorMessage = "Studio '${widget.studioName}' not found.";
               _debugInfo = 'No valid studio ID found';
               _isLoading = false;
+              _isLoadingComplete = true;
             });
           }
         } else {
@@ -262,6 +346,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
             _errorMessage = "Studio '${widget.studioName}' not found.";
             _debugInfo = 'No producers found in API response';
             _isLoading = false;
+            _isLoadingComplete = true;
           });
         }
       } else {
@@ -271,6 +356,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           _debugInfo =
               'HTTP ${response.statusCode}: ${response.body.substring(0, 200)}';
           _isLoading = false;
+          _isLoadingComplete = true;
         });
       }
     } catch (e) {
@@ -279,13 +365,10 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         _errorMessage = "Error finding studio: ${e.toString()}";
         _debugInfo = 'Exception: $e';
         _isLoading = false;
+        _isLoadingComplete = true;
       });
     }
   }
-
-  // lib/screens/studio_anime_screen.dart
-
-  // Replace the existing _fetchStudioAnime method with this:
 
   Future<void> _fetchStudioAnime({bool isLoadMore = false}) async {
     if (_producerId == null) return;
@@ -296,6 +379,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
       _currentPage = 1;
       _animeList = [];
       _totalResults = 0;
+      _isLoadingComplete = false;
     });
 
     try {
@@ -303,13 +387,14 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
       int page = 1;
       bool hasMore = true;
       bool firstPageLoaded = false;
+      bool usedAniList = false;
 
       setState(() {
-        _debugInfo = 'Fetching page 1...';
+        _debugInfo = 'Fetching from Jikan API...';
       });
 
+      // First, try to fetch from Jikan (max 10 pages / 250 items)
       while (hasMore && page <= 10) {
-        // Limit to 10 pages max (250 anime)
         final url = Uri.parse(
           'https://api.jikan.moe/v4/anime?producer=${_producerId}&page=$page&limit=25&order_by=start_date&sort=desc',
         );
@@ -318,7 +403,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
 
         if (!firstPageLoaded) {
           setState(() {
-            _debugInfo = 'Fetching page $page...';
+            _debugInfo = 'Fetching Jikan page $page...';
           });
         }
 
@@ -334,7 +419,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
             break;
           }
 
-          // Check if there are more pages
           if (pagination != null) {
             hasMore = pagination['has_next_page'] == true;
           } else {
@@ -342,40 +426,30 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           }
 
           final Set<int> existingIds = allAnime.map((a) => a.id).toSet();
-          int duplicatesSkipped = 0;
           final List<Anime> newAnimeList = [];
 
           for (final item in animeData) {
             final node = item as Map<String, dynamic>;
             final animeId = node['mal_id'] as int;
 
-            // Check for duplicate
-            if (existingIds.contains(animeId)) {
-              duplicatesSkipped++;
-              continue;
-            }
-
+            if (existingIds.contains(animeId)) continue;
             existingIds.add(animeId);
 
-            // Get the main studio name
             final producers = node['producers'] as List<dynamic>?;
             String? mainStudio;
             if (producers != null && producers.isNotEmpty) {
               mainStudio = producers[0]['name'] as String?;
             }
 
-            // Get title (prefer English title)
             String title =
                 node['title_english'] ?? node['title'] ?? 'Unknown Title';
 
-            // Check if anime is in user's list
             final provider = Provider.of<Animelistprovider>(
               context,
               listen: false,
             );
             final existingAnime = provider.getAnimeById(animeId);
 
-            // Safely get image URL
             Map<String, dynamic> mainPicture = {};
             final images = node['images'] as Map<String, dynamic>?;
             if (images != null) {
@@ -388,7 +462,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               }
             }
 
-            // Create lightweight anime object
             newAnimeList.add(
               Anime(
                 id: animeId,
@@ -413,11 +486,9 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
 
           allAnime.addAll(newAnimeList);
 
-          // AFTER FIRST PAGE: Update UI immediately with current results
           if (!firstPageLoaded) {
             firstPageLoaded = true;
 
-            // Update total results estimate
             if (pagination != null &&
                 pagination['items'] != null &&
                 pagination['items']['total'] != null) {
@@ -426,65 +497,105 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               _totalResults = allAnime.length;
             }
 
-            // Display first page immediately
             setState(() {
               _animeList = List.from(allAnime);
-              _isLoading = false; // Hide main loading indicator
+              _isLoading = false;
               _debugInfo = hasMore
-                  ? 'Loading more pages...'
-                  : 'Loaded ${allAnime.length} anime';
+                  ? 'Loading more from Jikan...'
+                  : 'Loaded ${allAnime.length} anime from Jikan';
             });
 
-            // If there are more pages, show a snackbar or indicator
+            _updateCategoriesFromAnimeList();
+
             if (hasMore && mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Loaded page 1. Loading remaining pages...'),
-                  duration: const Duration(seconds: 2),
+                  content: Text(
+                    'Loaded ${allAnime.length} anime from Jikan...',
+                  ),
+                  duration: const Duration(seconds: 1),
                 ),
               );
             }
           } else {
-            // FOR SUBSEQUENT PAGES: Update UI with new results (incremental update)
             setState(() {
               _animeList = List.from(allAnime);
               _totalResults = allAnime.length;
-              _debugInfo = 'Loaded page $page... (${allAnime.length} total)';
+              _debugInfo = 'Jikan page $page: ${allAnime.length} total';
             });
-
-            debugPrint(
-              'Page $page: Added ${newAnimeList.length} new anime (total: ${allAnime.length})',
-            );
+            _updateCategoriesFromAnimeList();
           }
 
           page++;
 
-          // Add a small delay to avoid rate limiting, but only if there are more pages
           if (hasMore) {
             await Future.delayed(const Duration(milliseconds: 150));
           }
         } else {
-          debugPrint('HTTP Error: ${response.statusCode} - ${response.body}');
+          debugPrint('Jikan HTTP Error: ${response.statusCode}');
           hasMore = false;
         }
       }
 
-      // Final update
-      _totalResults = allAnime.length;
-
-      if (mounted) {
+      // If we reached the Jikan limit (10 pages) and there might be more, fetch from AniList
+      if (allAnime.length >= 200 || page >= 10) {
+        // Try AniList for more results
         setState(() {
-          _animeList = allAnime;
-          _hasMore = false;
-          _debugInfo = 'Loaded ${_animeList.length} anime';
+          _debugInfo =
+              'Jikan limit reached. Fetching additional anime from AniList...';
+          _isLoadingMore = true;
         });
 
-        // Show completion message
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Fetching additional anime from AniList...'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+
+        // Fetch from AniList
+        final additionalAnime = await _fetchFromAniList();
+
+        if (additionalAnime.isNotEmpty) {
+          // Merge and deduplicate
+          final existingIds = allAnime.map((a) => a.id).toSet();
+          for (final anime in additionalAnime) {
+            if (!existingIds.contains(anime.id)) {
+              allAnime.add(anime);
+              existingIds.add(anime.id);
+            }
+          }
+
+          setState(() {
+            _animeList = List.from(allAnime);
+            _totalResults = allAnime.length;
+            _debugInfo =
+                'Total: ${allAnime.length} anime (${allAnime.length - additionalAnime.length} from Jikan, ${additionalAnime.length} from AniList)';
+          });
+
+          _updateCategoriesFromAnimeList();
+        }
       }
 
-      debugPrint(
-        'Finished fetching all pages. Total unique anime: ${_animeList.length}',
-      );
+      // Final update
+      if (mounted) {
+        setState(() {
+          _hasMore = false;
+          _isLoadingComplete = true;
+          _isLoading = false;
+          _isLoadingMore = false;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('✓ Loaded ${_animeList.length} total anime'),
+            duration: const Duration(seconds: 2),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+
+      debugPrint('Finished fetching. Total unique anime: ${_animeList.length}');
     } catch (e) {
       debugPrint('Error: $e');
       if (mounted) {
@@ -492,8 +603,269 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           _errorMessage = "Error: ${e.toString()}";
           _debugInfo = 'Exception: $e';
           _isLoading = false;
+          _isLoadingComplete = true;
+          _isLoadingMore = false;
         });
       }
+    }
+  }
+
+  // New method to fetch from AniList
+  // New method to fetch from AniList with proper pagination
+  // New method to fetch from AniList with proper pagination
+  Future<List<Anime>> _fetchFromAniList() async {
+    List<Anime> anilistAnime = [];
+
+    try {
+      // GraphQL query to fetch anime by studio with proper pagination
+      final query = '''
+    query(\$studioName: String, \$page: Int, \$perPage: Int) {
+      Studio(search: \$studioName) {
+        id
+        name
+        media(page: \$page, perPage: \$perPage, sort: POPULARITY_DESC) {
+          nodes {
+            id
+            title {
+              english
+              romaji
+              native
+            }
+            coverImage {
+              large
+              medium
+            }
+            episodes
+            averageScore
+            format
+            startDate {
+              year
+              month
+              day
+            }
+            studios {
+              nodes {
+                id
+                name
+              }
+            }
+            status
+          }
+          pageInfo {
+            hasNextPage
+            currentPage
+            lastPage
+            total
+          }
+        }
+      }
+    }
+    ''';
+
+      int currentPage = 1;
+      int perPage = 50; // Max per page
+      bool hasNextPage = true;
+      int totalFetched = 0;
+      int maxPages = 10; // Fetch up to 10 pages (500 items)
+
+      setState(() {
+        _debugInfo = 'Searching AniList for "${widget.studioName}"...';
+      });
+
+      while (hasNextPage && currentPage <= maxPages) {
+        final variables = {
+          'studioName': widget.studioName,
+          'page': currentPage,
+          'perPage': perPage,
+        };
+
+        debugPrint(
+          'Fetching AniList page $currentPage with ${perPage} items per page',
+        );
+
+        final response = await http.post(
+          Uri.parse('https://graphql.anilist.co'),
+          headers: {'Content-Type': 'application/json'},
+          body: json.encode({'query': query, 'variables': variables}),
+        );
+
+        if (response.statusCode == 200) {
+          final data = json.decode(response.body);
+
+          // Check for GraphQL errors
+          if (data.containsKey('errors')) {
+            debugPrint('AniList GraphQL errors: ${data['errors']}');
+            break;
+          }
+
+          final studioData = data['data']['Studio'];
+
+          if (studioData == null) {
+            debugPrint('Studio "${widget.studioName}" not found in AniList');
+            break;
+          }
+
+          debugPrint(
+            'Found AniList studio: ${studioData['name']} (ID: ${studioData['id']})',
+          );
+
+          final media = studioData['media'];
+          final nodes = media['nodes'] as List<dynamic>;
+          final pageInfo = media['pageInfo'];
+
+          hasNextPage = pageInfo['hasNextPage'] ?? false;
+          final totalAvailable = pageInfo['total'] ?? 0;
+
+          debugPrint(
+            'AniList page $currentPage: Got ${nodes.length} items, Total available: $totalAvailable, Has next page: $hasNextPage',
+          );
+
+          if (nodes.isEmpty) {
+            debugPrint('No more anime found in AniList');
+            break;
+          }
+
+          final provider = Provider.of<Animelistprovider>(
+            context,
+            listen: false,
+          );
+
+          for (final node in nodes) {
+            final title = node['title'];
+            String displayTitle =
+                title['english'] ??
+                title['romaji'] ??
+                title['native'] ??
+                'Unknown Title';
+
+            final coverImage = node['coverImage'];
+            Map<String, dynamic> mainPicture = {};
+            if (coverImage != null) {
+              mainPicture = {
+                'large': coverImage['large'] ?? '',
+                'medium': coverImage['medium'] ?? coverImage['large'] ?? '',
+              };
+            }
+
+            final studios = node['studios']['nodes'] as List<dynamic>;
+            String mainStudio = widget.studioName;
+            if (studios.isNotEmpty) {
+              mainStudio = studios[0]['name'] ?? widget.studioName;
+            }
+
+            final existingAnime = provider.getAnimeById(node['id']);
+
+            // Convert AniList status to MAL-style status
+            String? airingStatus;
+            final status = node['status'];
+            if (status != null) {
+              switch (status) {
+                case 'FINISHED':
+                  airingStatus = 'finished_airing';
+                  break;
+                case 'RELEASING':
+                  airingStatus = 'currently_airing';
+                  break;
+                case 'NOT_YET_RELEASED':
+                  airingStatus = 'not_yet_aired';
+                  break;
+                case 'CANCELLED':
+                  airingStatus = 'cancelled';
+                  break;
+              }
+            }
+
+            // Create start date string
+            String? startDate;
+            final startDateObj = node['startDate'];
+            if (startDateObj != null && startDateObj['year'] != null) {
+              startDate =
+                  '${startDateObj['year']}-${startDateObj['month'] ?? '01'}-${startDateObj['day'] ?? '01'}';
+            }
+
+            anilistAnime.add(
+              Anime(
+                id: node['id'],
+                title: displayTitle,
+                mainPicture: mainPicture,
+                numEpisodesWatched: existingAnime?.numEpisodesWatched ?? 0,
+                numTotalEpisodes: node['episodes'],
+                currentList: existingAnime?.currentList,
+                globalScore: node['averageScore'] != null
+                    ? (node['averageScore'] as num).toDouble() / 10.0
+                    : null,
+                mediaType: _formatAniListMediaType(node['format']),
+                airingStatus: airingStatus,
+                start_date: startDate,
+                end_date: null,
+                rank: null,
+                inList: existingAnime != null,
+                studio: mainStudio,
+              ),
+            );
+          }
+
+          totalFetched += nodes.length;
+          currentPage++;
+
+          // Update progress
+          if (mounted) {
+            setState(() {
+              _debugInfo =
+                  'AniList: Loaded $totalFetched / $totalAvailable anime...';
+            });
+          }
+
+          // Rate limiting to avoid hitting API limits
+          if (hasNextPage) {
+            await Future.delayed(const Duration(milliseconds: 500));
+          }
+        } else {
+          debugPrint('AniList HTTP Error: ${response.statusCode}');
+          debugPrint('Response body: ${response.body}');
+          break;
+        }
+      }
+
+      debugPrint('Fetched ${anilistAnime.length} total anime from AniList');
+
+      if (mounted && anilistAnime.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '✓ Loaded ${anilistAnime.length} additional anime from AniList',
+            ),
+            duration: const Duration(seconds: 2),
+            backgroundColor: Colors.blue,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error fetching from AniList: $e');
+    }
+
+    return anilistAnime;
+  }
+
+  // Helper method to format AniList media types to match Jikan format
+  String _formatAniListMediaType(String? format) {
+    switch (format?.toUpperCase()) {
+      case 'TV':
+        return 'TV';
+      case 'TV_SHORT':
+        return 'TV';
+      case 'MOVIE':
+        return 'Movie';
+      case 'SPECIAL':
+        return 'Special';
+      case 'OVA':
+        return 'OVA';
+      case 'ONA':
+        return 'ONA';
+      case 'MUSIC':
+        return 'Music';
+      default:
+        return format ?? 'Unknown';
     }
   }
 
@@ -552,7 +924,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         inList: animeToUse.inList,
         studio: animeToUse.studio,
         score: animeToUse.score,
-        relatedAnime: relatedAnime, // Add related anime here
+        relatedAnime: relatedAnime,
       );
 
       final episodeLength = await provider.fetchEpisodeLengthJikan(
@@ -566,7 +938,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         context,
         MaterialPageRoute(
           builder: (context) => AnimeDetailsScreen(
-            anime: animeWithRelated,
+            anime: completeAnime!,
             episodeLength: episodeLength,
             synopsis: synopsis,
             animeCategory: animeWithRelated.displayListName,
@@ -586,13 +958,19 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         iconTheme: const IconThemeData(
           color: Colors.white,
         ),
-        title: Text(
-          _totalResults > 0 ? widget.studioName : widget.studioName,
-          style: TextStyle(
-            color: Colors.white,
-            fontStyle: FontStyle.italic,
-            fontSize: MediaQuery.sizeOf(context).width / 18,
-          ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.studioName,
+              style: TextStyle(
+                color: Colors.white,
+                fontStyle: FontStyle.italic,
+                fontSize: MediaQuery.sizeOf(context).width / 18,
+              ),
+            ),
+          ],
         ),
         backgroundColor: const Color.fromARGB(255, 0, 0, 0),
         bottom: PreferredSize(
@@ -607,13 +985,13 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               itemBuilder: (context, index) {
                 final category = _categories[index];
                 final isSelected = _selectedCategory == category;
-                final count = _getCategoryCount(category);
+                final displayText = _getCategoryDisplayText(category);
 
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: FilterChip(
                     label: Text(
-                      count > 0 ? '$category ($count)' : category,
+                      displayText,
                       style: TextStyle(
                         color: isSelected ? Colors.white : Colors.black87,
                         fontWeight: isSelected
@@ -675,6 +1053,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
                         _isLoading = true;
                         _errorMessage = null;
                         _debugInfo = null;
+                        _isLoadingComplete = false;
                       });
                       _fetchStudioId();
                     },
