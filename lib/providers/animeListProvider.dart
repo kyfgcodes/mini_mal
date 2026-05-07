@@ -401,12 +401,72 @@ class Animelistprovider extends ChangeNotifier {
           );
 
           if (wantToScore == true) {
-            selectedScore = await scoreAnime(
-              context,
-              currentStatus,
-              anime,
-              forceShowPicker: true,
+            // Get the button position for the score dropdown
+            final RenderBox button = context.findRenderObject() as RenderBox;
+            final Offset offset = button.localToGlobal(Offset.zero);
+            final Size size = button.size;
+
+            final selectedScoreValue = await showMenu<int>(
+              context: context,
+              position: RelativeRect.fromLTRB(
+                offset.dx,
+                offset.dy + 210,
+                offset.dx + size.width,
+                offset.dy + size.height + 200,
+              ),
+              items: [
+                const PopupMenuItem(
+                  value: 0,
+                  child: Text(
+                    'No Score',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+                ...List.generate(10, (i) {
+                  final scoreValue = 10 - i;
+                  final Map<int, String> scoreLabels = {
+                    10: 'Masterpiece',
+                    9: 'Fantastic',
+                    8: 'Very Good',
+                    7: 'Good',
+                    6: 'Okay',
+                    5: 'Meh',
+                    4: 'Bad',
+                    3: 'Very Bad',
+                    2: 'Terrible',
+                    1: 'Dreadful',
+                  };
+                  return PopupMenuItem(
+                    value: scoreValue,
+                    child: Row(
+                      children: [
+                        Text(
+                          '$scoreValue / ${scoreLabels[scoreValue]}',
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                        const Spacer(),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+              elevation: 8,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              color: const Color(0xFF1E1E1E),
             );
+
+            if (selectedScoreValue != null) {
+              selectedScore = selectedScoreValue;
+              // Use updateAnimeScore instead of scoreAnime
+              await updateAnimeScore(
+                animeId,
+                selectedScoreValue,
+                currentStatus,
+                anime,
+              );
+            }
           }
         }
       } else if (wouldMoveToWatching) {

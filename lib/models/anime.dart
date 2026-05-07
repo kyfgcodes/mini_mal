@@ -130,7 +130,7 @@ class RelatedAnime {
   factory RelatedAnime.fromJson(Map<String, dynamic> json) {
     return RelatedAnime(
       id: json['mal_id'] as int,
-      title: json['title'] as String ?? 'Unknown',
+      title: json['title'] as String,
       imageUrl: json['images']?['jpg']?['image_url'] as String?,
       relationType: json['relation_type'] as String? ?? 'Related',
     );
