@@ -1013,8 +1013,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                         backgroundColor: Colors.blue,
                                         elevation: 5,
                                         shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadiusGeometry.circular(8),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                         ),
                                       ),
                                       onPressed: () => _showAddToListMenu(
@@ -1056,19 +1057,84 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                                         vertical: 5,
                                                       ),
                                                 ),
+                                                inputFormatters: [
+                                                  FilteringTextInputFormatter
+                                                      .digitsOnly,
+                                                  LengthLimitingTextInputFormatter(
+                                                    5,
+                                                  ),
+                                                ],
+                                                onChanged: (value) {
+                                                  if (value.isNotEmpty) {
+                                                    int? inputValue =
+                                                        int.tryParse(value);
+                                                    if (inputValue != null) {
+                                                      final totalEpisodes =
+                                                          displayAnime
+                                                              .numTotalEpisodes;
+                                                      if (totalEpisodes !=
+                                                              null &&
+                                                          totalEpisodes > 0) {
+                                                        if (inputValue < 0)
+                                                          inputValue = 0;
+                                                        if (inputValue >
+                                                            totalEpisodes)
+                                                          inputValue =
+                                                              totalEpisodes;
+                                                      } else {
+                                                        if (inputValue < 0)
+                                                          inputValue = 0;
+                                                      }
+                                                      if (inputValue
+                                                              .toString() !=
+                                                          value) {
+                                                        controller.text =
+                                                            inputValue
+                                                                .toString();
+                                                        controller.selection =
+                                                            TextSelection.fromPosition(
+                                                              TextPosition(
+                                                                offset:
+                                                                    controller
+                                                                        .text
+                                                                        .length,
+                                                              ),
+                                                            );
+                                                      }
+                                                    }
+                                                  }
+                                                },
                                                 onSubmitted: (value) {
                                                   final ep = int.tryParse(
                                                     value,
                                                   );
                                                   if (ep != null) {
-                                                    setState(
-                                                      () =>
-                                                          currentWatchedEpisode =
-                                                              ep,
+                                                    final totalEpisodes =
+                                                        displayAnime
+                                                            .numTotalEpisodes;
+                                                    int finalEpisode = ep;
+                                                    if (totalEpisodes != null &&
+                                                        totalEpisodes > 0) {
+                                                      if (finalEpisode < 0)
+                                                        finalEpisode = 0;
+                                                      if (finalEpisode >
+                                                          totalEpisodes)
+                                                        finalEpisode =
+                                                            totalEpisodes;
+                                                    } else {
+                                                      if (finalEpisode < 0)
+                                                        finalEpisode = 0;
+                                                    }
+                                                    setState(() {
+                                                      currentWatchedEpisode =
+                                                          finalEpisode;
+                                                    });
+                                                    _incrementEpisodeAndPop(
+                                                      finalEpisode,
                                                     );
-                                                    _incrementEpisodeAndPop(ep);
                                                   }
                                                   controller.clear();
+                                                  setState(() {});
                                                 },
                                               ),
                                             ),
@@ -1097,16 +1163,19 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                                       ),
                                                       (t) => setState(() {
                                                         if (currentWatchedEpisode >
-                                                            0)
+                                                            0) {
                                                           currentWatchedEpisode--;
+                                                        }
                                                       }),
                                                     ),
                                                 onTapUp: (_) {
+                                                  int newValue =
+                                                      currentWatchedEpisode - 1;
+                                                  if (newValue < 0)
+                                                    newValue = 0;
                                                   setState(() {
                                                     currentWatchedEpisode =
-                                                        (currentWatchedEpisode -
-                                                                1)
-                                                            .clamp(0, 999);
+                                                        newValue;
                                                   });
                                                   _incrementEpisodeAndPop(
                                                     currentWatchedEpisode,
@@ -1142,21 +1211,41 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                               width: 70,
                                               height: 45,
                                               child: GestureDetector(
-                                                onTapDown: (_) =>
-                                                    timer = Timer.periodic(
-                                                      const Duration(
-                                                        milliseconds: 200,
-                                                      ),
-                                                      (t) => setState(
-                                                        () =>
-                                                            currentWatchedEpisode++,
-                                                      ),
-                                                    ),
+                                                onTapDown: (_) => timer = Timer.periodic(
+                                                  const Duration(
+                                                    milliseconds: 200,
+                                                  ),
+                                                  (t) => setState(() {
+                                                    final totalEpisodes =
+                                                        displayAnime
+                                                            .numTotalEpisodes;
+                                                    if (totalEpisodes != null &&
+                                                        totalEpisodes > 0) {
+                                                      if (currentWatchedEpisode <
+                                                          totalEpisodes) {
+                                                        currentWatchedEpisode++;
+                                                      }
+                                                    } else {
+                                                      currentWatchedEpisode++;
+                                                    }
+                                                  }),
+                                                ),
                                                 onTapUp: (_) {
-                                                  setState(
-                                                    () =>
-                                                        currentWatchedEpisode++,
-                                                  );
+                                                  int newValue =
+                                                      currentWatchedEpisode + 1;
+                                                  final totalEpisodes =
+                                                      displayAnime
+                                                          .numTotalEpisodes;
+                                                  if (totalEpisodes != null &&
+                                                      totalEpisodes > 0 &&
+                                                      newValue >
+                                                          totalEpisodes) {
+                                                    newValue = totalEpisodes;
+                                                  }
+                                                  setState(() {
+                                                    currentWatchedEpisode =
+                                                        newValue;
+                                                  });
                                                   _incrementEpisodeAndPop(
                                                     currentWatchedEpisode,
                                                   );
