@@ -8,6 +8,8 @@ import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/models/character.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/screens/characters_screen.dart';
+import 'package:mini_mal/screens/searchScreen.dart';
+
 import 'package:mini_mal/screens/studio_screen.dart';
 import 'package:mini_mal/services/jikan_service.dart';
 import 'package:mini_mal/services/sub_dub_service.dart';
@@ -39,11 +41,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
   final JikanService _jikanService = JikanService();
 
-  // Add these variables
   bool _isLoadingDubStatus = true;
   bool _hasEnglishDub = false;
 
-  // Lazy loading related anime variables
   List<RelatedAnime>? _lazyRelatedAnime;
   bool _isLoadingRelated = false;
   bool _hasLoadedRelated = false;
@@ -59,7 +59,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   }
 
   void _onScroll() {
-    // Check if user has scrolled near the bottom
     if (!_hasLoadedRelated &&
         !_isLoadingRelated &&
         _scrollController.hasClients &&
@@ -78,7 +77,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
     final provider = Provider.of<Animelistprovider>(context, listen: false);
 
-    // First, try to get from the widget.anime (if already loaded)
     if (widget.anime.relatedAnime != null &&
         widget.anime.relatedAnime!.isNotEmpty) {
       setState(() {
@@ -89,7 +87,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       return;
     }
 
-    // Otherwise fetch from API
     final related = await provider.fetchRelatedAnimeMAL(widget.anime.id);
 
     if (mounted) {
@@ -227,7 +224,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     );
 
     overlay.insert(overlayEntry);
-
     Future.delayed(const Duration(milliseconds: 1000), () {
       overlayEntry.remove();
     });
@@ -270,7 +266,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     );
 
     overlay.insert(overlayEntry);
-
     Future.delayed(const Duration(milliseconds: 1500), () {
       overlayEntry.remove();
     });
@@ -499,6 +494,15 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
+  void _navigateToGenreSearch(String genre) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => searchScreen(initialSearchQuery: genre),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     controller.dispose();
@@ -579,7 +583,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             ),
           ),
         ),
-
         content: Text(
           "Are you sure you want to move ${widget.anime.title} to ${_getDisplayName(selected)}?",
           style: TextStyle(
@@ -715,49 +718,23 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   Future<void> _navigateToRelatedAnime(int animeId, String title) async {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
 
-    // Try to get existing anime from provider (this has the correct episode count)
-    final existingAnime = provider.getAnimeById(animeId);
+    final completeAnime = await provider.fetchSingleAnimeDetails(animeId);
+    final episodeLength = await provider.fetchEpisodeLengthJikan(animeId);
+    final synopsis =
+        await provider.fetchSynopsis(animeId) ?? 'No synopsis available';
 
-    if (existingAnime != null) {
-      // We already have the anime in our lists - navigate immediately
-      // Fetch synopsis and episode length in the background
-      final episodeLength = await provider.fetchEpisodeLengthJikan(animeId);
-      final synopsis =
-          await provider.fetchSynopsis(animeId) ?? 'No synopsis available';
-
-      if (mounted) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => AnimeDetailsScreen(
-              anime: existingAnime,
-              episodeLength: episodeLength,
-              synopsis: synopsis,
-              animeCategory: existingAnime.currentList ?? 'Unknown',
-            ),
+    if (mounted && completeAnime != null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => AnimeDetailsScreen(
+            anime: completeAnime,
+            episodeLength: episodeLength,
+            synopsis: synopsis,
+            animeCategory: completeAnime.currentList ?? 'Unknown',
           ),
-        );
-      }
-    } else {
-      // Anime not in user's lists - fetch basic details first
-      final completeAnime = await provider.fetchSingleAnimeDetails(animeId);
-      final episodeLength = await provider.fetchEpisodeLengthJikan(animeId);
-      final synopsis =
-          await provider.fetchSynopsis(animeId) ?? 'No synopsis available';
-
-      if (mounted && completeAnime != null) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => AnimeDetailsScreen(
-              anime: completeAnime,
-              episodeLength: episodeLength,
-              synopsis: synopsis,
-              animeCategory: completeAnime.currentList ?? 'Unknown',
-            ),
-          ),
-        );
-      }
+        ),
+      );
     }
   }
 
@@ -765,22 +742,42 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   Widget build(BuildContext context) {
     return Consumer<Animelistprovider>(
       builder: (context, provider, child) {
-        final upToDateAnime =
-            provider.getAnimeById(widget.anime.id) ?? widget.anime;
-        final displayAnime = upToDateAnime;
+        // Get the up-to-date list status from provider
+        final upToDateAnime = provider.getAnimeById(widget.anime.id);
 
-        debugPrint(
-          '🎯 Anime: ${displayAnime.title}, inList: ${displayAnime.inList}, currentList: ${displayAnime.currentList}',
-        );
+        // Merge: Use provider data for list status, but keep original for detailed info
+        final displayAnime = upToDateAnime != null
+            ? Anime(
+                // Keep all the detailed info from widget.anime
+                id: widget.anime.id,
+                title: widget.anime.title,
+                romajiTitle: widget.anime.romajiTitle,
+                englishTitle: widget.anime.englishTitle,
+                mainPicture: widget.anime.mainPicture,
+                numTotalEpisodes: widget.anime.numTotalEpisodes,
+                globalScore: widget.anime.globalScore,
+                mediaType: widget.anime.mediaType,
+                airingStatus: widget.anime.airingStatus,
+                start_date: widget.anime.start_date,
+                end_date: widget.anime.end_date,
+                rank: widget.anime.rank,
+                studio: widget.anime.studio,
+                genres: widget.anime.genres,
+                relatedAnime: widget.anime.relatedAnime,
+                score: widget.anime.score,
+                // But use provider data for list status
+                inList: upToDateAnime.inList,
+                currentList: upToDateAnime.currentList,
+                numEpisodesWatched: upToDateAnime.numEpisodesWatched,
+              )
+            : widget.anime;
 
-        // Determine which title to show as main title (prioritize English)
         final mainDisplayTitle =
             (displayAnime.englishTitle != null &&
                 displayAnime.englishTitle!.isNotEmpty)
             ? displayAnime.englishTitle!
             : displayAnime.title;
 
-        // Check if romaji title is different from English title
         final englishTitle = displayAnime.englishTitle ?? displayAnime.title;
         final romajiTitle = displayAnime.title;
         final hasDifferentJapaneseTitle = romajiTitle != englishTitle;
@@ -796,7 +793,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Title with copy on tap and dropdown to show Japanese title
+                // Title
                 Padding(
                   padding: const EdgeInsets.fromLTRB(6, 12, 16, 8),
                   child: Row(
@@ -880,7 +877,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                 ),
                               ),
                             ),
-                            // Score Badge with Dropdown Menu - Works from any list
                             Positioned(
                               top: 6,
                               left: 6,
@@ -905,7 +901,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                         );
                                         if (status == null) return;
 
-                                        // Get the position of the badge
                                         final RenderBox button =
                                             context.findRenderObject()
                                                 as RenderBox;
@@ -932,9 +927,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                               ),
                                             ),
                                             ...List.generate(10, (i) {
-                                              final scoreValue =
-                                                  10 -
-                                                  i; // Reverse order: 10, 9, 8, ..., 1
+                                              final scoreValue = 10 - i;
                                               final Map<int, String>
                                               scoreLabels = {
                                                 10: 'Masterpiece',
@@ -963,7 +956,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                                         ),
                                                       ),
                                                     ),
-
                                                     Text(
                                                       '/ ${scoreLabels[scoreValue]}',
                                                       style: const TextStyle(
@@ -1004,7 +996,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                                       ? "Score removed"
                                                       : "${currentAnime.title} scored $selectedScore ★",
                                                 ),
-
                                                 duration: const Duration(
                                                   seconds: 1,
                                                 ),
@@ -1343,7 +1334,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
                               const SizedBox(height: 10),
 
-                              // Episode count for shows not in list
                               if (!displayAnime.inList)
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1455,7 +1445,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   child: Divider(color: Colors.black, thickness: 1),
                 ),
 
-                // Airing Dates
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -1547,7 +1536,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                 ),
 
-                // GENRES SECTION
+                // GENRES SECTION - Clickable genre badges with splash animation
                 if (displayAnime.genreNames.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(
@@ -1558,25 +1547,47 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                       children: [
                         const SizedBox(height: 8),
                         Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                          spacing: 12,
+                          runSpacing: 12,
                           children: displayAnime.genreNames
                               .map(
-                                (genreName) => Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
+                                (genreName) => Card(
+                                  elevation: 6,
+                                  shadowColor: Colors.black.withValues(
+                                    alpha: 0.3,
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(8),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: Text(
-                                    genreName,
-                                    style: const TextStyle(
-                                      color: Colors.black,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
+                                  color: Colors.white,
+                                  child: InkWell(
+                                    onTap: () =>
+                                        _navigateToGenreSearch(genreName),
+                                    borderRadius: BorderRadius.circular(12),
+                                    splashColor: const Color.fromARGB(
+                                      255,
+                                      49,
+                                      158,
+                                      248,
+                                    ),
+                                    highlightColor: Colors.white.withValues(
+                                      alpha: 0.1,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 6,
+                                      ),
+                                      child: Text(
+                                        genreName,
+                                        style: TextStyle(
+                                          color: Colors.black,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize:
+                                              MediaQuery.sizeOf(context).width /
+                                              26,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -1599,7 +1610,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                 ),
 
-                // RELATED ANIME SECTION (Loads on scroll)
+                // Related Anime Section
                 if (_lazyRelatedAnime != null && _lazyRelatedAnime!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(
@@ -1699,7 +1710,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                     ),
                   ),
 
-                // Loading indicator for related anime
                 if (_isLoadingRelated)
                   const Padding(
                     padding: EdgeInsets.all(16),

@@ -10,7 +10,12 @@ import 'package:mini_mal/utils/navigation_mixin.dart';
 import 'package:provider/provider.dart';
 
 class searchScreen extends StatefulWidget {
-  const searchScreen({super.key});
+  final String? initialSearchQuery;
+
+  const searchScreen({
+    super.key,
+    this.initialSearchQuery,
+  });
 
   @override
   State<searchScreen> createState() => _SearchScreenState();
@@ -47,6 +52,15 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
   void initState() {
     super.initState();
     _isDisposed = false;
+
+    // If there's an initial search query, perform the search
+    if (widget.initialSearchQuery != null &&
+        widget.initialSearchQuery!.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _performGenreSearch(widget.initialSearchQuery!);
+      });
+    }
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_isDisposed && mounted) {
         final provider = Provider.of<Animelistprovider>(context, listen: false);
@@ -105,6 +119,31 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
     }
   }
 
+  void _performGenreSearch(String genre) async {
+    final provider = Provider.of<Animelistprovider>(context, listen: false);
+
+    setState(() {
+      _searchTitle = genre;
+      _isLoading = true;
+      _errorMessage = null;
+      _isRankSearch = false;
+      _isGenreSearch = true;
+    });
+
+    // Clear the controller
+    _controller.clear();
+
+    final results = await searchByGenre(genre, provider);
+
+    if (mounted) {
+      setState(() {
+        _results = results;
+        _isLoading = false;
+      });
+    }
+    print('Genre search → ${results.length} results for genre "$genre"');
+  }
+
   /// Search by genre - detects if the query matches a genre name
   Future<List<Anime>> searchByGenre(
     String genreName,
@@ -129,7 +168,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
       const int limit = 500;
       bool hasMore = true;
       int pageCount = 0;
-      const int maxPages = 4; // Fetch up to 1000 items
+      const int maxPages = 2; // Fetch up to 1000 items
 
       while (hasMore && pageCount < maxPages) {
         pageCount++;
@@ -847,7 +886,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                     controller: _controller,
                     decoration: InputDecoration(
                       hintText:
-                          'Title, rank (1-1000),genre("sci-fi","action","romance")',
+                          'Title, rank (1-1000), or genre (e.g., "action", "romance")',
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
