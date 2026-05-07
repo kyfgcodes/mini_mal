@@ -95,39 +95,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _saveNSFWPreference(bool value) async {
     debugPrint('💾 SettingsScreen: Saving NSFW preference: $value');
 
+    // Update UI immediately for smooth feedback
+    setState(() {
+      _showNSFW = value;
+    });
+
+    // Show immediate feedback
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          value ? 'NSFW content enabled' : 'NSFW content disabled',
+        ),
+        duration: const Duration(seconds: 1),
+        backgroundColor: Colors.green,
+      ),
+    );
+
+    // Save in background without blocking UI
     try {
       // Save to secure storage
       await storage.write(key: 'show_nsfw', value: value.toString());
 
-      // ALSO update the provider
+      // Update the provider (this will refresh lists in background)
       final provider = Provider.of<Animelistprovider>(context, listen: false);
       await provider.updateNSFWPreference(value);
-
-      if (mounted) {
-        setState(() {
-          _showNSFW = value;
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              value ? 'NSFW content enabled' : 'NSFW content disabled',
-            ),
-            duration: const Duration(seconds: 2),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
     } catch (e) {
       debugPrint('Error saving NSFW preference: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to save preference'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      // Revert if save failed?
+      setState(() {
+        _showNSFW = !value;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Failed to save preference'),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 2),
+        ),
+      );
     }
   }
 
@@ -252,7 +256,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               secondary: const Icon(
                 Icons.warning_amber_rounded,
                 color: Colors.redAccent,
-              ), // Changed from 'leading' to 'secondary'
+              ),
               title: const Text(
                 'Show NSFW Content',
                 style: TextStyle(color: Colors.white),
