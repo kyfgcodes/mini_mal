@@ -71,6 +71,24 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     'studio trigger': 803,
   };
 
+  // Deduplicate anime list by title (keeps the first occurrence)
+  List<Anime> _deduplicateAnimeList(List<Anime> list) {
+    final seenTitles = <String>{};
+    final result = <Anime>[];
+
+    for (final anime in list) {
+      final titleLower = anime.title.toLowerCase();
+      if (!seenTitles.contains(titleLower)) {
+        seenTitles.add(titleLower);
+        result.add(anime);
+      } else {
+        debugPrint('Removing duplicate: ${anime.title}');
+      }
+    }
+
+    return result;
+  }
+
   void _updateCategoriesFromAnimeList() {
     final Set<String> mediaTypes = {'All'};
 
@@ -373,8 +391,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
 
     try {
       List<Anime> allAnime = [];
-      Set<String> existingTitles =
-          {}; // Only for cross-API dedup, not within Jikan
+      Set<String> existingTitles = {};
       int page = 1;
       bool hasMore = true;
       bool firstPageLoaded = false;
@@ -385,7 +402,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         _debugInfo = 'Fetching from Jikan API...';
       });
 
-      // Fetch from Jikan - DON'T deduplicate within Jikan itself
+      // Fetch from Jikan
       while (hasMore && page <= maxJikanPages) {
         final url = Uri.parse(
           'https://api.jikan.moe/v4/anime?producer=${_producerId}&page=$page&limit=25&order_by=start_date&sort=desc',
@@ -412,7 +429,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
             break;
           }
 
-          // Check if there are more pages
           if (pagination != null) {
             hasMore = pagination['has_next_page'] == true;
             debugPrint('Jikan page $page: has_next_page = $hasMore');
@@ -489,6 +505,15 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               _totalResults = allAnime.length;
             }
 
+            // Deduplicate Jikan results
+            final beforeDedup = allAnime.length;
+            allAnime = _deduplicateAnimeList(allAnime);
+            if (beforeDedup > allAnime.length) {
+              debugPrint(
+                '🗑️ Jikan had ${beforeDedup - allAnime.length} internal duplicates removed',
+              );
+            }
+
             setState(() {
               _animeList = List.from(allAnime);
               _isLoading = false;
@@ -534,13 +559,11 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         'Jikan finished. Total pages fetched: $totalJikanPages, Total anime: ${allAnime.length}',
       );
 
-      // Now add all Jikan titles to existingTitles for cross-API dedup
+      // Add all Jikan titles to existingTitles for cross-API dedup
       for (final anime in allAnime) {
         existingTitles.add(anime.title.toLowerCase());
       }
 
-      // ALWAYS try AniList if we hit the page limit OR if total is less than 250
-      // This ensures we try to get more even for smaller studios
       final bool hitJikanLimit =
           totalJikanPages >= maxJikanPages || (page > maxJikanPages);
       final bool gotFewerThanLimit = allAnime.length < 250;
@@ -575,6 +598,17 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
             }
           }
 
+          // Final deduplication of the entire list
+          final beforeFinalDedup = allAnime.length;
+          allAnime = _deduplicateAnimeList(allAnime);
+          final finalRemovedCount = beforeFinalDedup - allAnime.length;
+
+          if (finalRemovedCount > 0) {
+            debugPrint(
+              '🗑️ Final deduplication removed $finalRemovedCount duplicates',
+            );
+          }
+
           setState(() {
             _animeList = List.from(allAnime);
             _totalResults = allAnime.length;
@@ -583,27 +617,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           });
 
           _updateCategoriesFromAnimeList();
-
-          final titleCounts = <String, int>{};
-          for (final anime in allAnime) {
-            final title = anime.title.toLowerCase();
-            titleCounts[title] = (titleCounts[title] ?? 0) + 1;
-          }
-          final duplicates = titleCounts.entries
-              .where((e) => e.value > 1)
-              .toList();
-          if (duplicates.isNotEmpty) {
-            debugPrint(
-              '⚠️ WARNING: Found ${duplicates.length} duplicate titles in final list!',
-            );
-            for (final dup in duplicates.take(5)) {
-              debugPrint('  - "${dup.key}" appears ${dup.value} times');
-            }
-          } else {
-            debugPrint(
-              '✅ No duplicates found in final list. All ${allAnime.length} titles are unique!',
-            );
-          }
         }
       } else {
         debugPrint(
@@ -1037,6 +1050,15 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
                 fontSize: MediaQuery.sizeOf(context).width / 18,
               ),
             ),
+            if (_isLoadingComplete && _totalResults > 0)
+              Text(
+                '$_totalResults Anime',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.normal,
+                  color: Colors.grey,
+                ),
+              ),
           ],
         ),
         backgroundColor: const Color.fromARGB(255, 0, 0, 0),
