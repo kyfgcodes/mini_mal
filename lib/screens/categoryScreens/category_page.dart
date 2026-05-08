@@ -69,12 +69,11 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
 
       case 'Release Date':
         sortedList.sort((a, b) {
-          // Parse release dates (newest first)
           final dateA = a.start_date != null ? _parseDate(a.start_date!) : null;
           final dateB = b.start_date != null ? _parseDate(b.start_date!) : null;
 
           if (dateA != null && dateB != null) {
-            return dateB.compareTo(dateA); // Newest first
+            return dateB.compareTo(dateA);
           }
           if (dateA != null) return -1;
           if (dateB != null) return 1;
@@ -98,8 +97,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
 
       case 'Score':
         sortedList.sort((a, b) {
-          // User score only counts if > 0 (user actually rated it)
-          // Otherwise fall back to global score
           final scoreA = (a.score != null && a.score! > 0)
               ? a.score!.toDouble()
               : (a.globalScore ?? 0.0);
@@ -112,20 +109,15 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
 
       case 'Last Updated':
       default:
-        // Sort by the actual last updated date (newest first)
         sortedList.sort((a, b) {
           final dateA = a.updatedAt;
           final dateB = b.updatedAt;
 
-          // If both have dates, compare them
           if (dateA != null && dateB != null) {
-            return dateB.compareTo(dateA); // Newest first
+            return dateB.compareTo(dateA);
           }
-          // If only A has a date, A comes first
           if (dateA != null) return -1;
-          // If only B has a date, B comes first
           if (dateB != null) return 1;
-          // If neither has a date, fall back to ID
           return b.id.compareTo(a.id);
         });
         break;
@@ -136,7 +128,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
 
   DateTime? _parseDate(String dateString) {
     try {
-      // Handle format like "2024-01-15"
       if (dateString.contains('-')) {
         final parts = dateString.split('-');
         if (parts.length >= 3) {
@@ -497,12 +488,10 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
             final rawAnimeList = widget.animeListGetter(provider);
             final animeList = _getSortedAnimeList(rawAnimeList);
 
-            // Show loading indicator only during initial load
             if (_isInitialLoading) {
               return const Center(child: CircularProgressIndicator());
             }
 
-            // Wrap everything in RefreshIndicator to allow refresh even when empty
             return RefreshIndicator(
               onRefresh: () async {
                 try {
@@ -648,43 +637,17 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                               anime: anime,
                               onTap: () async {
                                 await navigateOnce(() async {
-                                  // Show loading indicator
                                   if (!context.mounted) return;
 
-                                  // Show a dialog or snackbar to indicate loading
-
-                                  // Fetch complete anime details with synopsis and episode length
-                                  final completeAnime = await provider
-                                      .fetchSingleAnimeDetails(anime.id);
-
-                                  if (!context.mounted) return;
-
-                                  if (completeAnime == null) {
-                                    // Show error if fetch failed
-
-                                    return;
-                                  }
-
-                                  // Fetch synopsis (still needed for the details screen)
-                                  final synopsis = await provider.fetchSynopsis(
-                                    anime.id,
-                                  );
-
-                                  // Fetch episode length
-                                  final episodeLength = await provider
-                                      .fetchEpisodeLengthJikan(anime.id);
-
-                                  if (!context.mounted) return;
-
+                                  // Navigate immediately to details screen
+                                  // The details screen will handle loading its own data
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(
                                       builder: (context) => AnimeDetailsScreen(
-                                        anime: completeAnime,
-                                        synopsis:
-                                            synopsis ??
-                                            'No synopsis available.',
-                                        episodeLength: episodeLength,
+                                        anime: anime,
+                                        synopsis: 'Loading synopsis...',
+                                        episodeLength: null,
                                         animeCategory: widget.currentLabel,
                                       ),
                                     ),
