@@ -395,18 +395,22 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                       ),
                     ),
             ),
-            ListTile(
-              leading: const Icon(Icons.arrow_forward, color: Colors.white),
-              title: Text(
-                "Switch to Manga",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: MediaQuery.sizeOf(context).width / 28,
-                ),
-              ),
-              onTap: () {},
-            ),
 
+            //MANGA
+            //**********************************************************/
+            //**********************************************************/
+            //**********************************************************/
+            // ListTile(
+            //   leading: const Icon(Icons.arrow_forward, color: Colors.white),
+            //   title: Text(
+            //     "Switch to Manga",
+            //     style: TextStyle(
+            //       color: Colors.white,
+            //       fontSize: MediaQuery.sizeOf(context).width / 28,
+            //     ),
+            //   ),
+            //   onTap: () {},
+            // ),
             ListTile(
               leading: const Icon(Icons.search, color: Colors.white),
               title: const Text(
