@@ -672,6 +672,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                 // Title with copy on tap and long-press to show Romaji title
                 // Replace the existing title Padding with this:
                 // Replace the existing title Padding with this:
+                // Replace the title section in the build method (around line 610-650) with this:
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 12, 16, 8),
                   child: Row(
@@ -701,28 +702,39 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () {
-                          final originalTitle = displayAnime.romajiTitle;
-                          if (originalTitle != null &&
-                              originalTitle.isNotEmpty) {
-                            _showRomajiTitleDialog(originalTitle);
-                          } else {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('No Romaji title available'),
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                          }
-                        },
-                        child: Icon(
-                          Icons.arrow_drop_down_rounded,
-                          size: MediaQuery.sizeOf(context).width / 11,
-                          color: const Color.fromARGB(255, 0, 0, 0),
+                      // Only show the romaji dropdown arrow if:
+                      // 1. There IS a romaji title, AND
+                      // 2. The romaji title is different from the English title
+                      if (displayAnime.romajiTitle != null &&
+                          displayAnime.romajiTitle!.isNotEmpty &&
+                          displayAnime.romajiTitle!.toLowerCase() !=
+                              displayAnime.englishTitle.toLowerCase())
+                        const SizedBox(width: 8),
+                      if (displayAnime.romajiTitle != null &&
+                          displayAnime.romajiTitle!.isNotEmpty &&
+                          displayAnime.romajiTitle!.toLowerCase() !=
+                              displayAnime.englishTitle.toLowerCase())
+                        GestureDetector(
+                          onTap: () {
+                            final originalTitle = displayAnime.romajiTitle;
+                            if (originalTitle != null &&
+                                originalTitle.isNotEmpty) {
+                              _showRomajiTitleDialog(originalTitle);
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('No Romaji title available'),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          },
+                          child: Icon(
+                            Icons.arrow_drop_down_rounded,
+                            size: MediaQuery.sizeOf(context).width / 11,
+                            color: const Color.fromARGB(255, 0, 0, 0),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -873,11 +885,25 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              // In the build method, find the button section (around line 720-740) and replace it with:
                               if (displayAnime.inList)
                                 ElevatedButton(
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.blue,
                                     elevation: 5,
+                                    minimumSize: const Size(
+                                      100,
+                                      45,
+                                    ), // Wider and taller button
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        4,
+                                      ), // Less rounded (more square)
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 8,
+                                    ),
                                   ),
                                   onPressed: () => _showAddToListMenu(
                                     displayAnime.numEpisodesWatched ?? 0,
@@ -888,14 +914,30 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       color: Colors.black,
                                       fontSize:
                                           MediaQuery.sizeOf(context).width / 22,
-                                      fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                 )
                               else
                                 ElevatedButton.icon(
-                                  icon: const Icon(Icons.add),
+                                  icon: const Icon(Icons.add, size: 20),
                                   label: const Text('Add to List'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.blue,
+                                    elevation: 5,
+                                    minimumSize: const Size(
+                                      100,
+                                      45,
+                                    ), // Same size for consistency
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        8,
+                                      ), // More square corners
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 8,
+                                    ),
+                                  ),
                                   onPressed: () => _showAddToListMenu(0),
                                 ),
                               const SizedBox(height: 5),
