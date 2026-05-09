@@ -102,6 +102,84 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
+  Future<void> _deleteAnime() async {
+    final provider = Provider.of<Animelistprovider>(context, listen: false);
+
+    // Get the current status of the anime
+    final currentAnime = provider.getAnimeById(widget.anime.id) ?? widget.anime;
+    final status = _parseAnimeCategory(currentAnime.currentList!);
+
+    if (status == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Could not determine anime status"),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return;
+    }
+
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text("Delete Anime?"),
+        content: Text(
+          "Are you sure you want to delete\n${widget.anime.englishTitle}\nfrom your ${_getDisplayName(status)} list?",
+          textAlign: TextAlign.center,
+        ),
+        actionsAlignment: MainAxisAlignment.spaceEvenly,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text(
+              "Cancel",
+              style: TextStyle(color: Colors.grey),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              "Delete",
+              style: TextStyle(color: Colors.redAccent),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    // Show loading indicator
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    // Delete the anime
+    await provider.removeAnime(widget.anime, status);
+
+    // Dismiss loading dialog
+    if (mounted && Navigator.canPop(context)) {
+      Navigator.pop(context); // Dismiss loading dialog
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("${widget.anime.englishTitle} removed from your list"),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      Navigator.pop(context);
+    }
+  }
+
   String _formatMediaType(String? mediaType) {
     if (mediaType == null || mediaType.isEmpty) return "Unknown";
 
@@ -663,6 +741,35 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
           appBar: AppBar(
             backgroundColor: const Color.fromARGB(255, 155, 209, 240),
             title: const Text("Anime Details"),
+            actions: [
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert, color: Colors.black87),
+                onSelected: (value) async {
+                  if (value == 'delete') {
+                    await _deleteAnime();
+                  }
+                },
+                itemBuilder: (context) => [
+                  const PopupMenuItem<String>(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.delete_outline,
+                          color: Colors.redAccent,
+                          size: 20,
+                        ),
+                        SizedBox(width: 12),
+                        Text(
+                          'Delete from list',
+                          style: TextStyle(color: Colors.redAccent),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
           body: SingleChildScrollView(
             controller: _scrollController,
