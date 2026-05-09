@@ -131,7 +131,9 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
     });
 
     // Clear the controller
-    _controller.clear();
+    if (_controller.text.isNotEmpty) {
+      _controller.clear();
+    }
 
     final results = await searchByGenre(genre, provider);
 
@@ -141,7 +143,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
         _isLoading = false;
       });
     }
-    print('Genre search → ${results.length} results for genre "$genre"');
+    debugPrint('Genre search → ${results.length} results for genre "$genre"');
   }
 
   /// Search by genre - detects if the query matches a genre name
@@ -951,7 +953,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                             _isLoading = false;
                           });
                         }
-                        print(
+                        debugPrint(
                           'Rank search → ${results.length} results for rank $rankNumber',
                         );
                       }
@@ -974,7 +976,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                             _isLoading = false;
                           });
                         }
-                        print(
+                        debugPrint(
                           'Genre search → ${results.length} results for genre "$query"',
                         );
                       } else {
@@ -1008,7 +1010,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                             _isLoading = false;
                           });
                         }
-                        print('Text search → ${results.length} results');
+                        debugPrint('Text search → ${results.length} results');
                       }
                     },
                   ),
@@ -1098,7 +1100,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                               final anime = _results[index];
 
                               return InkWell(
-                                // In the search screen's InkWell onTap:
                                 onTap: () async {
                                   await navigateOnce(() async {
                                     final provider =

@@ -79,17 +79,16 @@ class AnimeGridItem extends StatelessWidget {
                                   ),
                                 ),
                         ),
-
                         Align(
-                          alignment: AlignmentGeometry.bottomLeft,
+                          alignment: Alignment.bottomLeft,
                           child: Container(
                             decoration: BoxDecoration(
                               color: const Color.fromARGB(180, 33, 149, 243),
-                              borderRadius: BorderRadius.only(
+                              borderRadius: const BorderRadius.only(
                                 topRight: Radius.circular(12),
                               ),
                             ),
-                            alignment: AlignmentDirectional.center,
+                            alignment: Alignment.center,
                             height: MediaQuery.sizeOf(context).height / 32,
                             width: MediaQuery.sizeOf(context).width / 10,
                             padding: const EdgeInsets.only(left: 0),
@@ -120,9 +119,9 @@ class AnimeGridItem extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Title – pinned to top
+                            // Title – pinned to top with null safety
                             Text(
-                              anime.englishTitle,
+                              anime.englishTitle ?? 'Unknown Title',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: screenWidth / 21,
@@ -132,16 +131,13 @@ class AnimeGridItem extends StatelessWidget {
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                             ),
-
                             const SizedBox(height: 6),
-
                             // Thin separator line
                             const Divider(
                               color: Colors.white38,
                               thickness: 3,
                               height: 12,
                             ),
-
                             Expanded(
                               child: Align(
                                 alignment: Alignment.bottomLeft,

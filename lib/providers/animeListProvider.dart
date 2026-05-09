@@ -125,9 +125,20 @@ class Animelistprovider extends ChangeNotifier {
           final rank = node['rank'] as int?;
 
           final romajiTitle = node['title'] as String?;
-
           final alt = node['alternative_titles'] as Map<String, dynamic>?;
           final englishTitle = alt != null ? alt['en'] as String? : null;
+
+          // Build title with proper fallbacks
+          String displayTitle;
+          if (englishTitle != null && englishTitle.isNotEmpty) {
+            displayTitle = englishTitle;
+          } else if (romajiTitle != null && romajiTitle.isNotEmpty) {
+            displayTitle = romajiTitle;
+          } else {
+            // Try to get any available title from alternative_titles
+            final jaTitle = alt != null ? alt['ja'] as String? : null;
+            displayTitle = jaTitle ?? 'Unknown Title';
+          }
 
           final studios = node['studios'] as List<dynamic>?;
           final mainStudio = studios != null && studios.isNotEmpty
@@ -137,7 +148,7 @@ class Animelistprovider extends ChangeNotifier {
           fetchedItems.add(
             Anime(
               id: node['id'] as int,
-              englishTitle: englishTitle!,
+              englishTitle: displayTitle, // Now guaranteed not to be null
               romajiTitle: romajiTitle,
               mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
               numEpisodesWatched: episodesWatched ?? 0,
@@ -1955,6 +1966,13 @@ class Animelistprovider extends ChangeNotifier {
         }
       }
 
+      final String finalEnglishTitle = englishTitleToUse.isEmpty
+          ? mainTitle
+          : englishTitleToUse;
+      final String finalRomajiTitle = mainTitle.isEmpty
+          ? finalEnglishTitle
+          : mainTitle;
+
       // Log the titles for debugging
       debugPrint('📋 FINAL TITLE MAPPING for anime ID $animeId:');
       debugPrint('  - Main Title (Romaji/Original): $mainTitle');
@@ -1970,9 +1988,10 @@ class Animelistprovider extends ChangeNotifier {
 
       final anime = Anime(
         id: data['id'] as int,
-        romajiTitle: mainTitle, // Store Romaji/Original as the main title
-        englishTitle:
-            englishTitleToUse, // Store the best available English title
+        romajiTitle:
+            finalRomajiTitle, // Store Romaji/Original as the main title
+        englishTitle: finalEnglishTitle,
+        // Store the best available English title
         mainPicture: data['main_picture'] as Map<String, dynamic>? ?? {},
         numEpisodesWatched: numEpisodesWatched ?? 0,
         numTotalEpisodes: data['num_episodes'] as int?,

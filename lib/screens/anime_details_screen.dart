@@ -8,6 +8,7 @@ import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/models/character.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/screens/characters_screen.dart';
+import 'package:mini_mal/screens/searchScreen.dart';
 import 'package:mini_mal/screens/studio_screen.dart';
 import 'package:mini_mal/services/jikan_service.dart';
 import 'package:mini_mal/services/sub_dub_service.dart';
@@ -685,7 +686,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                             _showCopyConfirmation();
                           },
                           child: Text(
-                            displayAnime.englishTitle!,
+                            displayAnime.englishTitle,
                             style: TextStyle(
                               fontSize: MediaQuery.sizeOf(context).width / 18,
                               fontStyle: FontStyle.italic,
@@ -1214,35 +1215,61 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                 ),
 
                 // GENRES SECTION
+                // GENRES SECTION - Using Material with elevation
                 if (displayAnime.genreNames.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
+                      horizontal: 8,
                       vertical: 12,
                     ),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 4),
                         Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                          spacing: 10,
+                          runSpacing: 10,
                           children: displayAnime.genreNames
                               .map(
-                                (genreName) => Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    genreName,
-                                    style: const TextStyle(
-                                      color: Colors.black,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
+                                (genreName) => Material(
+                                  elevation:
+                                      8, // This is the elevation setting!
+                                  borderRadius: BorderRadius.circular(12),
+                                  color: Colors.white,
+                                  child: InkWell(
+                                    onTap: () {
+                                      // Navigate to search screen with the genre
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) => searchScreen(
+                                            initialSearchQuery: genreName,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    borderRadius: BorderRadius.circular(12),
+                                    splashColor: Colors.blue.withValues(
+                                      alpha: 0.3,
+                                    ),
+                                    highlightColor: Colors.blue.withValues(
+                                      alpha: 0.1,
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 6,
+                                      ),
+                                      child: Text(
+                                        genreName,
+                                        style: TextStyle(
+                                          color: Colors.black,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize:
+                                              MediaQuery.sizeOf(context).width /
+                                              24,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
