@@ -187,10 +187,11 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
 
     switch (_sortBy) {
       case 'popularity':
+        // Sort by members (most members first = most popular)
         sortedList.sort((a, b) {
-          final rankA = a.rank ?? 999999;
-          final rankB = b.rank ?? 999999;
-          return rankA.compareTo(rankB);
+          final membersA = a.members ?? 0;
+          final membersB = b.members ?? 0;
+          return membersB.compareTo(membersA); // Descending order
         });
         break;
       case 'score':
@@ -237,7 +238,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                     value: 'popularity',
                     groupValue: tempSort,
                     title: const Text(
-                      'Popularity (Rank)',
+                      'Popularity (Members)',
                       style: TextStyle(color: Colors.white),
                     ),
                     activeColor: Colors.blueAccent,
@@ -546,7 +547,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
           {
             'limit': '500',
             'fields':
-                'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,genres,nsfw',
+                'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,genres,nsfw,num_list_users',
             'nsfw': showNSFW ? 'true' : 'false',
           },
         );
@@ -595,6 +596,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
           final endDate = node['end_date'] as String?;
           final rank = node['rank'] as int?;
           final airingStatus = node['status'] as String?;
+          final members = node['num_list_users'] as int?;
 
           final alt = node['alternative_titles'] as Map<String, dynamic>?;
           final englishTitle = alt != null ? alt['en'] as String? : null;
@@ -646,6 +648,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
               inList: existingAnime != null,
               studio: mainStudio,
               genres: genreMaps,
+              members: members,
             ),
           );
         }

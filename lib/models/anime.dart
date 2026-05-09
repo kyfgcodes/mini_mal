@@ -24,6 +24,7 @@ class Anime {
     this.episodeLength,
     this.relatedAnime,
     this.updatedAt,
+    this.members,
 
     // required this.altTitles,
 
@@ -59,7 +60,7 @@ class Anime {
   final int? episodeLength;
   final List<RelatedAnime>? relatedAnime;
   final DateTime? updatedAt;
-
+  final int? members;
   // final List<String> altTitles;
 
   // final String rank;
