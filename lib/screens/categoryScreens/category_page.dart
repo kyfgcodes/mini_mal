@@ -63,7 +63,9 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
     switch (_defaultSortOption) {
       case 'Title':
         sortedList.sort(
-          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+          (a, b) => a.englishTitle.toLowerCase().compareTo(
+            b.englishTitle.toLowerCase(),
+          ),
         );
         break;
 
@@ -568,7 +570,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      "${anime.title} removed from ${widget.currentLabel}",
+                                      "${anime.englishTitle} removed from ${widget.currentLabel}",
                                     ),
                                     duration: const Duration(seconds: 3),
                                   ),
@@ -597,7 +599,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                                     return AlertDialog(
                                       title: const Text("Remove Anime?"),
                                       content: Text(
-                                        "Are you sure you want to remove\n${anime.title}\nfrom ${widget.currentLabel}?",
+                                        "Are you sure you want to remove\n${anime.englishTitle}\nfrom ${widget.currentLabel}?",
                                         textAlign: TextAlign.center,
                                       ),
                                       actionsAlignment:
@@ -638,6 +640,12 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                               onTap: () async {
                                 await navigateOnce(() async {
                                   if (!context.mounted) return;
+                                  final episodeLength = await provider
+                                      .fetchEpisodeLengthJikan(anime.id);
+                                  final synopsis = await provider.fetchSynopsis(
+                                    anime.id,
+                                  );
+                                  if (!context.mounted) return;
 
                                   // Navigate immediately to details screen
                                   // The details screen will handle loading its own data
@@ -646,8 +654,8 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                                     MaterialPageRoute(
                                       builder: (context) => AnimeDetailsScreen(
                                         anime: anime,
-                                        synopsis: 'Loading synopsis...',
-                                        episodeLength: null,
+                                        synopsis: synopsis!,
+                                        episodeLength: episodeLength,
                                         animeCategory: widget.currentLabel,
                                       ),
                                     ),

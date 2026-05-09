@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 class Anime {
   Anime({
     required this.id,
-    this.englishTitle,
     this.romajiTitle,
-    required this.title,
+    required this.englishTitle,
     required this.mainPicture,
     this.numEpisodesWatched,
     this.numTotalEpisodes,
@@ -40,9 +39,8 @@ class Anime {
 
   final int id;
   final int? score;
-  final String? englishTitle;
   final String? romajiTitle;
-  final String title;
+  final String englishTitle;
   final String? currentList;
   final Map<String, dynamic> mainPicture;
   final bool inList;
@@ -75,18 +73,17 @@ class Anime {
 
   // Helper method to get genre names as strings
   List<String> get genreNames {
-    final List<String> names = [];
-    for (final genre in genres) {
-      if (genre is Map<String, dynamic>) {
-        final name = genre['name'] as String?;
-        if (name != null && name.isNotEmpty) {
-          names.add(name);
-        }
-      } else if (genre is String) {
-        names.add(genre);
-      }
-    }
-    return names;
+    return genres
+        .map((genre) {
+          if (genre is Map<String, dynamic>) {
+            return genre['name'] as String? ?? '';
+          } else if (genre is String) {
+            return genre;
+          }
+          return '';
+        })
+        .where((name) => name.isNotEmpty)
+        .toList();
   }
 
   String get displayListName {
@@ -114,31 +111,25 @@ class Anime {
 
 class RelatedAnime {
   final int id;
-  final String title;
-  final String? romajiTitle;
+  final String romajiTitle;
   final String? imageUrl;
   final String? englishTitle;
   final String relationType; // e.g., "Sequel", "Prequel", "Spin-off", etc.
 
   RelatedAnime({
     required this.id,
-    required this.title,
-    this.romajiTitle,
+    required this.romajiTitle,
     this.imageUrl,
     this.englishTitle,
     required this.relationType,
   });
 
   factory RelatedAnime.fromJson(Map<String, dynamic> json) {
-    final altTitles =
-        json['node']?['alternative_titles'] as Map<String, dynamic>?;
     return RelatedAnime(
       id: json['mal_id'] as int,
-      title: json['title'] as String? ?? 'Unknown',
+      romajiTitle: json['title'] as String ?? 'Unknown',
       imageUrl: json['images']?['jpg']?['image_url'] as String?,
       relationType: json['relation_type'] as String? ?? 'Related',
-      englishTitle: altTitles?['en'] as String?,
-      romajiTitle: altTitles?['ja'] as String?, // Add this
     );
   }
 }

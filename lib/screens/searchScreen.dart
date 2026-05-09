@@ -328,7 +328,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
           allGenreResults.add(
             Anime(
               id: animeId,
-              title: displayTitle,
+              englishTitle: displayTitle,
               mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
               numEpisodesWatched: episodesWatched,
               numTotalEpisodes: node['num_episodes'] as int?,
@@ -564,7 +564,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
             allRankedResults.add(
               Anime(
                 id: animeId,
-                title: displayTitle,
+                englishTitle: displayTitle,
                 mainPicture:
                     node['main_picture'] as Map<String, dynamic>? ?? {},
                 numEpisodesWatched: episodesWatched,
@@ -805,7 +805,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
 
         final anime = Anime(
           id: animeId,
-          title: displayTitle,
+          englishTitle: displayTitle,
           mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
           numEpisodesWatched: episodesWatched,
           numTotalEpisodes: node['num_episodes'] as int?,
@@ -1097,7 +1097,8 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                             itemBuilder: (context, index) {
                               final anime = _results[index];
 
-                              return GestureDetector(
+                              return InkWell(
+                                // In the search screen's InkWell onTap:
                                 onTap: () async {
                                   await navigateOnce(() async {
                                     final provider =
@@ -1106,15 +1107,39 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                           listen: false,
                                         );
 
-                                    final episodeLength = await provider
-                                        .fetchEpisodeLengthJikan(anime.id);
-                                    final synopsis =
-                                        await provider.fetchSynopsis(
-                                          anime.id,
-                                        ) ??
-                                        'No synopsis available';
-                                    final completeAnime = await provider
-                                        .fetchSingleAnimeDetails(anime.id);
+                                    // Check if anime is already in user's list with complete data
+                                    final existingAnime = provider.getAnimeById(
+                                      anime.id,
+                                    );
+
+                                    String? episodeLength;
+                                    String synopsis;
+                                    Anime finalAnime;
+
+                                    if (existingAnime != null &&
+                                        existingAnime.inList) {
+                                      // Use the existing anime from provider (has correct episodes watched)
+                                      finalAnime = existingAnime;
+                                      episodeLength = await provider
+                                          .fetchEpisodeLengthJikan(anime.id);
+                                      synopsis =
+                                          await provider.fetchSynopsis(
+                                            anime.id,
+                                          ) ??
+                                          'No synopsis available';
+                                    } else {
+                                      // Fetch complete details for anime not in list
+                                      episodeLength = await provider
+                                          .fetchEpisodeLengthJikan(anime.id);
+                                      synopsis =
+                                          await provider.fetchSynopsis(
+                                            anime.id,
+                                          ) ??
+                                          'No synopsis available';
+                                      final completeAnime = await provider
+                                          .fetchSingleAnimeDetails(anime.id);
+                                      finalAnime = completeAnime ?? anime;
+                                    }
 
                                     if (!context.mounted) return;
 
@@ -1123,168 +1148,131 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                       MaterialPageRoute(
                                         builder: (context) =>
                                             AnimeDetailsScreen(
-                                              anime: completeAnime!,
+                                              anime: finalAnime,
                                               episodeLength: episodeLength,
                                               synopsis: synopsis,
                                               animeCategory:
-                                                  anime.displayListName,
+                                                  finalAnime.displayListName,
                                             ),
                                       ),
                                     );
                                   });
                                 },
-                                child: InkWell(
-                                  onTap: () async {
-                                    await navigateOnce(() async {
-                                      final provider =
-                                          Provider.of<Animelistprovider>(
-                                            context,
-                                            listen: false,
-                                          );
-
-                                      final episodeLength = await provider
-                                          .fetchEpisodeLengthJikan(anime.id);
-                                      final synopsis =
-                                          await provider.fetchSynopsis(
-                                            anime.id,
-                                          ) ??
-                                          'No synopsis available';
-                                      final completeAnime = await provider
-                                          .fetchSingleAnimeDetails(anime.id);
-
-                                      if (!context.mounted) return;
-
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              AnimeDetailsScreen(
-                                                anime: completeAnime!,
-                                                episodeLength: episodeLength,
-                                                synopsis: synopsis,
-                                                animeCategory:
-                                                    anime.displayListName,
+                                borderRadius: BorderRadius.circular(12),
+                                splashColor: const Color.fromARGB(
+                                  255,
+                                  49,
+                                  158,
+                                  248,
+                                ),
+                                highlightColor: Colors.white.withValues(
+                                  alpha: 0.1,
+                                ),
+                                child: Card(
+                                  elevation: 4,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(
+                                        child:
+                                            anime.mainPicture.isNotEmpty &&
+                                                anime.mainPicture['medium'] !=
+                                                    null
+                                            ? Image.network(
+                                                anime.mainPicture['medium']
+                                                    as String,
+                                                fit: BoxFit.cover,
+                                                errorBuilder:
+                                                    (
+                                                      context,
+                                                      error,
+                                                      stackTrace,
+                                                    ) => const Icon(
+                                                      Icons.broken_image,
+                                                      size: 60,
+                                                      color: Colors.grey,
+                                                    ),
+                                              )
+                                            : const Icon(
+                                                Icons.image_not_supported,
+                                                size: 60,
+                                                color: Colors.grey,
                                               ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.all(8.0),
+                                        child: Text(
+                                          anime.englishTitle!,
+                                          textAlign: TextAlign.center,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize:
+                                                MediaQuery.sizeOf(
+                                                  context,
+                                                ).width /
+                                                27,
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                         ),
-                                      );
-                                    });
-                                  },
-                                  borderRadius: BorderRadius.circular(12),
-                                  splashColor: const Color.fromARGB(
-                                    255,
-                                    49,
-                                    158,
-                                    248,
-                                  ),
-                                  highlightColor: Colors.white.withValues(
-                                    alpha: 0.1,
-                                  ),
-                                  child: Card(
-                                    elevation: 4,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        Expanded(
-                                          child:
-                                              anime.mainPicture.isNotEmpty &&
-                                                  anime.mainPicture['medium'] !=
-                                                      null
-                                              ? Image.network(
-                                                  anime.mainPicture['medium']
-                                                      as String,
-                                                  fit: BoxFit.cover,
-                                                  errorBuilder:
-                                                      (
-                                                        context,
-                                                        error,
-                                                        stackTrace,
-                                                      ) => const Icon(
-                                                        Icons.broken_image,
-                                                        size: 60,
-                                                        color: Colors.grey,
-                                                      ),
-                                                )
-                                              : const Icon(
-                                                  Icons.image_not_supported,
-                                                  size: 60,
-                                                  color: Colors.grey,
-                                                ),
-                                        ),
+                                      ),
+                                      if (anime.rank != null)
                                         Padding(
-                                          padding: const EdgeInsets.all(8.0),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
                                           child: Text(
-                                            anime.title,
+                                            "Rank: #${anime.rank}",
                                             textAlign: TextAlign.center,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
                                               fontSize:
                                                   MediaQuery.sizeOf(
                                                     context,
                                                   ).width /
-                                                  27,
-                                              fontWeight: FontWeight.bold,
+                                                  30,
+                                              color: Colors.grey,
                                             ),
                                           ),
                                         ),
-                                        if (anime.rank != null)
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                            ),
-                                            child: Text(
-                                              "Rank: #${anime.rank}",
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                fontSize:
-                                                    MediaQuery.sizeOf(
-                                                      context,
-                                                    ).width /
-                                                    30,
-                                                color: Colors.grey,
-                                              ),
-                                            ),
+                                      if (anime.inList)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 6,
                                           ),
-                                        if (anime.inList)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              bottom: 6,
-                                            ),
-                                            child: Center(
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 4,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: _getListColor(
-                                                    anime.currentList,
+                                          child: Center(
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 4,
                                                   ),
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
+                                              decoration: BoxDecoration(
+                                                color: _getListColor(
+                                                  anime.currentList,
                                                 ),
-                                                child: Text(
-                                                  anime.displayListName,
-                                                  style: TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize:
-                                                        MediaQuery.sizeOf(
-                                                          context,
-                                                        ).width /
-                                                        30,
-                                                  ),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              child: Text(
+                                                anime.displayListName,
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize:
+                                                      MediaQuery.sizeOf(
+                                                        context,
+                                                      ).width /
+                                                      30,
                                                 ),
                                               ),
                                             ),
                                           ),
-                                      ],
-                                    ),
+                                        ),
+                                    ],
                                   ),
                                 ),
                               );

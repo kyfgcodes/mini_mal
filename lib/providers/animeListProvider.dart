@@ -124,15 +124,10 @@ class Animelistprovider extends ChangeNotifier {
           final genresList = node['genres'] as List? ?? [];
           final rank = node['rank'] as int?;
 
-          final originalTitle = node['title'] as String?;
+          final romajiTitle = node['title'] as String?;
 
           final alt = node['alternative_titles'] as Map<String, dynamic>?;
           final englishTitle = alt != null ? alt['en'] as String? : null;
-
-          String displayTitle =
-              (englishTitle != null && englishTitle.isNotEmpty)
-              ? englishTitle
-              : (originalTitle ?? 'Unknown Title');
 
           final studios = node['studios'] as List<dynamic>?;
           final mainStudio = studios != null && studios.isNotEmpty
@@ -142,7 +137,8 @@ class Animelistprovider extends ChangeNotifier {
           fetchedItems.add(
             Anime(
               id: node['id'] as int,
-              title: displayTitle,
+              englishTitle: englishTitle!,
+              romajiTitle: romajiTitle,
               mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
               numEpisodesWatched: episodesWatched ?? 0,
               numTotalEpisodes: node['num_episodes'] as int?,
@@ -265,7 +261,9 @@ class Animelistprovider extends ChangeNotifier {
     final success = await deleteAnimeFromMal(anime.id);
 
     if (!success) {
-      debugPrint('Could not delete ${anime.title} from MAL – keeping locally');
+      debugPrint(
+        'Could not delete ${anime.englishTitle} from MAL – keeping locally',
+      );
       return;
     }
 
@@ -352,7 +350,7 @@ class Animelistprovider extends ChangeNotifier {
           builder: (ctx) => AlertDialog(
             title: const Text("Mark as Completed?"),
             content: Text(
-              "You've watched all ${anime.numTotalEpisodes} episodes of ${anime.title}.\n"
+              "You've watched all ${anime.numTotalEpisodes} episodes of ${anime.englishTitle}.\n"
               "Would you like to move it to Completed?",
             ),
             actions: [
@@ -457,6 +455,7 @@ class Animelistprovider extends ChangeNotifier {
                 selectedScoreValue,
                 currentStatus,
                 anime,
+                context,
               );
             }
           }
@@ -469,7 +468,9 @@ class Animelistprovider extends ChangeNotifier {
           barrierDismissible: true,
           builder: (ctx) => AlertDialog(
             title: const Text("Move to Watching?"),
-            content: Text('Do you want to move "${anime.title}" to Watching?'),
+            content: Text(
+              'Do you want to move "${anime.englishTitle}" to Watching?',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -543,7 +544,7 @@ class Animelistprovider extends ChangeNotifier {
 
       final updatedAnime = Anime(
         id: anime.id,
-        title: anime.title,
+        englishTitle: anime.englishTitle,
         mainPicture: anime.mainPicture,
         numEpisodesWatched: displayedWatched,
         numTotalEpisodes: anime.numTotalEpisodes,
@@ -660,7 +661,7 @@ class Animelistprovider extends ChangeNotifier {
 
       final updatedAnime = Anime(
         id: anime.id,
-        title: anime.title,
+        englishTitle: anime.englishTitle,
         mainPicture: anime.mainPicture,
         numEpisodesWatched: newEpisode,
         numTotalEpisodes: anime.numTotalEpisodes,
@@ -699,7 +700,7 @@ class Animelistprovider extends ChangeNotifier {
       }
 
       notifyListeners();
-      debugPrint('Added/updated ${anime.title} to $statusString');
+      debugPrint('Added/updated ${anime.englishTitle} to $statusString');
 
       // If added to Completed list and context is provided, ask if user wants to score
       if (newStatus == AnimeListStatus.completed &&
@@ -711,7 +712,7 @@ class Animelistprovider extends ChangeNotifier {
           builder: (dialogContext) => AlertDialog(
             title: const Text('Rate this Anime?'),
             content: Text(
-              'Would you like to rate ${anime.title}?',
+              'Would you like to rate ${anime.englishTitle}?',
               style: TextStyle(
                 color: Color.fromARGB(255, 0, 0, 0),
                 fontSize: MediaQuery.sizeOf(context).width / 22,
@@ -809,6 +810,7 @@ class Animelistprovider extends ChangeNotifier {
                 selectedScore,
                 status,
                 updatedAnimeFromProvider,
+                context,
               );
               if (success && context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -816,7 +818,7 @@ class Animelistprovider extends ChangeNotifier {
                     content: Text(
                       selectedScore == 0
                           ? "Score removed"
-                          : "${anime.title} scored $selectedScore ",
+                          : "${anime.englishTitle} scored $selectedScore ",
                     ),
                     duration: const Duration(seconds: 1),
                     backgroundColor: selectedScore == 0
@@ -1106,18 +1108,180 @@ class Animelistprovider extends ChangeNotifier {
   }
 
   // Add this new method to your Animelistprovider class
+  // Add this helper method to get the button position and show the score menu
+  Future<int?> _showScoreMenuWithButtonPosition(
+    BuildContext context,
+    int currentScore,
+  ) async {
+    // Get the button position (you need to pass the button's RenderBox)
+    // This method expects to be called with a button context
+    final RenderBox button = context.findRenderObject() as RenderBox;
+    final Offset offset = button.localToGlobal(Offset.zero);
+    final Size size = button.size;
+
+    int tempScore = currentScore;
+
+    return showMenu<int>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        offset.dx,
+        offset.dy + 230,
+        offset.dx + size.width,
+        offset.dy + size.height + 200,
+      ),
+      items: [
+        const PopupMenuItem(
+          value: 0,
+          child: Text(
+            'No Score',
+            style: TextStyle(color: Colors.white),
+          ),
+        ),
+        ...List.generate(10, (i) {
+          final scoreValue = 10 - i;
+          final Map<int, String> scoreLabels = {
+            10: 'Masterpiece',
+            9: 'Fantastic',
+            8: 'Very Good',
+            7: 'Good',
+            6: 'Okay',
+            5: 'Meh',
+            4: 'Bad',
+            3: 'Very Bad',
+            2: 'Terrible',
+            1: 'Dreadful',
+          };
+          return PopupMenuItem(
+            value: scoreValue,
+            child: Row(
+              children: [
+                Text(
+                  '$scoreValue / ${scoreLabels[scoreValue]}',
+                  style: const TextStyle(color: Colors.white),
+                ),
+                const Spacer(),
+              ],
+            ),
+          );
+        }),
+      ],
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      color: const Color(0xFF1E1E1E),
+    );
+  }
+
+  // Updated updateAnimeScore method
   Future<bool> updateAnimeScore(
     int animeId,
     int newScore,
     AnimeListStatus currentStatus,
     Anime anime,
-  ) async {
+    BuildContext context, {
+    RenderBox?
+    buttonRenderBox, // Optional: pass the button's RenderBox for positioning
+  }) async {
     List<Anime> targetList = _getListByStatus(currentStatus);
     final index = targetList.indexWhere((a) => a.id == animeId);
 
     if (index == -1) {
       debugPrint("Anime $animeId not found in $currentStatus");
       return false;
+    }
+
+    int finalScore = newScore;
+
+    // If newScore is -1, show the score picker
+    if (newScore == -1) {
+      int? selectedScore;
+
+      // Try to get button position from parameter, or find a suitable RenderBox
+      if (buttonRenderBox != null) {
+        final offset = buttonRenderBox.localToGlobal(Offset.zero);
+        final size = buttonRenderBox.size;
+
+        selectedScore = await showMenu<int>(
+          context: context,
+          position: RelativeRect.fromLTRB(
+            offset.dx,
+            offset.dy + 230,
+            offset.dx + size.width,
+            offset.dy + size.height + 200,
+          ),
+          items: [
+            const PopupMenuItem(
+              value: 0,
+              child: Text(
+                'No Score',
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
+            ...List.generate(10, (i) {
+              final scoreValue = 10 - i;
+              final Map<int, String> scoreLabels = {
+                10: 'Masterpiece',
+                9: 'Fantastic',
+                8: 'Very Good',
+                7: 'Good',
+                6: 'Okay',
+                5: 'Meh',
+                4: 'Bad',
+                3: 'Very Bad',
+                2: 'Terrible',
+                1: 'Dreadful',
+              };
+              return PopupMenuItem(
+                value: scoreValue,
+                child: Row(
+                  children: [
+                    Text(
+                      '$scoreValue / ${scoreLabels[scoreValue]}',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    const Spacer(),
+                  ],
+                ),
+              );
+            }),
+          ],
+          elevation: 8,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          color: const Color(0xFF1E1E1E),
+        );
+      } else {
+        // Fallback: show a dialog-based picker if no button context is available
+        selectedScore = await showDialog<int>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Rate this Anime'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Select your score (1-10)'),
+                const SizedBox(height: 16),
+                ...List.generate(10, (i) {
+                  final scoreValue = 10 - i;
+                  return ListTile(
+                    title: Text('$scoreValue / 10'),
+                    onTap: () => Navigator.pop(dialogContext, scoreValue),
+                  );
+                }),
+                ListTile(
+                  title: const Text('No Score'),
+                  onTap: () => Navigator.pop(dialogContext, 0),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+
+      if (selectedScore == null) return false;
+      finalScore = selectedScore;
     }
 
     // Update the score on MAL
@@ -1128,9 +1292,7 @@ class Animelistprovider extends ChangeNotifier {
       );
 
       final body =
-          'status=completed'
-          '&num_watched_episodes=${anime.numEpisodesWatched ?? 0}'
-          '&score=$newScore';
+          'status=${currentStatus.name}&num_watched_episodes=${anime.numEpisodesWatched ?? 0}&score=$finalScore';
 
       try {
         final response = await http.patch(
@@ -1157,11 +1319,12 @@ class Animelistprovider extends ChangeNotifier {
     // Update local state
     final updatedAnime = Anime(
       id: anime.id,
-      title: anime.title,
+      englishTitle: anime.englishTitle,
+      romajiTitle: anime.romajiTitle,
       mainPicture: anime.mainPicture,
-      numEpisodesWatched: anime.numTotalEpisodes,
+      numEpisodesWatched: anime.numEpisodesWatched,
       numTotalEpisodes: anime.numTotalEpisodes,
-      score: newScore == 0 ? null : newScore,
+      score: finalScore == 0 ? null : finalScore,
       globalScore: anime.globalScore,
       rank: anime.rank,
       mediaType: anime.mediaType,
@@ -1169,16 +1332,14 @@ class Animelistprovider extends ChangeNotifier {
       start_date: anime.start_date,
       end_date: anime.end_date,
       studio: anime.studio,
-      currentList: "completed",
+      currentList: anime.currentList,
       inList: true,
       updatedAt: DateTime.now(),
     );
 
-    // Remove from original list
+    // Replace in the list
     targetList.removeAt(index);
-
-    // Add to completed list
-    completed.insert(0, updatedAnime);
+    targetList.insert(0, updatedAnime);
 
     notifyListeners();
 
@@ -1420,7 +1581,7 @@ class Animelistprovider extends ChangeNotifier {
 
       final updatedAnime = Anime(
         id: anime.id,
-        title: anime.title,
+        englishTitle: anime.englishTitle,
         mainPicture: anime.mainPicture,
         numEpisodesWatched: anime.numTotalEpisodes,
         numTotalEpisodes: anime.numTotalEpisodes,
@@ -1495,7 +1656,7 @@ class Animelistprovider extends ChangeNotifier {
 
     final updatedAnime = Anime(
       id: anime.id,
-      title: anime.title,
+      englishTitle: anime.englishTitle,
       mainPicture: anime.mainPicture,
       numEpisodesWatched: anime.numEpisodesWatched,
       numTotalEpisodes: anime.numTotalEpisodes,
@@ -1524,7 +1685,7 @@ class Animelistprovider extends ChangeNotifier {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            "${anime.title} scored $selectedScore ★ and moved to Completed",
+            "${anime.englishTitle} scored $selectedScore ★ and moved to Completed",
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -1561,6 +1722,11 @@ class Animelistprovider extends ChangeNotifier {
       );
 
       debugPrint('📊 Response status code: ${response.statusCode}');
+
+      if (response.statusCode == 404) {
+        debugPrint('❌ Anime $animeId not found on MAL (404)');
+        return null;
+      }
 
       if (response.statusCode != 200) {
         debugPrint(
@@ -1691,16 +1857,14 @@ class Animelistprovider extends ChangeNotifier {
             final altTitles =
                 nodeData['alternative_titles'] as Map<String, dynamic>?;
             final englishTitle = altTitles?['en'] as String?;
-            final romajiTitle = altTitles?['ja'] as String?;
 
             relatedAnimeList.add(
               RelatedAnime(
                 id: nodeData['id'] as int,
-                title: nodeData['title'] as String? ?? 'Unknown',
+                romajiTitle: nodeData['title'] as String? ?? 'Unknown',
                 englishTitle: englishTitle,
                 relationType: relationType,
                 imageUrl: null,
-                romajiTitle: romajiTitle,
               ),
             );
           }
@@ -1741,30 +1905,74 @@ class Animelistprovider extends ChangeNotifier {
       // Get genres
       final genresList = data['genres'] as List? ?? [];
 
+      // ============================================================
+      // FIXED: Title mapping with proper fallbacks
+      // ============================================================
       // Get the original title from MAL (this is typically Romaji for Japanese anime)
       final originalRomajiTitle = data['title'] as String?;
 
       // Get alternative titles
       final alt = data['alternative_titles'] as Map<String, dynamic>?;
-      final englishTitle = alt != null ? alt['en'] as String? : null;
-      final romajiTitle = alt != null ? alt['ja'] as String? : null;
+      final String? englishTitleFromAlt = alt != null
+          ? alt['en'] as String?
+          : null;
+      final String? romajiTitleFromAlt = alt != null
+          ? alt['ja'] as String?
+          : null;
 
-      // Store Romaji as the main title (original)
-      final mainTitle = originalRomajiTitle ?? romajiTitle ?? 'Unknown Title';
+      // Determine the best title to use
+      String mainTitle =
+          (originalRomajiTitle != null && originalRomajiTitle.isNotEmpty)
+          ? originalRomajiTitle
+          : 'Unknown Title';
+
+      String englishTitleToUse =
+          (englishTitleFromAlt != null && englishTitleFromAlt.isNotEmpty)
+          ? englishTitleFromAlt
+          : mainTitle;
+
+      // Special handling: If englishTitleToUse is empty or 'Unknown Title', try to use something else
+      if (englishTitleToUse.isEmpty || englishTitleToUse == 'Unknown Title') {
+        if (romajiTitleFromAlt != null && romajiTitleFromAlt.isNotEmpty) {
+          englishTitleToUse = romajiTitleFromAlt;
+        } else if (mainTitle.isNotEmpty && mainTitle != 'Unknown Title') {
+          englishTitleToUse = mainTitle;
+        }
+      }
+
+      // Ensure mainTitle is never empty
+      if (mainTitle.isEmpty || mainTitle == 'Unknown Title') {
+        if (englishTitleFromAlt != null && englishTitleFromAlt.isNotEmpty) {
+          mainTitle = englishTitleFromAlt;
+        } else if (romajiTitleFromAlt != null &&
+            romajiTitleFromAlt.isNotEmpty) {
+          mainTitle = romajiTitleFromAlt;
+        } else if (originalRomajiTitle != null &&
+            originalRomajiTitle.isNotEmpty) {
+          mainTitle = originalRomajiTitle;
+        } else {
+          mainTitle = 'Unknown Title';
+        }
+      }
 
       // Log the titles for debugging
       debugPrint('📋 FINAL TITLE MAPPING for anime ID $animeId:');
       debugPrint('  - Main Title (Romaji/Original): $mainTitle');
-      debugPrint('  - English Title: $englishTitle');
-      debugPrint('  - Romaji Title (from alternative_titles): $romajiTitle');
+      debugPrint('  - English Title: $englishTitleToUse');
+      debugPrint(
+        '  - Romaji Title (from alternative_titles): $romajiTitleFromAlt',
+      );
+      debugPrint('  - Original API Title: $originalRomajiTitle');
+      debugPrint('  - Episodes Watched: $numEpisodesWatched');
       debugPrint('  - Main Studio: $mainStudio');
       debugPrint('  - Genres: $genresList');
+      // ============================================================
 
       final anime = Anime(
         id: data['id'] as int,
-        title: mainTitle, // Store Romaji/Original as the main title
-        romajiTitle: romajiTitle, // Store alternative romaji if available
-        englishTitle: englishTitle, // Store English title separately
+        romajiTitle: mainTitle, // Store Romaji/Original as the main title
+        englishTitle:
+            englishTitleToUse, // Store the best available English title
         mainPicture: data['main_picture'] as Map<String, dynamic>? ?? {},
         numEpisodesWatched: numEpisodesWatched ?? 0,
         numTotalEpisodes: data['num_episodes'] as int?,
@@ -1783,7 +1991,9 @@ class Animelistprovider extends ChangeNotifier {
         updatedAt: updatedAt,
       );
 
-      debugPrint('✅ Successfully fetched complete anime: ${anime.title}');
+      debugPrint(
+        '✅ Successfully fetched complete anime: ${anime.englishTitle} (Watched: ${anime.numEpisodesWatched}/${anime.numTotalEpisodes})',
+      );
       return anime;
     } catch (e) {
       debugPrint('❌ Error fetching single anime: $e');
@@ -1922,7 +2132,7 @@ class Animelistprovider extends ChangeNotifier {
               relatedAnimeList.add(
                 RelatedAnime(
                   id: nodeData['id'] as int,
-                  title: title,
+                  romajiTitle: title,
                   englishTitle: englishTitle,
                   relationType: relationType,
                   imageUrl: null,

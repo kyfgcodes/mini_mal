@@ -202,7 +202,9 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
         break;
       case 'title':
         sortedList.sort(
-          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+          (a, b) => a.englishTitle.toLowerCase().compareTo(
+            b.englishTitle.toLowerCase(),
+          ),
         );
         break;
     }
@@ -630,7 +632,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
           newAnimeList.add(
             Anime(
               id: animeId,
-              title: displayTitle,
+              englishTitle: displayTitle,
               mainPicture: mainPicture,
               numEpisodesWatched: existingAnime?.numEpisodesWatched ?? 0,
               numTotalEpisodes: node['episodes'] as int?,
@@ -731,6 +733,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
         listen: false,
       );
 
+      // Show loading indicator
       if (mounted) {
         showDialog(
           context: context,
@@ -741,55 +744,72 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
         );
       }
 
-      final completeAnime = await provider.fetchSingleAnimeDetails(
-        lightweightAnime.id,
-      );
+      // Check if anime is already in user's list with complete data
+      final existingAnime = provider.getAnimeById(lightweightAnime.id);
 
-      final relatedAnime = await provider.fetchRelatedAnimeMAL(
-        lightweightAnime.id,
-      );
+      String? episodeLength;
+      String synopsis;
+      List<RelatedAnime> relatedAnime;
+      Anime finalAnime;
 
+      if (existingAnime != null && existingAnime.inList) {
+        // Use the existing anime from provider (has correct episodes watched)
+        finalAnime = existingAnime;
+        episodeLength = await provider.fetchEpisodeLengthJikan(
+          lightweightAnime.id,
+        );
+        synopsis =
+            await provider.fetchSynopsis(lightweightAnime.id) ??
+            'No synopsis available';
+        relatedAnime = await provider.fetchRelatedAnimeMAL(lightweightAnime.id);
+      } else {
+        // Fetch complete details for anime not in list
+        episodeLength = await provider.fetchEpisodeLengthJikan(
+          lightweightAnime.id,
+        );
+        synopsis =
+            await provider.fetchSynopsis(lightweightAnime.id) ??
+            'No synopsis available';
+        relatedAnime = await provider.fetchRelatedAnimeMAL(lightweightAnime.id);
+        final completeAnime = await provider.fetchSingleAnimeDetails(
+          lightweightAnime.id,
+        );
+        finalAnime = completeAnime ?? lightweightAnime;
+      }
+
+      // Dismiss loading dialog
       if (mounted && Navigator.canPop(context)) {
         Navigator.pop(context);
       }
 
       if (!mounted) return;
 
-      final animeToUse = completeAnime ?? lightweightAnime;
-
-      final hasGenres = animeToUse.genres.isNotEmpty;
+      // Ensure genres are properly set
+      final hasGenres = finalAnime.genres.isNotEmpty;
       final fallbackGenres = (!hasGenres && lightweightAnime.genres.isNotEmpty)
           ? lightweightAnime.genres
-          : animeToUse.genres;
+          : finalAnime.genres;
 
       final animeWithRelated = Anime(
-        id: animeToUse.id,
-        title: animeToUse.title,
-        romajiTitle: animeToUse.romajiTitle,
-        englishTitle: animeToUse.englishTitle,
-        mainPicture: animeToUse.mainPicture,
-        numEpisodesWatched: animeToUse.numEpisodesWatched,
-        numTotalEpisodes: animeToUse.numTotalEpisodes,
-        currentList: animeToUse.currentList,
-        globalScore: animeToUse.globalScore,
-        mediaType: animeToUse.mediaType,
-        airingStatus: animeToUse.airingStatus,
-        start_date: animeToUse.start_date,
-        end_date: animeToUse.end_date,
-        rank: animeToUse.rank,
-        inList: animeToUse.inList,
-        studio: animeToUse.studio,
-        score: animeToUse.score,
+        id: finalAnime.id,
+        englishTitle: finalAnime.englishTitle,
+        romajiTitle: finalAnime.romajiTitle,
+        mainPicture: finalAnime.mainPicture,
+        numEpisodesWatched: finalAnime.numEpisodesWatched,
+        numTotalEpisodes: finalAnime.numTotalEpisodes,
+        currentList: finalAnime.currentList,
+        globalScore: finalAnime.globalScore,
+        mediaType: finalAnime.mediaType,
+        airingStatus: finalAnime.airingStatus,
+        start_date: finalAnime.start_date,
+        end_date: finalAnime.end_date,
+        rank: finalAnime.rank,
+        inList: finalAnime.inList,
+        studio: finalAnime.studio,
+        score: finalAnime.score,
         relatedAnime: relatedAnime,
         genres: fallbackGenres,
       );
-
-      final episodeLength = await provider.fetchEpisodeLengthJikan(
-        lightweightAnime.id,
-      );
-      final synopsis =
-          await provider.fetchSynopsis(lightweightAnime.id) ??
-          'No synopsis available';
 
       Navigator.push(
         context,
@@ -1008,7 +1028,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                                         Padding(
                                           padding: const EdgeInsets.all(8.0),
                                           child: Text(
-                                            anime.title,
+                                            anime.englishTitle,
                                             textAlign: TextAlign.center,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,

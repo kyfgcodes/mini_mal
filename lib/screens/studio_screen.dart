@@ -77,12 +77,12 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     final result = <Anime>[];
 
     for (final anime in list) {
-      final titleLower = anime.title.toLowerCase();
+      final titleLower = anime.englishTitle.toLowerCase();
       if (!seenTitles.contains(titleLower)) {
         seenTitles.add(titleLower);
         result.add(anime);
       } else {
-        debugPrint('Removing duplicate: ${anime.title}');
+        debugPrint('Removing duplicate: ${anime.englishTitle}');
       }
     }
 
@@ -377,8 +377,64 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     }
   }
 
+  bool _shouldFilterNSFW(Anime anime, bool showNSFW) {
+    if (showNSFW) return false; // If NSFW is enabled, show everything
+
+    // Common NSFW genre names to filter
+    final List<String> nsfwGenres = [
+      'Hentai',
+      'Ecchi',
+      'Erotica',
+      'Adult',
+      'NSFW',
+      'Yuri', // Some may want to filter these too, depends on preference
+      'Yaoi',
+    ];
+
+    // Check anime title for NSFW indicators (optional)
+    final String titleLower = anime.englishTitle.toLowerCase();
+    final List<String> nsfwTitleKeywords = [
+      'hentai',
+      'ecchi',
+      'adult',
+      '18+',
+      'nsfw',
+    ];
+
+    // Check genres if available
+    if (anime.genres != null && anime.genres!.isNotEmpty) {
+      for (final genre in anime.genres!) {
+        final genreName = genre['name']?.toString().toLowerCase() ?? '';
+        if (nsfwGenres.any((g) => genreName.contains(g.toLowerCase()))) {
+          debugPrint(
+            '🔞 Filtering NSFW anime: ${anime.englishTitle} (Genre: $genreName)',
+          );
+          return true;
+        }
+      }
+    }
+
+    // Check media type (filter hentai)
+    if (anime.mediaType?.toLowerCase() == 'hentai') {
+      debugPrint('🔞 Filtering Hentai anime: ${anime.englishTitle}');
+      return true;
+    }
+
+    // Optional: Check title for NSFW keywords
+    if (nsfwTitleKeywords.any((kw) => titleLower.contains(kw))) {
+      debugPrint('🔞 Filtering NSFW anime by title: ${anime.englishTitle}');
+      return true;
+    }
+
+    return false;
+  }
+
   Future<void> _fetchStudioAnime({bool isLoadMore = false}) async {
     if (_producerId == null) return;
+
+    // Get NSFW preference from provider
+    final provider = Provider.of<Animelistprovider>(context, listen: false);
+    final bool showNSFW = provider.showNSFW;
 
     setState(() {
       _isLoading = true;
@@ -397,12 +453,14 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
       bool firstPageLoaded = false;
       int totalJikanPages = 0;
       int maxJikanPages = 10;
+      int nsfwFilteredCount = 0; // Track filtered count
 
       setState(() {
-        _debugInfo = 'Fetching from Jikan API...';
+        _debugInfo =
+            'Fetching from Jikan API... (NSFW: ${showNSFW ? "ON" : "OFF"} )';
       });
 
-      // Fetch from Jikan
+      // Fetch from Jikan with NSFW filtering (Jikan doesn't have native NSFW param, so we filter after)
       while (hasMore && page <= maxJikanPages) {
         final url = Uri.parse(
           'https://api.jikan.moe/v4/anime?producer=${_producerId}&page=$page&limit=25&order_by=start_date&sort=desc',
@@ -412,7 +470,8 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
 
         if (!firstPageLoaded) {
           setState(() {
-            _debugInfo = 'Fetching Jikan page $page...';
+            _debugInfo =
+                'Fetching Jikan page $page... (NSFW filter: ${showNSFW ? "OFF" : "ON"} )';
           });
         }
 
@@ -451,10 +510,9 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
             String title =
                 node['title_english'] ?? node['title'] ?? 'Unknown Title';
 
-            final provider = Provider.of<Animelistprovider>(
-              context,
-              listen: false,
-            );
+            // Fetch genres for NSFW filtering
+            List<dynamic> genres = node['genres'] ?? [];
+
             final existingAnime = provider.getAnimeById(animeId);
 
             Map<String, dynamic> mainPicture = {};
@@ -469,26 +527,32 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               }
             }
 
-            newAnimeList.add(
-              Anime(
-                id: animeId,
-                title: title,
-                mainPicture: mainPicture,
-                numEpisodesWatched: existingAnime?.numEpisodesWatched ?? 0,
-                numTotalEpisodes: node['episodes'] as int?,
-                currentList: existingAnime?.currentList,
-                globalScore: node['score'] != null
-                    ? (node['score'] as num).toDouble()
-                    : null,
-                mediaType: node['type'] as String?,
-                airingStatus: null,
-                start_date: null,
-                end_date: null,
-                rank: node['rank'] as int?,
-                inList: existingAnime != null,
-                studio: mainStudio ?? widget.studioName,
-              ),
+            final anime = Anime(
+              id: animeId,
+              englishTitle: title,
+              mainPicture: mainPicture,
+              numEpisodesWatched: existingAnime?.numEpisodesWatched ?? 0,
+              numTotalEpisodes: node['episodes'] as int?,
+              currentList: existingAnime?.currentList,
+              globalScore: node['score'] != null
+                  ? (node['score'] as num).toDouble()
+                  : null,
+              mediaType: node['type'] as String?,
+              airingStatus: null,
+              start_date: null,
+              end_date: null,
+              rank: node['rank'] as int?,
+              inList: existingAnime != null,
+              studio: mainStudio ?? widget.studioName,
+              genres: genres, // Store genres for filtering
             );
+
+            // Apply NSFW filtering
+            if (!_shouldFilterNSFW(anime, showNSFW)) {
+              newAnimeList.add(anime);
+            } else {
+              nsfwFilteredCount++;
+            }
           }
 
           allAnime.addAll(newAnimeList);
@@ -518,8 +582,8 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               _animeList = List.from(allAnime);
               _isLoading = false;
               _debugInfo = hasMore
-                  ? 'Loading more from Jikan... (page $page of ?)'
-                  : 'Loaded ${allAnime.length} anime from Jikan';
+                  ? 'Loading more from Jikan... (page $page of ?) (Filtered: $nsfwFilteredCount NSFW)'
+                  : 'Loaded ${allAnime.length} anime from Jikan (Filtered: $nsfwFilteredCount NSFW)';
             });
 
             _updateCategoriesFromAnimeList();
@@ -528,7 +592,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    'Loaded ${allAnime.length} anime from Jikan, loading more...',
+                    'Loaded ${allAnime.length} anime from Jikan${!showNSFW && nsfwFilteredCount > 0 ? " (${nsfwFilteredCount} NSFW filtered)" : ""}, loading more...',
                   ),
                   duration: const Duration(seconds: 1),
                 ),
@@ -539,7 +603,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               _animeList = List.from(allAnime);
               _totalResults = allAnime.length;
               _debugInfo =
-                  'Jikan page $page: ${allAnime.length} total, hasMore: $hasMore';
+                  'Jikan page $page: ${allAnime.length} total (Filtered: $nsfwFilteredCount NSFW), hasMore: $hasMore';
             });
             _updateCategoriesFromAnimeList();
           }
@@ -561,67 +625,51 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
 
       // Add all Jikan titles to existingTitles for cross-API dedup
       for (final anime in allAnime) {
-        existingTitles.add(anime.title.toLowerCase());
+        existingTitles.add(anime.englishTitle.toLowerCase());
       }
 
-      final bool hitJikanLimit =
-          totalJikanPages >= maxJikanPages || (page > maxJikanPages);
-      final bool gotFewerThanLimit = allAnime.length < 250;
+      // Fetch from AniList with native NSFW filtering
+      setState(() {
+        _debugInfo =
+            'Jikan complete (${allAnime.length} anime). Fetching additional anime from AniList... (NSFW filter: ${showNSFW ? "OFF" : "ON"} )';
+        _isLoadingMore = true;
+      });
 
-      if (hitJikanLimit || gotFewerThanLimit) {
-        setState(() {
-          _debugInfo =
-              'Jikan complete (${allAnime.length} anime). Fetching additional anime from AniList...';
-          _isLoadingMore = true;
-        });
+      final additionalAnime = await _fetchFromAniList(existingTitles, showNSFW);
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Fetching additional anime from AniList...'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-
-        await _checkAniListTotal();
-
-        final additionalAnime = await _fetchFromAniList(existingTitles);
-
-        if (additionalAnime.isNotEmpty) {
-          int newCount = 0;
-          for (final anime in additionalAnime) {
-            if (!existingTitles.contains(anime.title.toLowerCase())) {
-              allAnime.add(anime);
-              existingTitles.add(anime.title.toLowerCase());
-              newCount++;
-            } else {
-              debugPrint('Skipping duplicate from AniList: ${anime.title}');
-            }
-          }
-
-          // Final deduplication of the entire list
-          final beforeFinalDedup = allAnime.length;
-          allAnime = _deduplicateAnimeList(allAnime);
-          final finalRemovedCount = beforeFinalDedup - allAnime.length;
-
-          if (finalRemovedCount > 0) {
+      if (additionalAnime.isNotEmpty) {
+        int newCount = 0;
+        for (final anime in additionalAnime) {
+          if (!existingTitles.contains(anime.englishTitle.toLowerCase())) {
+            allAnime.add(anime);
+            existingTitles.add(anime.englishTitle.toLowerCase());
+            newCount++;
+          } else {
             debugPrint(
-              '🗑️ Final deduplication removed $finalRemovedCount duplicates',
+              'Skipping duplicate from AniList: ${anime.englishTitle}',
             );
           }
-
-          setState(() {
-            _animeList = List.from(allAnime);
-            _totalResults = allAnime.length;
-            _debugInfo =
-                'Total: ${allAnime.length} anime (Jikan: ${allAnime.length - newCount}, AniList: $newCount)';
-          });
-
-          _updateCategoriesFromAnimeList();
         }
-      } else {
-        debugPrint(
-          'Skipping AniList - Jikan seems complete with ${allAnime.length} anime',
-        );
+
+        // Final deduplication of the entire list
+        final beforeFinalDedup = allAnime.length;
+        allAnime = _deduplicateAnimeList(allAnime);
+        final finalRemovedCount = beforeFinalDedup - allAnime.length;
+
+        if (finalRemovedCount > 0) {
+          debugPrint(
+            '🗑️ Final deduplication removed $finalRemovedCount duplicates',
+          );
+        }
+
+        setState(() {
+          _animeList = List.from(allAnime);
+          _totalResults = allAnime.length;
+          _debugInfo =
+              'Total: ${allAnime.length} anime (Jikan: ${allAnime.length - newCount}, AniList: $newCount)${!showNSFW ? " (NSFW filtered)" : ""}';
+        });
+
+        _updateCategoriesFromAnimeList();
       }
 
       // Final update
@@ -633,9 +681,13 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           _isLoadingMore = false;
         });
 
+        String message = '✓ Loaded ${_animeList.length} total anime';
+        if (!showNSFW && nsfwFilteredCount > 0) {
+          message += ' (${nsfwFilteredCount} NSFW filtered)';
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('✓ Loaded ${_animeList.length} total anime'),
+            content: Text(message),
             duration: const Duration(seconds: 2),
             backgroundColor: Colors.green,
           ),
@@ -695,62 +747,70 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     }
   }
 
-  Future<List<Anime>> _fetchFromAniList(Set<String> existingTitles) async {
+  Future<List<Anime>> _fetchFromAniList(
+    Set<String> existingTitles,
+    bool showNSFW,
+  ) async {
     List<Anime> anilistAnime = [];
 
     try {
+      // Remove isAdult from the media field arguments
       final query = '''
-    query(\$studioName: String, \$page: Int, \$perPage: Int) {
-      Studio(search: \$studioName) {
+query(\$studioName: String, \$page: Int, \$perPage: Int) {
+  Studio(search: \$studioName) {
+    id
+    name
+    media(page: \$page, perPage: \$perPage, sort: POPULARITY_DESC) {
+      nodes {
         id
-        name
-        media(page: \$page, perPage: \$perPage, sort: POPULARITY_DESC) {
+        title {
+          english
+          romaji
+          native
+        }
+        coverImage {
+          large
+          medium
+        }
+        episodes
+        averageScore
+        format
+        startDate {
+          year
+          month
+          day
+        }
+        studios {
           nodes {
             id
-            title {
-              english
-              romaji
-              native
-            }
-            coverImage {
-              large
-              medium
-            }
-            episodes
-            averageScore
-            format
-            startDate {
-              year
-              month
-              day
-            }
-            studios {
-              nodes {
-                id
-                name
-              }
-            }
-            status
-          }
-          pageInfo {
-            hasNextPage
-            currentPage
-            lastPage
-            total
+            name
           }
         }
+        status
+        genres
+        isAdult
+      }
+      pageInfo {
+        hasNextPage
+        currentPage
+        lastPage
+        total
       }
     }
-    ''';
+  }
+}
+''';
 
       int currentPage = 1;
       int perPage = 25;
       bool hasNextPage = true;
       int totalFetched = 0;
       int maxPages = 20;
+      int nsfwFilteredCount = 0;
 
       setState(() {
-        _debugInfo = 'Searching AniList for "${widget.studioName}"...';
+        _debugInfo =
+            'Searching AniList for "${widget.studioName}"... (NSFW: ${showNSFW ? "ON" : "OFF"} )';
       });
 
       while (hasNextPage && currentPage <= maxPages) {
@@ -758,6 +818,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           'studioName': widget.studioName,
           'page': currentPage,
           'perPage': perPage,
+          // isAdult removed from here
         };
 
         debugPrint(
@@ -811,6 +872,18 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           );
 
           for (final node in nodes) {
+            // Check the isAdult flag from AniList
+            final bool isAdult = node['isAdult'] ?? false;
+
+            // If NSFW is disabled and this is adult content, skip it
+            if (!showNSFW && isAdult) {
+              nsfwFilteredCount++;
+              debugPrint(
+                '🔞 Filtering AniList NSFW anime (isAdult=true): ${node['title']['english'] ?? node['title']['romaji']}',
+              );
+              continue;
+            }
+
             final title = node['title'];
             String displayTitle =
                 title['english'] ??
@@ -841,6 +914,10 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
 
             final existingAnime = provider.getAnimeById(node['id']);
 
+            // Get genres for additional filtering
+            final genres = node['genres'] as List<dynamic>? ?? [];
+            final genresList = genres.map((g) => {'name': g}).toList();
+
             String? airingStatus;
             final status = node['status'];
             if (status != null) {
@@ -867,26 +944,27 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
                   '${startDateObj['year']}-${startDateObj['month'] ?? '01'}-${startDateObj['day'] ?? '01'}';
             }
 
-            anilistAnime.add(
-              Anime(
-                id: node['id'],
-                title: displayTitle,
-                mainPicture: mainPicture,
-                numEpisodesWatched: existingAnime?.numEpisodesWatched ?? 0,
-                numTotalEpisodes: node['episodes'],
-                currentList: existingAnime?.currentList,
-                globalScore: node['averageScore'] != null
-                    ? (node['averageScore'] as num).toDouble() / 10.0
-                    : null,
-                mediaType: _formatAniListMediaType(node['format']),
-                airingStatus: airingStatus,
-                start_date: startDate,
-                end_date: null,
-                rank: null,
-                inList: existingAnime != null,
-                studio: mainStudio,
-              ),
+            final anime = Anime(
+              id: node['id'],
+              englishTitle: displayTitle,
+              mainPicture: mainPicture,
+              numEpisodesWatched: existingAnime?.numEpisodesWatched ?? 0,
+              numTotalEpisodes: node['episodes'],
+              currentList: existingAnime?.currentList,
+              globalScore: node['averageScore'] != null
+                  ? (node['averageScore'] as num).toDouble() / 10.0
+                  : null,
+              mediaType: _formatAniListMediaType(node['format']),
+              airingStatus: airingStatus,
+              start_date: startDate,
+              end_date: null,
+              rank: null,
+              inList: existingAnime != null,
+              studio: mainStudio,
+              genres: genresList,
             );
+
+            anilistAnime.add(anime);
           }
 
           totalFetched += nodes.length;
@@ -895,7 +973,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           if (mounted) {
             setState(() {
               _debugInfo =
-                  'AniList: Loaded $totalFetched / $totalAvailable anime...';
+                  'AniList: Loaded $totalFetched / $totalAvailable anime... (Filtered: $nsfwFilteredCount NSFW)';
             });
           }
 
@@ -909,13 +987,15 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         }
       }
 
-      debugPrint('Fetched ${anilistAnime.length} total anime from AniList');
+      debugPrint(
+        'Fetched ${anilistAnime.length} total anime from AniList (Filtered: $nsfwFilteredCount NSFW)',
+      );
 
       if (mounted && anilistAnime.isNotEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '✓ Loaded ${anilistAnime.length} additional anime from AniList',
+              '✓ Loaded ${anilistAnime.length} additional anime from AniList${!showNSFW && nsfwFilteredCount > 0 ? " (${nsfwFilteredCount} NSFW filtered)" : ""}',
             ),
             duration: const Duration(seconds: 2),
             backgroundColor: Colors.blue,
@@ -974,23 +1054,104 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         );
       }
 
-      final completeAnime = await provider.fetchSingleAnimeDetails(
-        lightweightAnime.id,
-      );
+      // Initialize variables with default values
+      String? episodeLength;
+      String synopsis = 'No synopsis available';
+      List<RelatedAnime> relatedAnime = [];
+      Anime? completeAnime;
+      bool fetchFailed = false;
 
-      final relatedAnime = await _fetchRelatedAnime(lightweightAnime.id);
+      try {
+        // Check if anime is already in user's list with complete data
+        final existingAnime = provider.getAnimeById(lightweightAnime.id);
 
+        if (existingAnime != null && existingAnime.inList) {
+          // Use the existing anime from provider (has correct episodes watched)
+          completeAnime = existingAnime;
+          episodeLength = await provider.fetchEpisodeLengthJikan(
+            lightweightAnime.id,
+          );
+          final fetchedSynopsis = await provider.fetchSynopsis(
+            lightweightAnime.id,
+          );
+          if (fetchedSynopsis != null) {
+            synopsis = fetchedSynopsis;
+          }
+          relatedAnime = await provider.fetchRelatedAnimeMAL(
+            lightweightAnime.id,
+          );
+        } else {
+          // Fetch complete details for anime not in list
+          episodeLength = await provider.fetchEpisodeLengthJikan(
+            lightweightAnime.id,
+          );
+          final fetchedSynopsis = await provider.fetchSynopsis(
+            lightweightAnime.id,
+          );
+          if (fetchedSynopsis != null) {
+            synopsis = fetchedSynopsis;
+          }
+          relatedAnime = await provider.fetchRelatedAnimeMAL(
+            lightweightAnime.id,
+          );
+          final fetchedAnime = await provider.fetchSingleAnimeDetails(
+            lightweightAnime.id,
+          );
+
+          if (fetchedAnime != null) {
+            completeAnime = fetchedAnime;
+          } else {
+            fetchFailed = true;
+            completeAnime = lightweightAnime; // Fallback to lightweight anime
+          }
+        }
+      } catch (e) {
+        debugPrint('Error fetching anime details: $e');
+        fetchFailed = true;
+        completeAnime = lightweightAnime; // Fallback to lightweight anime
+      }
+
+      // Dismiss the loading dialog
       if (mounted && Navigator.canPop(context)) {
         Navigator.pop(context);
       }
 
       if (!mounted) return;
 
+      // If fetch failed, show error message but still try to navigate with available data
+      if (fetchFailed || completeAnime == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Some details for "${lightweightAnime.englishTitle}" could not be loaded, but basic info is available.',
+              style: const TextStyle(color: Colors.white),
+            ),
+            backgroundColor: Colors.orange.shade700,
+            duration: const Duration(seconds: 3),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+
+        // Use lightweight anime as fallback
+        completeAnime = lightweightAnime;
+      }
+
+      // Ensure we have valid anime data
       final animeToUse = completeAnime ?? lightweightAnime;
+
+      // Ensure genres are properly set
+      final hasGenres = animeToUse.genres.isNotEmpty;
+      final fallbackGenres = (!hasGenres && lightweightAnime.genres.isNotEmpty)
+          ? lightweightAnime.genres
+          : animeToUse.genres;
 
       final animeWithRelated = Anime(
         id: animeToUse.id,
-        title: animeToUse.title,
+        englishTitle: animeToUse.englishTitle,
+        romajiTitle: animeToUse.romajiTitle,
         mainPicture: animeToUse.mainPicture,
         numEpisodesWatched: animeToUse.numEpisodesWatched,
         numTotalEpisodes: animeToUse.numTotalEpisodes,
@@ -1005,20 +1166,14 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         studio: animeToUse.studio,
         score: animeToUse.score,
         relatedAnime: relatedAnime,
+        genres: fallbackGenres,
       );
-
-      final episodeLength = await provider.fetchEpisodeLengthJikan(
-        lightweightAnime.id,
-      );
-      final synopsis =
-          await provider.fetchSynopsis(lightweightAnime.id) ??
-          'No synopsis available';
 
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => AnimeDetailsScreen(
-            anime: completeAnime!,
+            anime: animeWithRelated,
             episodeLength: episodeLength,
             synopsis: synopsis,
             animeCategory: animeWithRelated.displayListName,
@@ -1050,15 +1205,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
                 fontSize: MediaQuery.sizeOf(context).width / 18,
               ),
             ),
-            if (_isLoadingComplete && _totalResults > 0)
-              Text(
-                '$_totalResults Anime',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.normal,
-                  color: Colors.grey,
-                ),
-              ),
           ],
         ),
         backgroundColor: const Color.fromARGB(255, 0, 0, 0),
@@ -1223,7 +1369,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
                         Padding(
                           padding: const EdgeInsets.all(8.0),
                           child: Text(
-                            anime.title,
+                            anime.englishTitle,
                             textAlign: TextAlign.center,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,

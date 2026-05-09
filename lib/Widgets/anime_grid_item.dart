@@ -122,7 +122,7 @@ class AnimeGridItem extends StatelessWidget {
                           children: [
                             // Title – pinned to top
                             Text(
-                              anime.title,
+                              anime.englishTitle,
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: screenWidth / 21,
