@@ -73,7 +73,7 @@ class Animelistprovider extends ChangeNotifier {
               'limit': '1000',
               'nsfw': _showNSFW ? 'true' : 'false',
               'fields':
-                  'list_status,score,num_episodes_watched,num_episodes,updated_at,title,alternative_titles,main_picture,mean,rank,media_type,status,start_date,end_date,studios,genres',
+                  'list_status,score,num_episodes_watched,num_episodes,updated_at,title,alternative_titles,main_picture,mean,rank,media_type,status,start_date,end_date,studios,genres,num_list_users', // Added num_list_users
               'sort': 'list_updated_at',
             });
 
@@ -103,6 +103,7 @@ class Animelistprovider extends ChangeNotifier {
 
           final userScore = listStatus?['score'] as int?;
           final episodesWatched = listStatus?['num_episodes_watched'] as int?;
+          final members = node['num_list_users'] as int?; // Get members count
 
           DateTime? updatedAt;
           if (listStatus?['updated_at'] != null) {
@@ -148,7 +149,7 @@ class Animelistprovider extends ChangeNotifier {
           fetchedItems.add(
             Anime(
               id: node['id'] as int,
-              englishTitle: displayTitle, // Now guaranteed not to be null
+              englishTitle: displayTitle,
               romajiTitle: romajiTitle,
               mainPicture: node['main_picture'] as Map<String, dynamic>? ?? {},
               numEpisodesWatched: episodesWatched ?? 0,
@@ -165,6 +166,7 @@ class Animelistprovider extends ChangeNotifier {
               genres: genresList,
               inList: true,
               updatedAt: updatedAt,
+              members: members, // Add members to Anime object
             ),
           );
         }
@@ -1720,7 +1722,7 @@ class Animelistprovider extends ChangeNotifier {
         '/v2/anime/$animeId',
         {
           'fields':
-              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,list_status,related_anime{node{alternative_titles}},genres',
+              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,list_status,related_anime{node{alternative_titles}},genres,num_list_users', // Added num_list_users
           'nsfw': _showNSFW ? 'true' : 'false',
         },
       );
@@ -1764,6 +1766,7 @@ class Animelistprovider extends ChangeNotifier {
       debugPrint('🔹 Episodes: ${data['num_episodes']}');
       debugPrint('🔹 Score: ${data['mean']}');
       debugPrint('🔹 Rank: ${data['rank']}');
+      debugPrint('🔹 Members: ${data['num_list_users']}'); // Print members
 
       // Print alternative titles (important!)
       debugPrint('🔸 ALTERNATIVE TITLES:');
@@ -1887,6 +1890,7 @@ class Animelistprovider extends ChangeNotifier {
       final userScore = listStatus?['score'] as int?;
       final numEpisodesWatched = listStatus?['num_episodes_watched'] as int?;
       final status = listStatus?['status'] as String?;
+      final members = data['num_list_users'] as int?; // Get members count
 
       DateTime? updatedAt;
       if (listStatus?['updated_at'] != null) {
@@ -1983,16 +1987,15 @@ class Animelistprovider extends ChangeNotifier {
       );
       debugPrint('  - Original API Title: $originalRomajiTitle');
       debugPrint('  - Episodes Watched: $numEpisodesWatched');
+      debugPrint('  - Members: $members'); // Log members
       debugPrint('  - Main Studio: $mainStudio');
       debugPrint('  - Genres: $genresList');
       // ============================================================
 
       final anime = Anime(
         id: data['id'] as int,
-        romajiTitle:
-            finalRomajiTitle, // Store Romaji/Original as the main title
+        romajiTitle: finalRomajiTitle,
         englishTitle: finalEnglishTitle,
-        // Store the best available English title
         mainPicture: data['main_picture'] as Map<String, dynamic>? ?? {},
         numEpisodesWatched: numEpisodesWatched ?? 0,
         numTotalEpisodes: data['num_episodes'] as int?,
@@ -2009,10 +2012,11 @@ class Animelistprovider extends ChangeNotifier {
         inList: status != null,
         relatedAnime: relatedAnimeList,
         updatedAt: updatedAt,
+        members: members, // Add members to Anime object
       );
 
       debugPrint(
-        '✅ Successfully fetched complete anime: ${anime.englishTitle} (Watched: ${anime.numEpisodesWatched}/${anime.numTotalEpisodes})',
+        '✅ Successfully fetched complete anime: ${anime.englishTitle} (Watched: ${anime.numEpisodesWatched}/${anime.numTotalEpisodes}, Members: ${anime.members})',
       );
       return anime;
     } catch (e) {

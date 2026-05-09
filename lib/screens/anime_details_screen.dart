@@ -14,6 +14,7 @@ import 'package:mini_mal/services/jikan_service.dart';
 import 'package:mini_mal/services/sub_dub_service.dart';
 import 'package:provider/provider.dart';
 import 'package:mini_mal/utils/navigation_mixin.dart';
+import 'package:intl/intl.dart';
 
 class AnimeDetailsScreen extends StatefulWidget {
   const AnimeDetailsScreen({
@@ -178,6 +179,12 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       );
       Navigator.pop(context);
     }
+  }
+
+  // Add this helper method to the _AnimeDetailsScreenState class
+  String _formatNumberWithCommas(int number) {
+    final numberFormat = NumberFormat('#,###');
+    return numberFormat.format(number);
   }
 
   String _formatMediaType(String? mediaType) {
@@ -1027,9 +1034,20 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               else
                                 ElevatedButton.icon(
                                   icon: const Icon(Icons.add, size: 20),
-                                  label: const Text('Add to List'),
+                                  label: Text(
+                                    'Add to List',
+                                    style: TextStyle(
+                                      fontSize:
+                                          MediaQuery.sizeOf(context).width / 24,
+                                    ),
+                                  ),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.blue,
+                                    backgroundColor: const Color.fromARGB(
+                                      255,
+                                      255,
+                                      255,
+                                      255,
+                                    ),
                                     elevation: 5,
                                     minimumSize: const Size(
                                       100,
@@ -1037,7 +1055,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     ), // Same size for consistency
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(
-                                        8,
+                                        15,
                                       ), // More square corners
                                     ),
                                     padding: const EdgeInsets.symmetric(
@@ -1220,17 +1238,29 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   ),
                                 ),
                               ),
-                              Row(
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    displayAnime.rank != null
-                                        ? "Rank: # ${displayAnime.rank}"
-                                        : "Rank: N/A",
-                                    style: TextStyle(
-                                      fontSize:
-                                          MediaQuery.sizeOf(context).width / 22,
+                                  if (displayAnime.rank != null)
+                                    Text(
+                                      "Rank: #${displayAnime.rank}",
+                                      style: TextStyle(
+                                        fontSize:
+                                            MediaQuery.sizeOf(context).width /
+                                            22,
+                                      ),
                                     ),
-                                  ),
+                                  const SizedBox(height: 4),
+                                  if (displayAnime.members != null &&
+                                      displayAnime.members! > 0)
+                                    Text(
+                                      "Members: ${_formatNumberWithCommas(displayAnime.members!)}",
+                                      style: TextStyle(
+                                        fontSize:
+                                            MediaQuery.sizeOf(context).width /
+                                            22,
+                                      ),
+                                    ),
                                 ],
                               ),
                             ],
