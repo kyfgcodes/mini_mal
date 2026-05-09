@@ -406,20 +406,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
               ),
               onTap: () {},
             ),
-            ListTile(
-              leading: const Icon(Icons.calendar_today, color: Colors.white),
-              title: const Text(
-                "Seasonal",
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (ctx) => const SeasonalScreen()),
-                );
-              },
-            ),
+
             ListTile(
               leading: const Icon(Icons.search, color: Colors.white),
               title: const Text(
@@ -431,6 +418,20 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                 Navigator.push(
                   context,
                   MaterialPageRoute(builder: (ctx) => searchScreen()),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.calendar_today, color: Colors.white),
+              title: const Text(
+                "Seasonal",
+                style: TextStyle(color: Colors.white),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (ctx) => const SeasonalScreen()),
                 );
               },
             ),
@@ -452,6 +453,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                 }
               },
             ),
+
             ListTile(
               leading: const Icon(Icons.logout, color: Colors.white),
               title: const Text(
