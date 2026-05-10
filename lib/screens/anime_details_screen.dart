@@ -166,7 +166,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
     // Dismiss loading dialog
     if (mounted && Navigator.canPop(context)) {
-      Navigator.pop(context); // Dismiss loading dialog
+      Navigator.pop(context);
     }
 
     if (mounted) {
@@ -736,6 +736,75 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
+  void _showFullScreenImage(String imageUrl) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            iconTheme: const IconThemeData(color: Colors.white),
+            title: const Text(
+              'Image Preview',
+              style: TextStyle(color: Colors.white),
+            ),
+            elevation: 0,
+          ),
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              return InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: Container(
+                  width: constraints.maxWidth,
+                  height: constraints.maxHeight,
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const CircularProgressIndicator(),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Loading... ${((loadingProgress.cumulativeBytesLoaded / (loadingProgress.expectedTotalBytes ?? 1)) * 100).toStringAsFixed(0)}%',
+                              style: const TextStyle(color: Colors.white54),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    errorBuilder: (context, error, stackTrace) => const Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.broken_image,
+                            size: 64,
+                            color: Colors.white54,
+                          ),
+                          SizedBox(height: 16),
+                          Text(
+                            'Failed to load image',
+                            style: TextStyle(color: Colors.white54),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<Animelistprovider>(
@@ -784,9 +853,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Title with copy on tap and long-press to show Romaji title
-                // Replace the existing title Padding with this:
-                // Replace the existing title Padding with this:
-                // Replace the title section in the build method (around line 610-650) with this:
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 12, 16, 8),
                   child: Row(
@@ -864,23 +930,31 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                           children: [
                             Padding(
                               padding: const EdgeInsets.all(6),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: Image.network(
-                                  displayAnime.mainPicture?['large']
-                                          as String? ??
-                                      '',
-                                  fit: BoxFit.cover,
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  errorBuilder: (_, __, ___) =>
-                                      const Icon(Icons.image_not_supported),
+                              child: GestureDetector(
+                                onTap: () {
+                                  final imageUrl =
+                                      displayAnime.mainPicture?['large']
+                                          as String?;
+                                  if (imageUrl != null && imageUrl.isNotEmpty) {
+                                    _showFullScreenImage(imageUrl);
+                                  }
+                                },
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.network(
+                                    displayAnime.mainPicture?['large']
+                                            as String? ??
+                                        '',
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    errorBuilder: (_, __, ___) =>
+                                        const Icon(Icons.image_not_supported),
+                                  ),
                                 ),
                               ),
                             ),
-
-                            // Only show the changed part - the onTap for the score button in the build method
-                            // Find this section in the build method (around line 730-750):
+                            // Score button
                             Positioned(
                               top: 6,
                               left: 6,
@@ -892,8 +966,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     topLeft: Radius.circular(10),
                                     bottomRight: Radius.circular(8),
                                   ),
-
-                                  // In the AnimeDetailsScreen, find the onTap for the score button and update it like this:
                                   onTap: () async {
                                     final currentAnime =
                                         provider.getAnimeById(
@@ -905,28 +977,22 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     );
                                     if (status == null) return;
 
-                                    // Store the current score before update
                                     final oldScore = currentAnime.score;
-
-                                    // Get the button's RenderBox for proper positioning
                                     final RenderBox button =
                                         context.findRenderObject() as RenderBox;
 
-                                    final success = await provider.updateAnimeScore(
-                                      widget.anime.id,
-                                      -1, // -1 means show the score picker
-                                      status,
-                                      currentAnime,
-                                      context,
-                                      buttonRenderBox:
-                                          button, // Pass the button's RenderBox
-                                    );
+                                    final success = await provider
+                                        .updateAnimeScore(
+                                          widget.anime.id,
+                                          -1,
+                                          status,
+                                          currentAnime,
+                                          context,
+                                          buttonRenderBox: button,
+                                        );
 
                                     if (success && mounted) {
-                                      // Refresh to show the new score
                                       setState(() {});
-
-                                      // Get the updated anime to check the new score
                                       final updatedAnime =
                                           provider.getAnimeById(
                                             widget.anime.id,
@@ -934,7 +1000,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                           currentAnime;
                                       final newScore = updatedAnime.score;
 
-                                      // Show appropriate message based on the change
                                       String message;
                                       Color backgroundColor;
 
@@ -999,20 +1064,15 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // In the build method, find the button section (around line 720-740) and replace it with:
+                              // Button section
                               if (displayAnime.inList)
                                 ElevatedButton(
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.blue,
                                     elevation: 5,
-                                    minimumSize: const Size(
-                                      100,
-                                      45,
-                                    ), // Wider and taller button
+                                    minimumSize: const Size(100, 45),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        4,
-                                      ), // Less rounded (more square)
+                                      borderRadius: BorderRadius.circular(4),
                                     ),
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 16,
@@ -1032,38 +1092,35 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   ),
                                 )
                               else
-                                ElevatedButton.icon(
-                                  icon: const Icon(Icons.add, size: 20),
-                                  label: Text(
-                                    'Add to List',
-                                    style: TextStyle(
-                                      fontSize:
-                                          MediaQuery.sizeOf(context).width / 24,
+                                Column(
+                                  children: [
+                                    ElevatedButton.icon(
+                                      icon: const Icon(Icons.add, size: 20),
+                                      label: Text(
+                                        'Add to List',
+                                        style: TextStyle(
+                                          fontSize:
+                                              MediaQuery.sizeOf(context).width /
+                                              24,
+                                        ),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.white,
+                                        elevation: 5,
+                                        minimumSize: const Size(100, 45),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            15,
+                                          ),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 8,
+                                        ),
+                                      ),
+                                      onPressed: () => _showAddToListMenu(0),
                                     ),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color.fromARGB(
-                                      255,
-                                      255,
-                                      255,
-                                      255,
-                                    ),
-                                    elevation: 5,
-                                    minimumSize: const Size(
-                                      100,
-                                      45,
-                                    ), // Same size for consistency
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        15,
-                                      ), // More square corners
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 8,
-                                    ),
-                                  ),
-                                  onPressed: () => _showAddToListMenu(0),
+                                  ],
                                 ),
                               const SizedBox(height: 5),
                               if (displayAnime.inList)
@@ -1113,12 +1170,12 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 5),
+                                    const SizedBox(height: 8),
                                     Row(
                                       children: [
                                         SizedBox(
-                                          width: 70,
-                                          height: 45,
+                                          width: 60,
+                                          height: 40,
                                           child: GestureDetector(
                                             onTapDown: (_) =>
                                                 timer = Timer.periodic(
@@ -1164,8 +1221,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                         ),
                                         const SizedBox(width: 15),
                                         SizedBox(
-                                          width: 70,
-                                          height: 45,
+                                          width: 60,
+                                          height: 40,
                                           child: GestureDetector(
                                             onTapDown: (_) =>
                                                 timer = Timer.periodic(
@@ -1210,14 +1267,30 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     ),
                                   ],
                                 ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
+                              // Show total episodes only when anime is NOT in any list
+                              if (!displayAnime.inList &&
+                                  displayAnime.numTotalEpisodes != null &&
+                                  displayAnime.numTotalEpisodes! > 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    "Episodes: ${displayAnime.numTotalEpisodes}",
+                                    style: TextStyle(
+                                      fontSize:
+                                          MediaQuery.sizeOf(context).width / 26,
+
+                                      color: const Color.fromARGB(255, 0, 0, 0),
+                                    ),
+                                  ),
+                                ),
                               Text(
                                 displayAnime.globalScore != null
                                     ? "Score: ${displayAnime.globalScore}"
                                     : "Score: N/A",
                                 style: TextStyle(
                                   fontSize:
-                                      MediaQuery.sizeOf(context).width / 22,
+                                      MediaQuery.sizeOf(context).width / 26,
                                 ),
                               ),
                               GestureDetector(
@@ -1228,7 +1301,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       : "N/A",
                                   style: TextStyle(
                                     fontSize:
-                                        MediaQuery.sizeOf(context).width / 22,
+                                        MediaQuery.sizeOf(context).width / 26,
                                     color: const Color.fromARGB(
                                       255,
                                       103,
@@ -1247,10 +1320,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       style: TextStyle(
                                         fontSize:
                                             MediaQuery.sizeOf(context).width /
-                                            22,
+                                            26,
                                       ),
                                     ),
-                                  const SizedBox(height: 4),
                                   if (displayAnime.members != null &&
                                       displayAnime.members! > 0)
                                     Text(
@@ -1258,7 +1330,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       style: TextStyle(
                                         fontSize:
                                             MediaQuery.sizeOf(context).width /
-                                            22,
+                                            26,
                                       ),
                                     ),
                                 ],
@@ -1330,71 +1402,77 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                 ),
 
                 // Characters Button + Sub/Dub Tag Row
+                // Characters Button + Sub/Dub Tag Row
                 Padding(
                   padding: const EdgeInsets.only(left: 6, top: 20),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        height: MediaQuery.sizeOf(context).height / 20,
-                        width: MediaQuery.sizeOf(context).width / 2,
-                        child: ElevatedButton(
-                          onPressed: _navigateToCharacters,
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.person),
-                              SizedBox(width: 8),
-                              Text("View Characters"),
-                            ],
+                      Row(
+                        children: [
+                          SizedBox(
+                            height: MediaQuery.sizeOf(context).height / 20,
+                            width: MediaQuery.sizeOf(context).width / 2,
+                            child: ElevatedButton(
+                              onPressed: _navigateToCharacters,
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.person),
+                                  SizedBox(width: 8),
+                                  Text("View Characters"),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
+                          if (!_isLoadingDubStatus)
+                            Container(
+                              margin: const EdgeInsets.only(left: 50),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _hasEnglishDub
+                                    ? Colors.purple
+                                    : Colors.blue,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                _hasEnglishDub ? "Sub & Dub" : "Sub",
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          if (_isLoadingDubStatus)
+                            Container(
+                              margin: const EdgeInsets.only(left: 12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.grey,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                      if (!_isLoadingDubStatus)
-                        Container(
-                          margin: const EdgeInsets.only(left: 12),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _hasEnglishDub ? Colors.purple : Colors.blue,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            _hasEnglishDub ? "Sub + Dub" : "Sub",
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                      if (_isLoadingDubStatus)
-                        Container(
-                          margin: const EdgeInsets.only(left: 12),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.grey,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ),
-
                 // GENRES SECTION
-                // GENRES SECTION - Using Material with elevation
                 if (displayAnime.genreNames.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(
@@ -1411,13 +1489,11 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                           children: displayAnime.genreNames
                               .map(
                                 (genreName) => Material(
-                                  elevation:
-                                      8, // This is the elevation setting!
-                                  borderRadius: BorderRadius.circular(12),
+                                  elevation: 8,
+                                  borderRadius: BorderRadius.circular(5),
                                   color: Colors.white,
                                   child: InkWell(
                                     onTap: () {
-                                      // Navigate to search screen with the genre
                                       Navigator.push(
                                         context,
                                         MaterialPageRoute(
@@ -1436,8 +1512,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     ),
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 6,
+                                        horizontal: 10,
+                                        vertical: 4,
                                       ),
                                       child: Text(
                                         genreName,
@@ -1471,7 +1547,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                 ),
 
-                // RELATED ANIME SECTION (Loads on scroll)
+                // RELATED ANIME SECTION
                 if (_lazyRelatedAnime != null && _lazyRelatedAnime!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(

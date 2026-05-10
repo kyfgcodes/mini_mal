@@ -131,9 +131,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
     });
 
     // Clear the controller
-    if (_controller.text.isNotEmpty) {
-      _controller.clear();
-    }
+    _controller.clear();
 
     final results = await searchByGenre(genre, provider);
 
@@ -143,7 +141,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
         _isLoading = false;
       });
     }
-    debugPrint('Genre search → ${results.length} results for genre "$genre"');
+    print('Genre search → ${results.length} results for genre "$genre"');
   }
 
   /// Search by genre - detects if the query matches a genre name
@@ -887,8 +885,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                   child: TextField(
                     controller: _controller,
                     decoration: InputDecoration(
-                      hintText:
-                          'Title, rank (1-1000), or genre (e.g., "action", "romance")',
+                      hintText: 'Search...',
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -953,7 +950,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                             _isLoading = false;
                           });
                         }
-                        debugPrint(
+                        print(
                           'Rank search → ${results.length} results for rank $rankNumber',
                         );
                       }
@@ -976,7 +973,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                             _isLoading = false;
                           });
                         }
-                        debugPrint(
+                        print(
                           'Genre search → ${results.length} results for genre "$query"',
                         );
                       } else {
@@ -1010,7 +1007,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                             _isLoading = false;
                           });
                         }
-                        debugPrint('Text search → ${results.length} results');
+                        print('Text search → ${results.length} results');
                       }
                     },
                   ),
@@ -1100,6 +1097,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                               final anime = _results[index];
 
                               return InkWell(
+                                // In the search screen's InkWell onTap:
                                 onTap: () async {
                                   await navigateOnce(() async {
                                     final provider =

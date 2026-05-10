@@ -388,8 +388,8 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                     )
                   : Text(
                       _username ?? "MyAnimeList User",
-                      style: const TextStyle(
-                        fontSize: 25,
+                      style: TextStyle(
+                        fontSize: MediaQuery.sizeOf(context).width / 21,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                       ),

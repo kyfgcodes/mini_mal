@@ -166,7 +166,7 @@ class Animelistprovider extends ChangeNotifier {
               genres: genresList,
               inList: true,
               updatedAt: updatedAt,
-              members: members, // Add members to Anime object
+              members: members!, // Add members to Anime object
             ),
           );
         }
@@ -572,6 +572,7 @@ class Animelistprovider extends ChangeNotifier {
         end_date: anime.end_date,
         inList: true,
         updatedAt: DateTime.now(),
+        members: anime.members,
       );
 
       targetList.removeAt(index);
@@ -689,6 +690,7 @@ class Animelistprovider extends ChangeNotifier {
         studio: anime.studio,
         inList: true,
         updatedAt: DateTime.now(),
+        members: anime.members,
       );
 
       for (final list in [watching, planToWatch, completed, onHold, dropped]) {
@@ -1349,6 +1351,7 @@ class Animelistprovider extends ChangeNotifier {
       currentList: anime.currentList,
       inList: true,
       updatedAt: DateTime.now(),
+      members: anime.members,
     );
 
     // Replace in the list
@@ -1610,6 +1613,7 @@ class Animelistprovider extends ChangeNotifier {
         currentList: "completed",
         inList: true,
         updatedAt: DateTime.now(),
+        members: anime.members,
       );
 
       // Remove from original list
@@ -1685,6 +1689,7 @@ class Animelistprovider extends ChangeNotifier {
       currentList: "completed",
       inList: true,
       updatedAt: DateTime.now(),
+      members: anime.members,
     );
 
     // Remove from original list
@@ -2012,7 +2017,7 @@ class Animelistprovider extends ChangeNotifier {
         inList: status != null,
         relatedAnime: relatedAnimeList,
         updatedAt: updatedAt,
-        members: members, // Add members to Anime object
+        members: members!, // Add members to Anime object
       );
 
       debugPrint(
