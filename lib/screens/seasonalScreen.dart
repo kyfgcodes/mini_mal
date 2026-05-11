@@ -1,4 +1,3 @@
-// lib/screens/seasonal_screen.dart
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -22,9 +21,6 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
   bool _isLoadingMore = false;
   String? _errorMessage;
   final ScrollController _scrollController = ScrollController();
-
-  // Store provider reference for cleanup
-  Animelistprovider? _provider;
 
   // Pagination variables
   String? _nextPageUrl;
@@ -609,6 +605,9 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
               : (node['title'] as String? ?? 'Unknown Title');
 
           final existingAnime = provider.getAnimeById(animeId);
+          debugPrint(
+            '🔄 Anime: $displayTitle, existingAnime: ${existingAnime != null}, inList: ${existingAnime != null}',
+          );
 
           Map<String, dynamic> mainPicture = {};
           final mainPic = node['main_picture'] as Map<String, dynamic>?;
@@ -706,6 +705,11 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
     }
   }
 
+  // Refresh function for pull-to-refresh
+  Future<void> _refreshSeasonalAnime() async {
+    await _resetAndFetchSeasonalAnime();
+  }
+
   Future<void> _loadMoreSeasonalAnime() async {
     if (_isLoadingMore || !_hasMorePages || _isLoading) return;
 
@@ -718,63 +722,6 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
     await _fetchSeasonalAnime(resetList: false);
   }
 
-  // Listen to provider changes to refresh UI
-  void _onProviderChanged() {
-    if (!mounted || _provider == null) return;
-
-    setState(() {
-      // Update each anime in the list with current provider data
-      for (int i = 0; i < _animeList.length; i++) {
-        final anime = _animeList[i];
-        final existingAnime = _provider!.getAnimeById(anime.id);
-
-        if (existingAnime != null) {
-          // Anime is in user's list - update with provider data
-          _animeList[i] = Anime(
-            id: anime.id,
-            englishTitle: anime.englishTitle,
-            romajiTitle: anime.romajiTitle,
-            mainPicture: anime.mainPicture,
-            numEpisodesWatched: existingAnime.numEpisodesWatched ?? 0,
-            numTotalEpisodes: anime.numTotalEpisodes,
-            currentList: existingAnime.currentList,
-            globalScore: anime.globalScore,
-            mediaType: anime.mediaType,
-            airingStatus: anime.airingStatus,
-            start_date: anime.start_date,
-            end_date: anime.end_date,
-            rank: anime.rank,
-            inList: true,
-            studio: anime.studio,
-            genres: anime.genres,
-            members: anime.members,
-          );
-        } else if (anime.inList) {
-          // Anime was removed from list - update to not in list
-          _animeList[i] = Anime(
-            id: anime.id,
-            englishTitle: anime.englishTitle,
-            romajiTitle: anime.romajiTitle,
-            mainPicture: anime.mainPicture,
-            numEpisodesWatched: 0,
-            numTotalEpisodes: anime.numTotalEpisodes,
-            currentList: null,
-            globalScore: anime.globalScore,
-            mediaType: anime.mediaType,
-            airingStatus: anime.airingStatus,
-            start_date: anime.start_date,
-            end_date: anime.end_date,
-            rank: anime.rank,
-            inList: false,
-            studio: anime.studio,
-            genres: anime.genres,
-            members: anime.members,
-          );
-        }
-      }
-    });
-  }
-
   @override
   void initState() {
     super.initState();
@@ -782,19 +729,101 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
     _resetAndFetchSeasonalAnime();
     _setupScrollListener();
 
-    // Add listener to provider after the first frame
+    // Add listener to update local list without API call
+    // Add listener to update local list without API call
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _provider = Provider.of<Animelistprovider>(context, listen: false);
-        _provider!.addListener(_onProviderChanged);
-      }
+      final provider = Provider.of<Animelistprovider>(context, listen: false);
+      provider.addListener(() {
+        debugPrint('🔄 Provider changed - updating Seasonal screen');
+        if (mounted) {
+          setState(() {
+            for (int i = 0; i < _animeList.length; i++) {
+              final anime = _animeList[i];
+              final existingAnime = provider.getAnimeById(anime.id);
+              debugPrint(
+                '📊 Anime: ${anime.englishTitle}, existingAnime: ${existingAnime != null}, current inList: ${anime.inList}',
+              );
+
+              if (existingAnime == null && anime.inList) {
+                // Anime was removed from list
+                debugPrint('🗑️ Removing tag for: ${anime.englishTitle}');
+                _animeList[i] = Anime(
+                  id: anime.id,
+                  englishTitle: anime.englishTitle,
+                  romajiTitle: anime.romajiTitle,
+                  mainPicture: anime.mainPicture,
+                  numEpisodesWatched: 0,
+                  numTotalEpisodes: anime.numTotalEpisodes,
+                  currentList: null,
+                  globalScore: anime.globalScore,
+                  mediaType: anime.mediaType,
+                  airingStatus: anime.airingStatus,
+                  start_date: anime.start_date,
+                  end_date: anime.end_date,
+                  rank: anime.rank,
+                  inList: false,
+                  studio: anime.studio,
+                  genres: anime.genres,
+                  members: anime.members,
+                );
+              } else if (existingAnime != null && !anime.inList) {
+                // Anime was added to list
+                debugPrint('✅ Adding tag for: ${anime.englishTitle}');
+                _animeList[i] = Anime(
+                  id: anime.id,
+                  englishTitle: anime.englishTitle,
+                  romajiTitle: anime.romajiTitle,
+                  mainPicture: anime.mainPicture,
+                  numEpisodesWatched: existingAnime.numEpisodesWatched ?? 0,
+                  numTotalEpisodes: anime.numTotalEpisodes,
+                  currentList: existingAnime.currentList,
+                  globalScore: anime.globalScore,
+                  mediaType: anime.mediaType,
+                  airingStatus: anime.airingStatus,
+                  start_date: anime.start_date,
+                  end_date: anime.end_date,
+                  rank: anime.rank,
+                  inList: true,
+                  studio: anime.studio,
+                  genres: anime.genres,
+                  members: anime.members,
+                );
+              } else if (existingAnime != null &&
+                  anime.inList &&
+                  existingAnime.currentList != anime.currentList) {
+                // Anime status changed (e.g., from Plan to Watch to Watching)
+                debugPrint(
+                  '🔄 Updating status for: ${anime.englishTitle} from ${anime.currentList} to ${existingAnime.currentList}',
+                );
+                _animeList[i] = Anime(
+                  id: anime.id,
+                  englishTitle: anime.englishTitle,
+                  romajiTitle: anime.romajiTitle,
+                  mainPicture: anime.mainPicture,
+                  numEpisodesWatched: existingAnime.numEpisodesWatched ?? 0,
+                  numTotalEpisodes: anime.numTotalEpisodes,
+                  currentList: existingAnime.currentList,
+                  globalScore: anime.globalScore,
+                  mediaType: anime.mediaType,
+                  airingStatus: anime.airingStatus,
+                  start_date: anime.start_date,
+                  end_date: anime.end_date,
+                  rank: anime.rank,
+                  inList: true,
+                  studio: anime.studio,
+                  genres: anime.genres,
+                  members: anime.members,
+                );
+              }
+            }
+          });
+        }
+      });
     });
   }
 
   @override
   void dispose() {
-    // Remove listener using stored reference
-    _provider?.removeListener(_onProviderChanged);
     _scrollController.dispose();
     super.dispose();
   }
@@ -900,6 +929,9 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
 
   @override
   Widget build(BuildContext context) {
+    debugPrint(
+      '🏗️ Seasonal screen building, _animeList length: ${_animeList.length}',
+    );
     final filteredList = _filteredAnimeList;
     final seasonDisplay = _getSeasonDisplayName(_selectedSeason);
     final showLoadingMore = _isLoadingMore && !_isLoading;
@@ -935,223 +967,242 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
           const SizedBox(width: 8),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                  const SizedBox(height: 16),
-                  Text(
-                    _errorMessage!,
-                    style: const TextStyle(color: Colors.white),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: _resetAndFetchSeasonalAnime,
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            )
-          : Column(
-              children: [
-                if (_categories.isNotEmpty)
-                  Container(
-                    height: 50,
-                    margin: const EdgeInsets.only(top: 8),
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _categories.length,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      itemBuilder: (context, index) {
-                        final category = _categories[index];
-                        final isSelected = _selectedCategory == category;
-                        final count = _getCategoryCount(category);
-
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: FilterChip(
-                            label: Text(
-                              count > 0 ? '$category ($count)' : category,
-                              style: TextStyle(
-                                color: isSelected
-                                    ? Colors.white
-                                    : Colors.white70,
-                                fontWeight: isSelected
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                              ),
-                            ),
-                            selected: isSelected,
-                            onSelected: (_) {
-                              setState(() {
-                                _selectedCategory = category;
-                              });
-                            },
-                            backgroundColor: const Color(0xFF1A1A1A),
-                            selectedColor: Colors.blueAccent,
-                            elevation: 0,
-                            pressElevation: 0,
-                            side: BorderSide.none,
-                          ),
-                        );
-                      },
+      body: RefreshIndicator(
+        onRefresh: _refreshSeasonalAnime,
+        color: Colors.blueAccent,
+        backgroundColor: const Color(0xFF161B22),
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _errorMessage != null
+            ? Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 64,
+                      color: Colors.red,
                     ),
-                  ),
-                Expanded(
-                  child: filteredList.isEmpty
-                      ? Center(
-                          child: Text(
-                            "No $_selectedCategory anime found for $seasonDisplay $_selectedYear",
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                        )
-                      : NotificationListener<ScrollNotification>(
-                          onNotification: (scrollInfo) {
-                            if (!_isLoadingMore &&
-                                _hasMorePages &&
-                                scrollInfo.metrics.pixels >=
-                                    scrollInfo.metrics.maxScrollExtent - 200) {
-                              _loadMoreSeasonalAnime();
-                            }
-                            return false;
-                          },
-                          child: GridView.builder(
-                            controller: _scrollController,
-                            padding: const EdgeInsets.all(16),
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  childAspectRatio: 0.65,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 16,
+                    const SizedBox(height: 16),
+                    Text(
+                      _errorMessage!,
+                      style: const TextStyle(color: Colors.white),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: _resetAndFetchSeasonalAnime,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              )
+            : Column(
+                children: [
+                  if (_categories.isNotEmpty)
+                    Container(
+                      height: 50,
+                      margin: const EdgeInsets.only(top: 8),
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _categories.length,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        itemBuilder: (context, index) {
+                          final category = _categories[index];
+                          final isSelected = _selectedCategory == category;
+                          final count = _getCategoryCount(category);
+
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: FilterChip(
+                              label: Text(
+                                count > 0 ? '$category ($count)' : category,
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? Colors.white
+                                      : Colors.white70,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
                                 ),
-                            itemCount: showLoadingMore
-                                ? filteredList.length + 1
-                                : filteredList.length,
-                            itemBuilder: (context, index) {
-                              if (index == filteredList.length &&
-                                  showLoadingMore) {
-                                return const Center(
-                                  child: Padding(
-                                    padding: EdgeInsets.all(16.0),
-                                    child: CircularProgressIndicator(),
-                                  ),
-                                );
+                              ),
+                              selected: isSelected,
+                              onSelected: (_) {
+                                setState(() {
+                                  _selectedCategory = category;
+                                });
+                              },
+                              backgroundColor: const Color(0xFF1A1A1A),
+                              selectedColor: Colors.blueAccent,
+                              elevation: 0,
+                              pressElevation: 0,
+                              side: BorderSide.none,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  Expanded(
+                    child: filteredList.isEmpty
+                        ? Center(
+                            child: Text(
+                              "No $_selectedCategory anime found for $seasonDisplay $_selectedYear",
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          )
+                        : NotificationListener<ScrollNotification>(
+                            onNotification: (scrollInfo) {
+                              if (!_isLoadingMore &&
+                                  _hasMorePages &&
+                                  scrollInfo.metrics.pixels >=
+                                      scrollInfo.metrics.maxScrollExtent -
+                                          200) {
+                                _loadMoreSeasonalAnime();
                               }
-
-                              final anime = filteredList[index];
-
-                              return GestureDetector(
-                                onTap: () => _navigateToAnimeDetails(anime),
-                                child: InkWell(
-                                  onTap: () => _navigateToAnimeDetails(anime),
-                                  borderRadius: BorderRadius.circular(12),
-                                  splashColor: const Color.fromARGB(
-                                    255,
-                                    49,
-                                    158,
-                                    248,
+                              return false;
+                            },
+                            child: GridView.builder(
+                              controller: _scrollController,
+                              padding: const EdgeInsets.all(16),
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              gridDelegate:
+                                  const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 2,
+                                    childAspectRatio: 0.65,
+                                    crossAxisSpacing: 12,
+                                    mainAxisSpacing: 16,
                                   ),
-                                  highlightColor: Colors.white.withValues(
-                                    alpha: 0.1,
-                                  ),
-                                  child: Card(
-                                    elevation: 4,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(13),
+                              itemCount: showLoadingMore
+                                  ? filteredList.length + 1
+                                  : filteredList.length,
+                              itemBuilder: (context, index) {
+                                if (index == filteredList.length &&
+                                    showLoadingMore) {
+                                  return const Center(
+                                    child: Padding(
+                                      padding: EdgeInsets.all(16.0),
+                                      child: CircularProgressIndicator(),
                                     ),
-                                    clipBehavior: Clip.hardEdge,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        Expanded(
-                                          child:
-                                              anime.mainPicture != null &&
-                                                  anime.mainPicture!['large'] !=
-                                                      null
-                                              ? Image.network(
-                                                  anime.mainPicture!['large']
-                                                      as String,
-                                                  fit: BoxFit.cover,
-                                                  errorBuilder: (_, __, ___) =>
-                                                      Container(
-                                                        color: Colors.grey[800],
-                                                        child: const Icon(
-                                                          Icons.movie,
-                                                          size: 50,
-                                                          color: Colors.white54,
+                                  );
+                                }
+
+                                final anime = filteredList[index];
+
+                                return GestureDetector(
+                                  onTap: () => _navigateToAnimeDetails(anime),
+                                  child: InkWell(
+                                    onTap: () => _navigateToAnimeDetails(anime),
+                                    borderRadius: BorderRadius.circular(12),
+                                    splashColor: const Color.fromARGB(
+                                      255,
+                                      49,
+                                      158,
+                                      248,
+                                    ),
+                                    highlightColor: Colors.white.withValues(
+                                      alpha: 0.1,
+                                    ),
+                                    child: Card(
+                                      elevation: 4,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(13),
+                                      ),
+                                      clipBehavior: Clip.hardEdge,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Expanded(
+                                            child:
+                                                anime.mainPicture != null &&
+                                                    anime.mainPicture!['large'] !=
+                                                        null
+                                                ? Image.network(
+                                                    anime.mainPicture!['large']
+                                                        as String,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder:
+                                                        (
+                                                          _,
+                                                          __,
+                                                          ___,
+                                                        ) => Container(
+                                                          color:
+                                                              Colors.grey[800],
+                                                          child: const Icon(
+                                                            Icons.movie,
+                                                            size: 50,
+                                                            color:
+                                                                Colors.white54,
+                                                          ),
                                                         ),
-                                                      ),
-                                                )
-                                              : Container(
-                                                  color: Colors.grey[800],
-                                                  child: const Icon(
-                                                    Icons.movie,
-                                                    size: 50,
-                                                    color: Colors.white54,
+                                                  )
+                                                : Container(
+                                                    color: Colors.grey[800],
+                                                    child: const Icon(
+                                                      Icons.movie,
+                                                      size: 50,
+                                                      color: Colors.white54,
+                                                    ),
                                                   ),
-                                                ),
-                                        ),
-                                        Padding(
-                                          padding: const EdgeInsets.all(8.0),
-                                          child: Text(
-                                            anime.englishTitle,
-                                            textAlign: TextAlign.center,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.black,
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.all(8.0),
+                                            child: Text(
+                                              anime.englishTitle,
+                                              textAlign: TextAlign.center,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.black,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        if (anime.inList)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              bottom: 6,
-                                            ),
-                                            child: Center(
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 4,
+                                          if (anime.inList)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 6,
+                                              ),
+                                              child: Center(
+                                                child: Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 4,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: _getListColor(
+                                                      anime.currentList,
                                                     ),
-                                                decoration: BoxDecoration(
-                                                  color: _getListColor(
-                                                    anime.currentList,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          12,
+                                                        ),
                                                   ),
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                ),
-                                                child: Text(
-                                                  anime.displayListName,
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 14,
+                                                  child: Text(
+                                                    anime.displayListName,
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 14,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                ),
-                              );
-                            },
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }

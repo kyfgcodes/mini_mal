@@ -282,22 +282,21 @@ class Animelistprovider extends ChangeNotifier {
 
     switch (status) {
       case AnimeListStatus.watching:
-        watching.remove(anime);
+        watching.removeWhere((a) => a.id == anime.id);
         break;
       case AnimeListStatus.plan_to_watch:
-        planToWatch.remove(anime);
+        planToWatch.removeWhere((a) => a.id == anime.id);
         break;
       case AnimeListStatus.completed:
-        completed.remove(anime);
+        completed.removeWhere((a) => a.id == anime.id);
         break;
       case AnimeListStatus.on_hold:
-        onHold.remove(anime);
+        onHold.removeWhere((a) => a.id == anime.id);
         break;
       case AnimeListStatus.dropped:
-        dropped.remove(anime);
+        dropped.removeWhere((a) => a.id == anime.id);
         break;
     }
-
     notifyListeners();
   }
 

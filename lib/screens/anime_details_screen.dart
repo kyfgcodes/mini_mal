@@ -106,9 +106,20 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   Future<void> _deleteAnime() async {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
 
-    // Get the current status of the anime
-    final currentAnime = provider.getAnimeById(widget.anime.id) ?? widget.anime;
-    final status = _parseAnimeCategory(currentAnime.currentList!);
+    // Find the status by checking all lists
+    AnimeListStatus? status;
+
+    if (provider.watching.any((a) => a.id == widget.anime.id)) {
+      status = AnimeListStatus.watching;
+    } else if (provider.planToWatch.any((a) => a.id == widget.anime.id)) {
+      status = AnimeListStatus.plan_to_watch;
+    } else if (provider.completed.any((a) => a.id == widget.anime.id)) {
+      status = AnimeListStatus.completed;
+    } else if (provider.onHold.any((a) => a.id == widget.anime.id)) {
+      status = AnimeListStatus.on_hold;
+    } else if (provider.dropped.any((a) => a.id == widget.anime.id)) {
+      status = AnimeListStatus.dropped;
+    }
 
     if (status == null) {
       if (mounted) {
@@ -129,7 +140,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text("Delete Anime?"),
         content: Text(
-          "Are you sure you want to delete\n${widget.anime.englishTitle}\nfrom your ${_getDisplayName(status)} list?",
+          "Are you sure you want to delete\n${widget.anime.englishTitle}\nfrom your ${_getDisplayName(status!)} list?",
           textAlign: TextAlign.center,
         ),
         actionsAlignment: MainAxisAlignment.spaceEvenly,
@@ -161,7 +172,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
 
-    // Delete the anime
+    // Delete the anime using provider's removeAnime method
     await provider.removeAnime(widget.anime, status);
 
     // Dismiss loading dialog
@@ -170,6 +181,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
 
     if (mounted) {
+      debugPrint('🗑️ Deleting anime with status: ${_getDisplayName(status)}');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text("${widget.anime.englishTitle} removed from your list"),
@@ -177,6 +189,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
           duration: const Duration(seconds: 2),
         ),
       );
+      // Go back to previous screen
       Navigator.pop(context);
     }
   }
@@ -839,35 +852,38 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             backgroundColor: const Color.fromARGB(255, 155, 209, 240),
             title: const Text("Anime Details"),
             actions: [
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert, color: Colors.black87),
-                onSelected: (value) async {
-                  if (value == 'delete') {
-                    await _deleteAnime();
-                  }
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem<String>(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.delete_outline,
-                          color: Colors.redAccent,
-                          size: 20,
-                        ),
-                        SizedBox(width: 12),
-                        Text(
-                          'Delete from list',
-                          style: TextStyle(color: Colors.redAccent),
-                        ),
-                      ],
+              // Only show the delete button if the anime is in a list
+              if (displayAnime.inList)
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, color: Colors.black87),
+                  onSelected: (value) async {
+                    if (value == 'delete') {
+                      await _deleteAnime();
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem<String>(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.delete_outline,
+                            color: Colors.redAccent,
+                            size: 20,
+                          ),
+                          SizedBox(width: 12),
+                          Text(
+                            'Delete from list',
+                            style: TextStyle(color: Colors.redAccent),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
             ],
           ),
+
           body: SingleChildScrollView(
             controller: _scrollController,
             child: Column(
