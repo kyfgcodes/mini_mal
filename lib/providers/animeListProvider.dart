@@ -571,6 +571,7 @@ class Animelistprovider extends ChangeNotifier {
         start_date: anime.start_date,
         end_date: anime.end_date,
         inList: true,
+        genres: anime.genres,
         updatedAt: DateTime.now(),
         members: anime.members,
       );
@@ -689,6 +690,7 @@ class Animelistprovider extends ChangeNotifier {
         rank: anime.rank,
         studio: anime.studio,
         inList: true,
+        genres: anime.genres,
         updatedAt: DateTime.now(),
         members: anime.members,
       );

@@ -23,6 +23,9 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
   String? _errorMessage;
   final ScrollController _scrollController = ScrollController();
 
+  // Store provider reference for cleanup
+  Animelistprovider? _provider;
+
   // Pagination variables
   String? _nextPageUrl;
   bool _hasMorePages = true;
@@ -715,16 +718,83 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
     await _fetchSeasonalAnime(resetList: false);
   }
 
+  // Listen to provider changes to refresh UI
+  void _onProviderChanged() {
+    if (!mounted || _provider == null) return;
+
+    setState(() {
+      // Update each anime in the list with current provider data
+      for (int i = 0; i < _animeList.length; i++) {
+        final anime = _animeList[i];
+        final existingAnime = _provider!.getAnimeById(anime.id);
+
+        if (existingAnime != null) {
+          // Anime is in user's list - update with provider data
+          _animeList[i] = Anime(
+            id: anime.id,
+            englishTitle: anime.englishTitle,
+            romajiTitle: anime.romajiTitle,
+            mainPicture: anime.mainPicture,
+            numEpisodesWatched: existingAnime.numEpisodesWatched ?? 0,
+            numTotalEpisodes: anime.numTotalEpisodes,
+            currentList: existingAnime.currentList,
+            globalScore: anime.globalScore,
+            mediaType: anime.mediaType,
+            airingStatus: anime.airingStatus,
+            start_date: anime.start_date,
+            end_date: anime.end_date,
+            rank: anime.rank,
+            inList: true,
+            studio: anime.studio,
+            genres: anime.genres,
+            members: anime.members,
+          );
+        } else if (anime.inList) {
+          // Anime was removed from list - update to not in list
+          _animeList[i] = Anime(
+            id: anime.id,
+            englishTitle: anime.englishTitle,
+            romajiTitle: anime.romajiTitle,
+            mainPicture: anime.mainPicture,
+            numEpisodesWatched: 0,
+            numTotalEpisodes: anime.numTotalEpisodes,
+            currentList: null,
+            globalScore: anime.globalScore,
+            mediaType: anime.mediaType,
+            airingStatus: anime.airingStatus,
+            start_date: anime.start_date,
+            end_date: anime.end_date,
+            rank: anime.rank,
+            inList: false,
+            studio: anime.studio,
+            genres: anime.genres,
+            members: anime.members,
+          );
+        }
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     _selectedSeason = _getCurrentSeason();
     _resetAndFetchSeasonalAnime();
     _setupScrollListener();
+
+    // Add listener to provider after the first frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _provider = Provider.of<Animelistprovider>(context, listen: false);
+        _provider!.addListener(_onProviderChanged);
+      }
+    });
   }
 
   @override
   void dispose() {
+    // Remove listener using stored reference
+    _provider?.removeListener(_onProviderChanged);
     _scrollController.dispose();
     super.dispose();
   }

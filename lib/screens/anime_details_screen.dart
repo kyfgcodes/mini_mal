@@ -589,9 +589,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       return;
     }
 
-    // REMOVED: The rating dialog that was here (lines 273-295)
-    // The rating is now handled inside addOrUpdateAnimeToList
-
     if (selected == AnimeListStatus.completed && episodesToUse != episode) {
       setState(() => currentWatchedEpisode = episodesToUse);
     }
@@ -621,10 +618,34 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       }
       return;
     }
+
+    // Validate and clamp episode number
+    final totalEpisodes = currentAnime.numTotalEpisodes;
+    int finalEpisode = episodeNumber ?? currentWatchedEpisode;
+
+    if (totalEpisodes != null && totalEpisodes > 0) {
+      if (finalEpisode > totalEpisodes) {
+        finalEpisode = totalEpisodes;
+        setState(() {
+          currentWatchedEpisode = totalEpisodes;
+        });
+      } else if (finalEpisode < 0) {
+        finalEpisode = 0;
+        setState(() {
+          currentWatchedEpisode = 0;
+        });
+      }
+    } else if (finalEpisode < 0) {
+      finalEpisode = 0;
+      setState(() {
+        currentWatchedEpisode = 0;
+      });
+    }
+
     final success = await provider.incrementEpisodeForAnime(
       widget.anime.id,
       status,
-      episodeNumber,
+      finalEpisode,
       context,
     );
     if (success && mounted) {
@@ -1147,12 +1168,26 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                                   ),
                                             ),
                                             onSubmitted: (value) {
-                                              final ep = int.tryParse(value);
+                                              final totalEpisodes =
+                                                  displayAnime.numTotalEpisodes;
+                                              int? ep = int.tryParse(value);
+
                                               if (ep != null) {
-                                                setState(
-                                                  () => currentWatchedEpisode =
-                                                      ep,
-                                                );
+                                                // Validate and clamp episode number
+                                                if (totalEpisodes != null &&
+                                                    totalEpisodes > 0) {
+                                                  if (ep > totalEpisodes) {
+                                                    ep = totalEpisodes;
+                                                  } else if (ep < 0) {
+                                                    ep = 0;
+                                                  }
+                                                } else if (ep < 0) {
+                                                  ep = 0;
+                                                }
+
+                                                setState(() {
+                                                  currentWatchedEpisode = ep!;
+                                                });
                                                 _incrementEpisodeAndPop(ep);
                                               }
                                               controller.clear();
@@ -1189,11 +1224,19 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                                   }),
                                                 ),
                                             onTapUp: (_) {
-                                              setState(
-                                                () => currentWatchedEpisode =
-                                                    (currentWatchedEpisode - 1)
-                                                        .clamp(0, 999),
-                                              );
+                                              int newValue =
+                                                  currentWatchedEpisode - 1;
+                                              final totalEpisodes =
+                                                  displayAnime.numTotalEpisodes;
+
+                                              if (newValue < 0) {
+                                                newValue = 0;
+                                              }
+
+                                              setState(() {
+                                                currentWatchedEpisode =
+                                                    newValue;
+                                              });
                                               _incrementEpisodeAndPop(
                                                 currentWatchedEpisode,
                                               );
@@ -1235,9 +1278,21 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                                   ),
                                                 ),
                                             onTapUp: (_) {
-                                              setState(
-                                                () => currentWatchedEpisode++,
-                                              );
+                                              int newValue =
+                                                  currentWatchedEpisode + 1;
+                                              final totalEpisodes =
+                                                  displayAnime.numTotalEpisodes;
+
+                                              if (totalEpisodes != null &&
+                                                  totalEpisodes > 0 &&
+                                                  newValue > totalEpisodes) {
+                                                newValue = totalEpisodes;
+                                              }
+
+                                              setState(() {
+                                                currentWatchedEpisode =
+                                                    newValue;
+                                              });
                                               _incrementEpisodeAndPop(
                                                 currentWatchedEpisode,
                                               );
@@ -1279,7 +1334,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     style: TextStyle(
                                       fontSize:
                                           MediaQuery.sizeOf(context).width / 26,
-
                                       color: const Color.fromARGB(255, 0, 0, 0),
                                     ),
                                   ),
@@ -1402,7 +1456,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                 ),
 
                 // Characters Button + Sub/Dub Tag Row
-                // Characters Button + Sub/Dub Tag Row
                 Padding(
                   padding: const EdgeInsets.only(left: 6, top: 20),
                   child: Column(
@@ -1427,10 +1480,10 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                           ),
                           if (!_isLoadingDubStatus)
                             Container(
-                              margin: const EdgeInsets.only(left: 50),
+                              margin: const EdgeInsets.only(left: 20),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
+                                horizontal: 14,
+                                vertical: 10,
                               ),
                               decoration: BoxDecoration(
                                 color: _hasEnglishDub
@@ -1440,10 +1493,11 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               ),
                               child: Text(
                                 _hasEnglishDub ? "Sub & Dub" : "Sub",
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 14,
+                                  fontSize:
+                                      MediaQuery.sizeOf(context).width / 25,
                                 ),
                               ),
                             ),
