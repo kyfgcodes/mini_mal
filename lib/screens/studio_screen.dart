@@ -34,6 +34,9 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
   int _totalResults = 0;
   bool _isLoadingComplete = false;
 
+  static const Color darkBlue = Color(0xFF0469FC);
+  static const Color lightBlue = Color(0xFF00D6FF);
+
   // Dynamic categories based on available media types
   List<String> _categories = ['All'];
   String _selectedCategory = 'All';
@@ -195,7 +198,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
   Color _getListColor(String? status) {
     switch (status) {
       case 'watching':
-        return Colors.blue.shade700;
+        return darkBlue;
       case 'plan_to_watch':
         return Colors.purple.shade700;
       case 'completed':
@@ -1241,7 +1244,7 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
                       });
                     },
                     backgroundColor: Colors.grey.shade200,
-                    selectedColor: Colors.blueAccent,
+                    selectedColor: darkBlue,
                     checkmarkColor: Colors.white,
                   ),
                 );

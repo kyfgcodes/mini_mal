@@ -21,6 +21,8 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
   bool _isLoadingMore = false;
   String? _errorMessage;
   final ScrollController _scrollController = ScrollController();
+  static const Color darkBlue = Color(0xFF0469FC);
+  static const Color lightBlue = Color(0xFF00D6FF);
 
   // Pagination variables
   String? _nextPageUrl;
@@ -144,7 +146,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
   Color _getListColor(String? status) {
     switch (status) {
       case 'watching':
-        return Colors.blue.shade700;
+        return darkBlue;
       case 'plan_to_watch':
         return Colors.purple.shade700;
       case 'completed':
@@ -256,7 +258,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                       'Score',
                       style: TextStyle(color: Colors.white),
                     ),
-                    activeColor: Colors.blueAccent,
+                    activeColor: darkBlue,
                     onChanged: (String? value) {
                       if (value != null) {
                         setDialogState(() {
@@ -272,7 +274,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                       'Title',
                       style: TextStyle(color: Colors.white),
                     ),
-                    activeColor: Colors.blueAccent,
+                    activeColor: darkBlue,
                     onChanged: (String? value) {
                       if (value != null) {
                         setDialogState(() {
@@ -302,7 +304,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                     Navigator.pop(dialogContext);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blueAccent,
+                    backgroundColor: darkBlue,
                     foregroundColor: Colors.white,
                   ),
                   child: const Text('Apply'),
@@ -1033,7 +1035,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                                 });
                               },
                               backgroundColor: const Color(0xFF1A1A1A),
-                              selectedColor: Colors.blueAccent,
+                              selectedColor: darkBlue,
                               elevation: 0,
                               pressElevation: 0,
                               side: BorderSide.none,
@@ -1093,12 +1095,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                                   child: InkWell(
                                     onTap: () => _navigateToAnimeDetails(anime),
                                     borderRadius: BorderRadius.circular(12),
-                                    splashColor: const Color.fromARGB(
-                                      255,
-                                      49,
-                                      158,
-                                      248,
-                                    ),
+                                    splashColor: lightBlue,
                                     highlightColor: Colors.white.withValues(
                                       alpha: 0.1,
                                     ),

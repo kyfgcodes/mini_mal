@@ -14,6 +14,8 @@ class AnimeGridItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
+    const Color darkBlue = Color(0xFF0469FC);
+    const Color lightBlue = Color(0xFF00D6FF);
 
     return Center(
       child: SizedBox(
@@ -83,7 +85,7 @@ class AnimeGridItem extends StatelessWidget {
                           alignment: Alignment.bottomLeft,
                           child: Container(
                             decoration: BoxDecoration(
-                              color: const Color.fromARGB(180, 33, 149, 243),
+                              color: const Color.fromARGB(197, 4, 103, 252),
                               borderRadius: const BorderRadius.only(
                                 topRight: Radius.circular(12),
                               ),

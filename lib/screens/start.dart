@@ -131,7 +131,7 @@ class _StartScreenState extends State<StartScreen> {
                             "Log In",
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: MediaQuery.sizeOf(context).width / 14,
+                              fontSize: MediaQuery.sizeOf(context).width / 16,
                               fontWeight: FontWeight.w600,
                             ),
                           ),

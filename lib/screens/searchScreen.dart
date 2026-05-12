@@ -31,10 +31,13 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
   bool _isGenreSearch = false;
   bool _isDisposed = false;
 
+  static const Color darkBlue = Color(0xFF0469FC);
+  static const Color lightBlue = Color(0xFF00D6FF);
+
   Color _getListColor(String? status) {
     switch (status) {
       case 'watching':
-        return Colors.blue.shade700;
+        return darkBlue;
       case 'plan_to_watch':
         return Colors.purple.shade700;
       case 'completed':
@@ -870,7 +873,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
           "Search for Anime",
           style: TextStyle(color: Colors.white),
         ),
-        backgroundColor: const Color.fromARGB(255, 2, 34, 26),
+        backgroundColor: const Color.fromARGB(255, 0, 0, 0),
       ),
       body: Column(
         children: [
@@ -889,6 +892,12 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: darkBlue,
+                        ),
+                      ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 12,
@@ -903,6 +912,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                         });
                       }
                     },
+                    cursorColor: darkBlue,
                     onSubmitted: (value) async {
                       final provider = Provider.of<Animelistprovider>(
                         context,
@@ -1055,14 +1065,14 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                           Icon(
                             Icons.movie_filter_outlined,
                             size: 80,
-                            color: Colors.grey,
+                            color: Color.fromARGB(255, 0, 0, 0),
                           ),
                           SizedBox(height: 16),
                           Text(
                             "Search for anime by:\n• Title (e.g., 'Attack on Titan')\n• Rank 1-1000 (e.g., '5')\n• Genre (e.g., 'action', 'romance', 'sci-fi')",
                             style: TextStyle(
                               fontSize: 16,
-                              color: Colors.grey,
+                              color: Color.fromARGB(255, 0, 0, 0),
                             ),
                             textAlign: TextAlign.center,
                           ),
@@ -1158,12 +1168,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                   });
                                 },
                                 borderRadius: BorderRadius.circular(12),
-                                splashColor: const Color.fromARGB(
-                                  255,
-                                  49,
-                                  158,
-                                  248,
-                                ),
+                                splashColor: darkBlue,
                                 highlightColor: Colors.white.withValues(
                                   alpha: 0.1,
                                 ),

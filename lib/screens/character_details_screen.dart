@@ -105,7 +105,7 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                       style: TextStyle(
                         fontSize: MediaQuery.sizeOf(context).width / 12,
 
-                        color: Colors.white,
+                        color: const Color.fromARGB(255, 0, 0, 0),
                         fontStyle: FontStyle.italic,
                       ),
                     ),
@@ -171,7 +171,9 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                           const SizedBox(height: 16),
                           Text(
                             "Loading character details...",
-                            style: TextStyle(color: Colors.white),
+                            style: TextStyle(
+                              color: Color.fromARGB(255, 0, 0, 0),
+                            ),
                           ),
                         ],
                       ),
@@ -225,7 +227,7 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                                color: Color.fromARGB(255, 0, 0, 0),
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -285,7 +287,7 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                                color: Color.fromARGB(255, 0, 0, 0),
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -295,7 +297,7 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                                   : "No description available.",
                               style: const TextStyle(
                                 fontSize: 16,
-                                color: Colors.white,
+                                color: Color.fromARGB(255, 0, 0, 0),
                                 height: 1.6,
                               ),
                             ),

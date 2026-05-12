@@ -38,6 +38,9 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
   late ScrollController _tabScrollController;
   final storage = const FlutterSecureStorage();
 
+  Color darkBlue = Color(0xFF0469FC);
+  Color lightBlue = Color(0xFF00D6FF);
+
   String? _username;
   bool _isLoadingUsername = false;
   String _defaultSortOption = 'Last Updated';
@@ -284,7 +287,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
             },
           ),
         ),
-        backgroundColor: const Color(0xFF0D1117),
+        backgroundColor: const Color.fromARGB(255, 0, 0, 0),
         title: SizedBox(
           height: 60,
           child: Consumer<Animelistprovider>(
@@ -328,7 +331,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                         }
                       },
                       style: TextButton.styleFrom(
-                        backgroundColor: isCurrent ? Colors.blueAccent : null,
+                        backgroundColor: isCurrent ? darkBlue : null,
                         foregroundColor: isCurrent
                             ? Colors.white
                             : Colors.white70,
@@ -358,12 +361,12 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
         ),
         elevation: 0,
       ),
-      backgroundColor: const Color(0xFF0D1117),
+      backgroundColor: const Color.fromARGB(255, 0, 0, 0),
 
       drawer: Drawer(
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
         width: MediaQuery.sizeOf(context).width / 1.8,
-        backgroundColor: const Color.fromARGB(255, 2, 34, 26),
+        backgroundColor: const Color.fromARGB(255, 0, 0, 0),
         child: ListView(
           children: [
             Padding(
@@ -396,21 +399,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                     ),
             ),
 
-            //MANGA
-            //**********************************************************/
-            //**********************************************************/
-            //**********************************************************/
-            // ListTile(
-            //   leading: const Icon(Icons.arrow_forward, color: Colors.white),
-            //   title: Text(
-            //     "Switch to Manga",
-            //     style: TextStyle(
-            //       color: Colors.white,
-            //       fontSize: MediaQuery.sizeOf(context).width / 28,
-            //     ),
-            //   ),
-            //   onTap: () {},
-            // ),
             ListTile(
               leading: const Icon(Icons.search, color: Colors.white),
               title: const Text(
@@ -457,7 +445,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                 }
               },
             ),
-
             ListTile(
               leading: const Icon(Icons.logout, color: Colors.white),
               title: const Text(
@@ -485,6 +472,28 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                 }
               },
             ),
+            // Centered image added here
+            const SizedBox(height: 20),
+            Center(
+              child: Image.asset(
+                'assets/images/MINIMAL ICON.png', // Replace with your image path
+                width: 150,
+                height: 150,
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    width: 100,
+                    height: 100,
+                    color: Colors.grey[800],
+                    child: const Icon(
+                      Icons.image_not_supported,
+                      color: Colors.white54,
+                      size: 40,
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 20),
           ],
         ),
       ),

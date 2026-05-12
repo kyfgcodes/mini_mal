@@ -39,6 +39,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   late int currentWatchedEpisode;
   late Timer timer;
 
+  static const Color darkBlue = Color(0xFF0469FC);
+  static const Color lightBlue = Color(0xFF00D6FF);
+
   final JikanService _jikanService = JikanService();
 
   // Add these variables
@@ -847,9 +850,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             provider.getAnimeById(widget.anime.id) ?? widget.anime;
 
         return Scaffold(
-          backgroundColor: const Color.fromARGB(255, 155, 209, 240),
+          backgroundColor: const Color.fromARGB(255, 86, 176, 228),
           appBar: AppBar(
-            backgroundColor: const Color.fromARGB(255, 155, 209, 240),
+            backgroundColor: const Color.fromARGB(255, 86, 176, 228),
             title: const Text("Anime Details"),
             actions: [
               // Only show the delete button if the anime is in a list
@@ -1069,8 +1072,13 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       horizontal: 12,
                                       vertical: 6,
                                     ),
-                                    decoration: const BoxDecoration(
-                                      color: Color.fromARGB(180, 33, 149, 243),
+                                    decoration: BoxDecoration(
+                                      color: const Color.fromARGB(
+                                        134,
+                                        4,
+                                        103,
+                                        252,
+                                      ),
                                       borderRadius: BorderRadius.only(
                                         topLeft: Radius.circular(10),
                                         bottomRight: Radius.circular(8),
@@ -1105,7 +1113,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               if (displayAnime.inList)
                                 ElevatedButton(
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.blue,
+                                    backgroundColor: darkBlue,
                                     elevation: 5,
                                     minimumSize: const Size(100, 45),
                                     shape: RoundedRectangleBorder(
@@ -1261,7 +1269,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                             onTapCancel: () => timer.cancel(),
                                             child: Container(
                                               decoration: BoxDecoration(
-                                                color: Colors.blue,
+                                                color: darkBlue,
                                                 borderRadius:
                                                     BorderRadius.circular(10),
                                               ),
@@ -1317,7 +1325,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                             onTapCancel: () => timer.cancel(),
                                             child: Container(
                                               decoration: BoxDecoration(
-                                                color: Colors.blue,
+                                                color: darkBlue,
                                                 borderRadius:
                                                     BorderRadius.circular(10),
                                               ),
@@ -1370,6 +1378,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       ? displayAnime.studio!
                                       : "N/A",
                                   style: TextStyle(
+                                    fontStyle: FontStyle.italic,
+                                    fontWeight: FontWeight.bold,
                                     fontSize:
                                         MediaQuery.sizeOf(context).width / 26,
                                     color: const Color.fromARGB(
