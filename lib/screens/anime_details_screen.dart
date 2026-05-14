@@ -1494,6 +1494,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                             height: MediaQuery.sizeOf(context).height / 20,
                             width: MediaQuery.sizeOf(context).width / 2,
                             child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(elevation: 5),
                               onPressed: _navigateToCharacters,
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
