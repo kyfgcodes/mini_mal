@@ -34,6 +34,9 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
   int _totalResults = 0;
   bool _isLoadingComplete = false;
 
+  bool _isDisposed = false;
+  Animelistprovider? _provider;
+
   static const Color darkBlue = Color(0xFF0469FC);
   static const Color lightBlue = Color(0xFF00D6FF);
 
@@ -215,6 +218,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
   @override
   void initState() {
     super.initState();
+    _isDisposed = false;
     _fetchStudioId();
     _scrollController.addListener(() {
       if (_scrollController.position.pixels >=
@@ -225,12 +229,172 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         _loadMore();
       }
     });
+
+    // Add listener to update local list without API call
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_isDisposed) {
+        // Store reference to provider, don't use Provider.of inside listener
+        _provider = Provider.of<Animelistprovider>(context, listen: false);
+        _provider!.addListener(_onProviderChanged);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _isDisposed = true;
+    // Safely remove listener using stored provider reference
+    if (_provider != null) {
+      _provider!.removeListener(_onProviderChanged);
+      _provider = null;
+    }
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onProviderChanged() {
+    // Don't do anything if the screen is disposed or not mounted
+    if (_isDisposed || !mounted) {
+      debugPrint(
+        '⚠️ Studio screen disposed or not mounted, skipping provider update',
+      );
+      return;
+    }
+
+    debugPrint('🔄 Provider changed - updating Studio screen');
+
+    // Use WidgetsBinding to ensure setState happens after frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_isDisposed || !mounted) return;
+
+      try {
+        // Use the stored provider reference, DO NOT call Provider.of here
+        if (_provider == null) {
+          debugPrint('⚠️ Provider reference is null, skipping update');
+          return;
+        }
+
+        // Create a copy of the anime list to avoid modifying during iteration
+        final updatedList = List<Anime>.from(_animeList);
+        bool needsUpdate = false;
+
+        for (int i = 0; i < updatedList.length; i++) {
+          final anime = updatedList[i];
+          final existingAnime = _provider!.getAnimeById(anime.id);
+
+          if (existingAnime == null && anime.inList) {
+            // Anime was removed from list
+            debugPrint('🗑️ Removing tag for: ${anime.englishTitle}');
+            updatedList[i] = Anime(
+              id: anime.id,
+              englishTitle: anime.englishTitle,
+              romajiTitle: anime.romajiTitle,
+              mainPicture: anime.mainPicture,
+              numEpisodesWatched: 0,
+              numTotalEpisodes: anime.numTotalEpisodes,
+              currentList: null,
+              globalScore: anime.globalScore,
+              mediaType: anime.mediaType,
+              airingStatus: anime.airingStatus,
+              start_date: anime.start_date,
+              end_date: anime.end_date,
+              rank: anime.rank,
+              inList: false,
+              studio: anime.studio,
+              genres: anime.genres,
+            );
+            needsUpdate = true;
+          } else if (existingAnime != null && !anime.inList) {
+            // Anime was added to list
+            debugPrint('✅ Adding tag for: ${anime.englishTitle}');
+            updatedList[i] = Anime(
+              id: anime.id,
+              englishTitle: anime.englishTitle,
+              romajiTitle: anime.romajiTitle,
+              mainPicture: anime.mainPicture,
+              numEpisodesWatched: existingAnime.numEpisodesWatched ?? 0,
+              numTotalEpisodes: anime.numTotalEpisodes,
+              currentList: existingAnime.currentList,
+              globalScore: anime.globalScore,
+              mediaType: anime.mediaType,
+              airingStatus: anime.airingStatus,
+              start_date: anime.start_date,
+              end_date: anime.end_date,
+              rank: anime.rank,
+              inList: true,
+              studio: anime.studio,
+              genres: anime.genres,
+              score: existingAnime.score,
+            );
+            needsUpdate = true;
+          } else if (existingAnime != null &&
+              anime.inList &&
+              existingAnime.currentList != anime.currentList) {
+            // Anime status changed
+            debugPrint(
+              '🔄 Updating status for: ${anime.englishTitle} from ${anime.currentList} to ${existingAnime.currentList}',
+            );
+            updatedList[i] = Anime(
+              id: anime.id,
+              englishTitle: anime.englishTitle,
+              romajiTitle: anime.romajiTitle,
+              mainPicture: anime.mainPicture,
+              numEpisodesWatched: existingAnime.numEpisodesWatched ?? 0,
+              numTotalEpisodes: anime.numTotalEpisodes,
+              currentList: existingAnime.currentList,
+              globalScore: anime.globalScore,
+              mediaType: anime.mediaType,
+              airingStatus: anime.airingStatus,
+              start_date: anime.start_date,
+              end_date: anime.end_date,
+              rank: anime.rank,
+              inList: true,
+              studio: anime.studio,
+              genres: anime.genres,
+              score: existingAnime.score,
+            );
+            needsUpdate = true;
+          } else if (existingAnime != null &&
+              anime.inList &&
+              existingAnime.score != anime.score) {
+            // Anime score changed
+            debugPrint(
+              '🔄 Updating score for: ${anime.englishTitle} from ${anime.score} to ${existingAnime.score}',
+            );
+            updatedList[i] = Anime(
+              id: anime.id,
+              englishTitle: anime.englishTitle,
+              romajiTitle: anime.romajiTitle,
+              mainPicture: anime.mainPicture,
+              numEpisodesWatched: existingAnime.numEpisodesWatched ?? 0,
+              numTotalEpisodes: anime.numTotalEpisodes,
+              currentList: existingAnime.currentList,
+              globalScore: anime.globalScore,
+              mediaType: anime.mediaType,
+              airingStatus: anime.airingStatus,
+              start_date: anime.start_date,
+              end_date: anime.end_date,
+              rank: anime.rank,
+              inList: true,
+              studio: anime.studio,
+              genres: anime.genres,
+              score: existingAnime.score,
+            );
+            needsUpdate = true;
+          }
+        }
+
+        if (needsUpdate && mounted && !_isDisposed) {
+          setState(() {
+            _animeList = updatedList;
+          });
+          // Recalculate categories based on updated anime list
+          _updateCategoriesFromAnimeList();
+        }
+      } catch (e) {
+        debugPrint('Error updating studio screen from provider: $e');
+      }
+    });
   }
 
   Future<List<RelatedAnime>> _fetchRelatedAnime(int animeId) async {
@@ -390,7 +554,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
       'Erotica',
       'Adult',
       'NSFW',
-      'Yuri', // Some may want to filter these too, depends on preference
+      'Yuri',
       'Yaoi',
     ];
 
@@ -463,7 +627,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
             'Fetching from Jikan API... (NSFW: ${showNSFW ? "ON" : "OFF"} )';
       });
 
-      // Fetch from Jikan with NSFW filtering (Jikan doesn't have native NSFW param, so we filter after)
+      // Fetch from Jikan with NSFW filtering
       while (hasMore && page <= maxJikanPages) {
         final url = Uri.parse(
           'https://api.jikan.moe/v4/anime?producer=${_producerId}&page=$page&limit=25&order_by=start_date&sort=desc',
@@ -547,7 +711,8 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               rank: node['rank'] as int?,
               inList: existingAnime != null,
               studio: mainStudio ?? widget.studioName,
-              genres: genres, // Store genres for filtering
+              genres: genres,
+              score: existingAnime?.score,
             );
 
             // Apply NSFW filtering
@@ -757,7 +922,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     List<Anime> anilistAnime = [];
 
     try {
-      // Remove isAdult from the media field arguments
       final query = '''
 query(\$studioName: String, \$page: Int, \$perPage: Int) {
   Studio(search: \$studioName) {
@@ -821,7 +985,6 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
           'studioName': widget.studioName,
           'page': currentPage,
           'perPage': perPage,
-          // isAdult removed from here
         };
 
         debugPrint(
@@ -965,6 +1128,7 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
               inList: existingAnime != null,
               studio: mainStudio,
               genres: genresList,
+              score: existingAnime?.score,
             );
 
             anilistAnime.add(anime);
