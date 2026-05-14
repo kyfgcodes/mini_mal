@@ -41,6 +41,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
   static const Color darkBlue = Color(0xFF0469FC);
   static const Color lightBlue = Color(0xFF00D6FF);
+  static const Color modernGrey = Color(0xFF1E1E1E);
 
   final JikanService _jikanService = JikanService();
 
@@ -850,9 +851,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             provider.getAnimeById(widget.anime.id) ?? widget.anime;
 
         return Scaffold(
-          backgroundColor: const Color.fromARGB(255, 86, 176, 228),
+          backgroundColor: const Color.fromARGB(255, 94, 180, 230),
           appBar: AppBar(
-            backgroundColor: const Color.fromARGB(255, 86, 176, 228),
+            backgroundColor: const Color.fromARGB(255, 94, 180, 230),
             title: const Text("Anime Details"),
             actions: [
               // Only show the delete button if the anime is in a list
@@ -1433,14 +1434,14 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                             ? _formatMediaType(displayAnime.mediaType)
                             : "N/A",
                         style: TextStyle(
-                          fontSize: MediaQuery.sizeOf(context).width / 25,
+                          fontSize: MediaQuery.sizeOf(context).width / 28,
                         ),
                       ),
-                      SizedBox(width: MediaQuery.sizeOf(context).width / 10),
+                      SizedBox(width: MediaQuery.sizeOf(context).width / 12),
                       Text(
                         _formatAiringStatus(displayAnime.airingStatus),
                         style: TextStyle(
-                          fontSize: MediaQuery.sizeOf(context).width / 25,
+                          fontSize: MediaQuery.sizeOf(context).width / 28,
                         ),
                       ),
                     ],

@@ -239,7 +239,7 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                                   alignment: Alignment.centerLeft,
                                   child: ElevatedButton.icon(
                                     onPressed: () {
-                                      Navigator.push(
+                                      Navigator.pushReplacement(
                                         context,
                                         MaterialPageRoute(
                                           builder: (context) =>

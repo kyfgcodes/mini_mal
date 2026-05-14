@@ -557,6 +557,7 @@ class Animelistprovider extends ChangeNotifier {
       final updatedAnime = Anime(
         id: anime.id,
         englishTitle: anime.englishTitle,
+        romajiTitle: anime.romajiTitle,
         mainPicture: anime.mainPicture,
         numEpisodesWatched: displayedWatched,
         numTotalEpisodes: anime.numTotalEpisodes,

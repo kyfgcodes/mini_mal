@@ -110,7 +110,7 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
 
       if (!context.mounted) return;
 
-      await Navigator.push(
+      await Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (context) => AnimeDetailsScreen(

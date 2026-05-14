@@ -191,7 +191,7 @@ class _CharactersScreenState extends State<CharactersScreen> {
 
                             return InkWell(
                               onTap: () {
-                                Navigator.push(
+                                Navigator.pushReplacement(
                                   context,
                                   MaterialPageRoute(
                                     builder: (context) => CharacterDetailScreen(

@@ -223,7 +223,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
 
     showDialog(
       context: context,
-      barrierDismissible: false,
+      barrierDismissible: true,
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
@@ -310,7 +310,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                   child: const Text('Apply'),
                 ),
               ],
-              backgroundColor: const Color(0xFF1E1E1E),
+              backgroundColor: const Color.fromARGB(255, 0, 0, 0),
             );
           },
         );
