@@ -39,24 +39,26 @@ class MyApp extends StatelessWidget {
 
     // debugPrint('Screen Width: $screenWidth, Screen Height: $screenHeight');
 
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      initialRoute: '/start',
-      routes: {
-        '/start': (context) => StartScreen(
-          screenWidth: screenWidth,
-        ),
-        '/watching': (context) => const WatchingScreen(),
-        '/plantowatch': (context) => const PlanToWatchScreen(),
-        '/completed': (context) => const CompletedScreen(),
-        '/onhold': (context) => const OnHoldScreen(),
-        '/dropped': (context) => const DroppedScreen(),
-      },
-      theme: ThemeData(
-        pageTransitionsTheme: const PageTransitionsTheme(
-          builders: {
-            TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-          },
+    return SafeArea(
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        initialRoute: '/start',
+        routes: {
+          '/start': (context) => StartScreen(
+            screenWidth: screenWidth,
+          ),
+          '/watching': (context) => const WatchingScreen(),
+          '/plantowatch': (context) => const PlanToWatchScreen(),
+          '/completed': (context) => const CompletedScreen(),
+          '/onhold': (context) => const OnHoldScreen(),
+          '/dropped': (context) => const DroppedScreen(),
+        },
+        theme: ThemeData(
+          pageTransitionsTheme: const PageTransitionsTheme(
+            builders: {
+              TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+            },
+          ),
         ),
       ),
     );

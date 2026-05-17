@@ -61,6 +61,13 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     controller = TextEditingController();
     currentWatchedEpisode = widget.anime.numEpisodesWatched ?? 0;
     _checkDubStatus();
+
+    // Load related anime immediately instead of waiting for scroll
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadRelatedAnime();
+    });
+
+    // Keep scroll listener for additional loading if needed, but not required
     _scrollController.addListener(_onScroll);
   }
 
@@ -82,11 +89,13 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       _isLoadingRelated = true;
     });
 
-    final provider = Provider.of<Animelistprovider>(context, listen: false);
-
-    // First, try to get from the widget.anime (if already loaded)
+    // The widget.anime already has relatedAnime from the API!
+    // Check if it's already loaded
     if (widget.anime.relatedAnime != null &&
         widget.anime.relatedAnime!.isNotEmpty) {
+      debugPrint(
+        '✅ Using existing related anime data: ${widget.anime.relatedAnime!.length} items',
+      );
       setState(() {
         _lazyRelatedAnime = widget.anime.relatedAnime;
         _isLoadingRelated = false;
@@ -95,7 +104,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       return;
     }
 
-    // Otherwise fetch from API
+    // If not, fetch from API (fallback)
+    debugPrint('🔄 Fetching related anime from API');
+    final provider = Provider.of<Animelistprovider>(context, listen: false);
     final related = await provider.fetchRelatedAnimeMAL(widget.anime.id);
 
     if (mounted) {
@@ -1475,7 +1486,13 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                             height: MediaQuery.sizeOf(context).height / 20,
                             width: MediaQuery.sizeOf(context).width / 2,
                             child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(elevation: 5),
+                              style: ElevatedButton.styleFrom(
+                                elevation: 5,
+                                backgroundColor:
+                                    Colors.white, // Your button color
+                                foregroundColor: Colors.purple,
+                                splashFactory: InkRipple.splashFactory,
+                              ),
                               onPressed: _navigateToCharacters,
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,

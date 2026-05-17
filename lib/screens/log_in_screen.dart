@@ -22,6 +22,8 @@ class logInScreen extends StatefulWidget {
 
 class _logInScreenState extends State<logInScreen> {
   late final WebViewController _controller;
+  bool _isLoading = false; // Add loading state
+  String _loadingMessage = "Logging in..."; // Optional: customizable message
 
   // IMPORTANT: For 'plain' method, challenge MUST equal verifier
   final String _verifier = generatePkcePair()["code_verifier"]!;
@@ -86,6 +88,12 @@ class _logInScreenState extends State<logInScreen> {
               final code = uri.queryParameters["code"];
 
               if (code != null) {
+                // Show loading indicator when token exchange starts
+                setState(() {
+                  _isLoading = true;
+                  _loadingMessage = "Authenticating...";
+                });
+
                 const storage = FlutterSecureStorage();
 
                 Future<void> exchangeCodeForToken(String authCode) async {
@@ -105,6 +113,7 @@ class _logInScreenState extends State<logInScreen> {
                         "redirect_uri": "http://localhost/oauth",
                       },
                     );
+
                     if (response.statusCode == 200) {
                       final Map<String, dynamic> data = json.decode(
                         response.body,
@@ -137,10 +146,15 @@ class _logInScreenState extends State<logInScreen> {
                       print("Token exchange successful!");
 
                       // Fetch username here
+
                       final provider = context.read<Animelistprovider>();
                       await _fetchAndSetUsername(accessToken, provider);
 
                       // Load anime lists
+                      setState(() {
+                        _loadingMessage = "Loading your anime lists...";
+                      });
+
                       await Future.wait([
                         if (provider.watching.isEmpty)
                           provider.getList(AnimeListStatus.watching),
@@ -156,6 +170,7 @@ class _logInScreenState extends State<logInScreen> {
 
                       if (!context.mounted) return;
 
+                      // Navigate away (loading will be hidden as widget unmounts)
                       Navigator.of(context).pushReplacement(
                         MaterialPageRoute(
                           builder: (ctx) => CategoryPage(
@@ -167,20 +182,46 @@ class _logInScreenState extends State<logInScreen> {
                         ),
                       );
                     } else {
+                      // Hide loading on error
+                      if (mounted) {
+                        setState(() {
+                          _isLoading = false;
+                        });
+                      }
                       print("Error: ${response.statusCode} - ${response.body}");
                       print(response.body);
+
+                      // Show error dialog
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text("Login failed. Please try again."),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      }
                     }
                   } catch (e) {
+                    // Hide loading on exception
+                    if (mounted) {
+                      setState(() {
+                        _isLoading = false;
+                      });
+                    }
                     print("Exception during token exchange: ${e}");
+
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text("Error: ${e.toString()}"),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
                   }
                 }
 
                 exchangeCodeForToken(code);
-                // Navigator.of(
-                //   context,
-                // ).push(
-                //   MaterialPageRoute(builder: (ctx) => PlanToWatchscreen()),
-                // );
               }
               return NavigationDecision.prevent;
             }
@@ -197,8 +238,62 @@ class _logInScreenState extends State<logInScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("MyAnimeList Login")),
-      body: WebViewWidget(controller: _controller),
+      body: Stack(
+        children: [
+          // WebView - visible when not loading
+          if (!_isLoading) WebViewWidget(controller: _controller),
+
+          // Loading overlay - shown during token exchange
+          if (_isLoading)
+            Container(
+              color: Colors.black,
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // Loading spinner
+                    const CircularProgressIndicator(
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      strokeWidth: 4,
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Loading message
+                    Text(
+                      _loadingMessage,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Optional: Add a cancel button
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          _isLoading = false;
+                        });
+                        // Optionally reload WebView or show error
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text("Login cancelled"),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        "Cancel",
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
