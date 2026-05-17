@@ -567,27 +567,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         episodesToUse = totalEpisodes;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: true,
-      builder: (dialogContext) => AlertDialog(
-        title: Text("Move to ${_getDisplayName(selected)}?"),
-        content: Text(
-          "Are you sure you want to move ${widget.anime.englishTitle} to ${_getDisplayName(selected)}?",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("No"),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("Yes", style: TextStyle(color: Colors.green)),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
+    // REMOVED: The confirmation dialog that asked "Are you sure you want to move X to Y?"
+    // Now it just immediately adds/updates the anime to the selected list
 
     final success = await provider.addOrUpdateAnimeToList(
       widget.anime.id,

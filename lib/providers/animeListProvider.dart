@@ -210,11 +210,11 @@ class Animelistprovider extends ChangeNotifier {
     notifyListeners();
 
     // Optionally refresh lists to apply filter
-    // await getList(AnimeListStatus.watching);
-    // await getList(AnimeListStatus.plan_to_watch);
-    // await getList(AnimeListStatus.completed);
-    // await getList(AnimeListStatus.on_hold);
-    // await getList(AnimeListStatus.dropped);
+    await getList(AnimeListStatus.watching);
+    await getList(AnimeListStatus.plan_to_watch);
+    await getList(AnimeListStatus.completed);
+    await getList(AnimeListStatus.on_hold);
+    await getList(AnimeListStatus.dropped);
   }
 
   Future<String?> fetchSynopsis(int animeId) async {
