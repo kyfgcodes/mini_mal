@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.7
   flutter_secure_storage: ^10.0.0
   http: ^1.6.0
   intl: ^0.20.2
@@ -26,4 +28,28 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+  
+flutter_launcher_icons:
+  android: true
+  image_path: "assets/images/MINIMAL ICON-512x512.png"
+  
+  # Important settings for centering + shrinking
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: "assets/images/MINIMAL ICON-512x512.png"
+  adaptive_icon_padding: 0.2         # ← This shrinks the icon (increase if still cut off
+  
+
+flutter_native_splash:
+  color: "#000000"
+  image: "assets/images/MINIMAL ICON.png"
+  
+  android: true
+
+  fullscreen: true
+  
+  android_12:
+    color: "#000000"
+    image: "assets/images/MINIMAL ICON-512x512.png"
+    icon_background_color: "#000000"
+  
   

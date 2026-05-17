@@ -472,28 +472,8 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                 }
               },
             ),
+
             // Centered image added here
-            const SizedBox(height: 20),
-            Center(
-              child: Image.asset(
-                'assets/images/MINIMAL ICON.png', // Replace with your image path
-                width: 150,
-                height: 150,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    width: 100,
-                    height: 100,
-                    color: Colors.grey[800],
-                    child: const Icon(
-                      Icons.image_not_supported,
-                      color: Colors.white54,
-                      size: 40,
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 20),
           ],
         ),
       ),

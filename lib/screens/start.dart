@@ -68,7 +68,7 @@ class _StartScreenState extends State<StartScreen> {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
     await provider.logout();
     if (mounted) {
-      Navigator.of(context).push(
+      Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (ctx) => const logInScreen(),
         ),
