@@ -399,32 +399,57 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       return;
     }
 
+    // Show loading indicator
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
 
-    try {
-      final bool hasAnime = await _checkStudioHasAnime();
-      if (mounted) Navigator.pop(context);
+    bool hasAnime = false;
+    bool apiFailed = false;
 
-      if (hasAnime && mounted) {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (ctx) => StudioAnimeScreen(studioName: studioName),
+    try {
+      final bool result = await _checkStudioHasAnime();
+      hasAnime = result;
+    } catch (e) {
+      debugPrint('⚠️ Studio check failed: $e');
+      apiFailed = true;
+    }
+
+    // Dismiss loading dialog
+    if (mounted && Navigator.canPop(context)) {
+      Navigator.pop(context);
+    }
+
+    if (!mounted) return;
+
+    // Navigate if the studio has anime OR if the API failed (but show a warning)
+    if (hasAnime || apiFailed) {
+      if (apiFailed) {
+        // Show a warning that the API failed but we're still navigating
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              '⚠️ Studio check failed. Some info may be incomplete.',
+              style: TextStyle(fontSize: 14),
+            ),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 3),
+            behavior: SnackBarBehavior.floating,
           ),
         );
-      } else if (mounted) {
-        _showStudioErrorMessage(
-          '"$studioName" doesn\'t have any anime listed or is not recognized as a studio.',
-        );
       }
-    } catch (e) {
-      if (mounted) Navigator.pop(context);
-      if (mounted) {
-        _showStudioErrorMessage('Unable to check studio availability.');
-      }
+
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (ctx) => StudioAnimeScreen(studioName: studioName),
+        ),
+      );
+    } else {
+      _showStudioErrorMessage(
+        'The API is currently down or having issues, try again later',
+      );
     }
   }
 

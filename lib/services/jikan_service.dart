@@ -25,189 +25,53 @@ class JikanService {
   }
 
   // Fetch full details for a single character (age, birthday, height, about)
+  // In your JikanService class
   Future<void> fetchCharacterFullDetails(Character character) async {
-    if (character.id <= 0) return;
+    debugPrint(
+      '🌐 JikanService: Fetching details for character ID: ${character.id}',
+    );
+
+    final url = Uri.parse(
+      'https://api.jikan.moe/v4/characters/${character.id}/full',
+    );
+    debugPrint('📡 Request URL: $url');
 
     try {
-      final url = Uri.parse('$_baseUrl/characters/${character.id}/full');
       final response = await http.get(url);
+      debugPrint('📊 Response status code: ${response.statusCode}');
 
       if (response.statusCode == 200) {
-        final jsonData = jsonDecode(response.body) as Map<String, dynamic>;
-        final data = jsonData['data'] as Map<String, dynamic>;
+        final data = json.decode(response.body);
+        debugPrint('✅ Response received successfully');
+        debugPrint('📦 Response data keys: ${data.keys}');
 
-        character.age = data['age'] as String?;
-        character.birthday = data['birthday'] as String?;
-        character.height = data['height'] as String?;
-        character.about = data['about'] as String?;
+        // Log the first 500 characters of the response to see what's coming back
+        final responsePreview = response.body.substring(
+          0,
+          response.body.length > 500 ? 500 : response.body.length,
+        );
+        debugPrint('📄 Response preview: $responsePreview...');
 
-        // Voice Actors - Add all to the single list
-        final voiceActors = data['voices'] as List<dynamic>? ?? [];
-
-        // Clear existing list
-        character.voiceActors.clear();
-
-        for (var va in voiceActors) {
-          final vaMap = va as Map<String, dynamic>;
-          final language = vaMap['language'] as String?;
-          final person = vaMap['person'] as Map<String, dynamic>?;
-
-          if (person == null) continue;
-
-          final name = person['name'] as String?;
-          final imageUrl = person['images']?['jpg']?['image_url'] as String?;
-
-          character.voiceActors.add(
-            VoiceActor(
-              name: name ?? 'Unknown',
-              imageUrl: imageUrl,
-              language: language ?? 'Unknown',
-            ),
-          );
-        }
+        // Parse the response here...
+      } else if (response.statusCode == 429) {
+        debugPrint('⚠️ Rate limited (429). Waiting and retrying...');
+        await Future.delayed(const Duration(seconds: 2));
+        // Retry logic here
+      } else if (response.statusCode == 504) {
+        debugPrint('⚠️ Gateway timeout (504) - Jikan API is slow or down');
+        throw Exception('Jikan API gateway timeout (504)');
+      } else {
+        debugPrint('❌ HTTP error: ${response.statusCode}');
+        debugPrint('❌ Response body: ${response.body}');
+        throw Exception(
+          'Failed to load character details: ${response.statusCode}',
+        );
       }
     } catch (e) {
-      debugPrint('Failed to load full details for ${character.name}: $e');
+      debugPrint('❌ Exception in fetchCharacterFullDetails: $e');
+      rethrow;
     }
   }
-
-  // lib/services/jikan_service.dart (add this method)
-
-  // Fetch voice actor details including anime they worked on
-  // lib/services/jikan_service.dart (updated fetchVoiceActorDetails)
-
-  // Future<VoiceActorDetails> fetchVoiceActorDetails(
-  //   String voiceActorName,
-  // ) async {
-  //   debugPrint('Searching for voice actor: $voiceActorName');
-
-  //   try {
-  //     // First, search for the person by name
-  //     final searchUrl = Uri.parse(
-  //       '$_baseUrl/people?q=${Uri.encodeComponent(voiceActorName)}&limit=1',
-  //     );
-  //     final searchResponse = await http.get(searchUrl);
-
-  //     debugPrint('Search response status: ${searchResponse.statusCode}');
-
-  //     if (searchResponse.statusCode != 200) {
-  //       throw Exception(
-  //         'Failed to find voice actor (Status: ${searchResponse.statusCode})',
-  //       );
-  //     }
-
-  //     final searchData =
-  //         jsonDecode(searchResponse.body) as Map<String, dynamic>;
-  //     final people = searchData['data'] as List<dynamic>? ?? [];
-
-  //     if (people.isEmpty) {
-  //       throw Exception('Voice actor "$voiceActorName" not found');
-  //     }
-
-  //     final personId = people[0]['mal_id'] as int;
-  //     debugPrint('Found person ID: $personId for $voiceActorName');
-
-  //     // Fetch full details for the person
-  //     final detailsUrl = Uri.parse('$_baseUrl/people/$personId/full');
-  //     final detailsResponse = await http.get(detailsUrl);
-
-  //     debugPrint('Details response status: ${detailsResponse.statusCode}');
-
-  //     if (detailsResponse.statusCode != 200) {
-  //       throw Exception(
-  //         'Failed to load voice actor details (Status: ${detailsResponse.statusCode})',
-  //       );
-  //     }
-
-  //     final detailsData =
-  //         jsonDecode(detailsResponse.body) as Map<String, dynamic>;
-  //     final voiceActorDetails = VoiceActorDetails.fromJson(detailsData);
-  //     debugPrint(
-  //       'Found ${voiceActorDetails.animeWorks.length} anime works for $voiceActorName',
-  //     );
-
-  //     return voiceActorDetails;
-  //   } catch (e) {
-  //     debugPrint('Error in fetchVoiceActorDetails: $e');
-  //     rethrow;
-  //   }
-  // }
-
-  // Future<VoiceActorDetails> fetchVoiceActorDetailsPaginated(
-  //   String voiceActorName, {
-  //   int page = 1,
-  //   int limit = 20, // Load 20 at a time
-  // }) async {
-  //   debugPrint('Searching for voice actor: $voiceActorName (Page $page)');
-
-  //   try {
-  //     // First, search for the person by name
-  //     final searchUrl = Uri.parse(
-  //       '$_baseUrl/people?q=${Uri.encodeComponent(voiceActorName)}&limit=1',
-  //     );
-  //     final searchResponse = await http.get(searchUrl);
-
-  //     if (searchResponse.statusCode != 200) {
-  //       throw Exception('Failed to find voice actor');
-  //     }
-
-  //     final searchData =
-  //         jsonDecode(searchResponse.body) as Map<String, dynamic>;
-  //     final people = searchData['data'] as List<dynamic>? ?? [];
-
-  //     if (people.isEmpty) {
-  //       throw Exception('Voice actor "$voiceActorName" not found');
-  //     }
-
-  //     final personId = people[0]['mal_id'] as int;
-  //     debugPrint('Found person ID: $personId for $voiceActorName');
-
-  //     // Fetch paginated anime for the person
-  //     final detailsUrl = Uri.parse(
-  //       '$_baseUrl/people/$personId/voices?page=$page&limit=$limit',
-  //     );
-  //     final detailsResponse = await http.get(detailsUrl);
-
-  //     if (detailsResponse.statusCode != 200) {
-  //       throw Exception('Failed to load voice actor details');
-  //     }
-
-  //     final detailsData =
-  //         jsonDecode(detailsResponse.body) as Map<String, dynamic>;
-  //     final data = detailsData['data'] as List<dynamic>? ?? [];
-  //     final pagination =
-  //         detailsData['pagination'] as Map<String, dynamic>? ?? {};
-
-  //     final animeList = <VoiceActorAnime>[];
-
-  //     for (var voice in data) {
-  //       final anime = voice['anime'] as Map<String, dynamic>?;
-  //       if (anime != null) {
-  //         animeList.add(
-  //           VoiceActorAnime(
-  //             id: anime['mal_id'] as int,
-  //             title: anime['title'] as String? ?? 'Unknown Title',
-  //             imageUrl: anime['images']?['jpg']?['image_url'] as String?,
-  //             role: voice['role'] as String? ?? 'Voice Actor',
-  //           ),
-  //         );
-  //       }
-  //     }
-
-  //     return VoiceActorDetails(
-  //       id: personId,
-  //       name: voiceActorName,
-  //       imageUrl: people[0]['images']?['jpg']?['image_url'] as String?,
-  //       animeWorks: animeList,
-  //       hasNextPage: pagination['has_next_page'] ?? false,
-  //       currentPage: page,
-  //     );
-  //   } catch (e) {
-  //     debugPrint('Error in fetchVoiceActorDetailsPaginated: $e');
-  //     rethrow;
-  //   }
-  // }
-  // In your jikan_service.dart, update the fetchVoiceActorBasicInfo method:
 
   Future<VoiceActorBasicInfo> fetchVoiceActorBasicInfo(String name) async {
     final encodedName = Uri.encodeComponent(name);

@@ -192,7 +192,7 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            "Error loading details: ${snapshot.error}",
+                            "Error loading details: Please try again later",
                             style: const TextStyle(color: Colors.white),
                             textAlign: TextAlign.center,
                           ),
