@@ -141,10 +141,11 @@ class Animelistprovider extends ChangeNotifier {
             displayTitle = jaTitle ?? 'Unknown Title';
           }
 
-          final studios = node['studios'] as List<dynamic>?;
-          final mainStudio = studios != null && studios.isNotEmpty
-              ? studios[0]['name'] as String
-              : null;
+          final studiosList = node['studios'] as List<dynamic>?;
+          final List<String> studioNames = studiosList != null
+              ? studiosList.map((studio) => studio['name'] as String).toList()
+              : [];
+          final mainStudio = studioNames.isNotEmpty ? studioNames.first : null;
 
           fetchedItems.add(
             Anime(
@@ -162,6 +163,7 @@ class Animelistprovider extends ChangeNotifier {
               start_date: startDate,
               end_date: endDate,
               currentList: status,
+              studios: studioNames,
               studio: mainStudio,
               genres: genresList,
               inList: true,
@@ -564,6 +566,7 @@ class Animelistprovider extends ChangeNotifier {
         score: selectedScore ?? anime.score,
         currentList: newStatus ?? anime.currentList,
         globalScore: anime.globalScore,
+        studios: anime.studios,
         studio: anime.studio,
         rank: anime.rank,
         mediaType: anime.mediaType,
@@ -688,6 +691,7 @@ class Animelistprovider extends ChangeNotifier {
         start_date: anime.start_date,
         end_date: anime.end_date,
         rank: anime.rank,
+        studios: anime.studios,
         studio: anime.studio,
         inList: true,
         genres: anime.genres,
@@ -1349,6 +1353,7 @@ class Animelistprovider extends ChangeNotifier {
       airingStatus: anime.airingStatus,
       start_date: anime.start_date,
       end_date: anime.end_date,
+      studios: anime.studios,
       studio: anime.studio,
       currentList: anime.currentList,
       inList: true,
@@ -1920,10 +1925,11 @@ class Animelistprovider extends ChangeNotifier {
       final rank = data['rank'] as int?;
 
       // Get studios
-      final studios = data['studios'] as List<dynamic>?;
-      final mainStudio = studios != null && studios.isNotEmpty
-          ? studios[0]['name'] as String
-          : null;
+      final studiosList = data['studios'] as List<dynamic>?;
+      final List<String> studioNames = studiosList != null
+          ? studiosList.map((studio) => studio['name'] as String).toList()
+          : [];
+      final mainStudio = studioNames.isNotEmpty ? studioNames.first : null;
 
       // Get genres
       final genresList = data['genres'] as List? ?? [];
@@ -1998,7 +2004,8 @@ class Animelistprovider extends ChangeNotifier {
       debugPrint('  - Main Studio: $mainStudio');
       debugPrint('  - Genres: $genresList');
       // ============================================================
-
+      debugPrint('📊 Studios for ${finalEnglishTitle}: ${studioNames}');
+      debugPrint('📊 Main studio: ${mainStudio}');
       final anime = Anime(
         id: data['id'] as int,
         romajiTitle: finalRomajiTitle,
@@ -2014,6 +2021,7 @@ class Animelistprovider extends ChangeNotifier {
         start_date: startDate,
         end_date: endDate,
         currentList: status,
+        studios: studioNames,
         studio: mainStudio,
         genres: genresList,
         inList: status != null,

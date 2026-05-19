@@ -19,6 +19,7 @@ class Anime {
     this.airingStatus,
     this.start_date,
     this.end_date,
+    this.studios,
     this.studio,
     this.genres = const [],
     this.episodeLength,
@@ -48,6 +49,7 @@ class Anime {
   final int? rank;
   final String? mediaType;
   final String? airingStatus;
+  final List<dynamic>? studios;
   final String? studio;
 
   int? numEpisodesWatched; // from list_status

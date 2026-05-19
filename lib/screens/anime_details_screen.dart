@@ -323,8 +323,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     );
   }
 
-  Future<bool> _checkStudioHasAnime() async {
-    final String studioName = widget.anime.studio ?? '';
+  Future<bool> _checkStudioHasAnimeWithName(String studioName) async {
     if (studioName.isEmpty) return false;
 
     try {
@@ -334,6 +333,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         'gainax': 6,
         'toei animation': 18,
         'toei': 18,
+        'actas': 60,
+        'bandai namco pictures': 1258,
         'olm': 28,
         'oriental light and magic': 28,
         'lidenfilms': 839,
@@ -390,9 +391,11 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
-  Future<void> _navigateToStudio() async {
-    final String? studioName = widget.anime.studio;
-    if (studioName == null || studioName.isEmpty) {
+  Future<void> _navigateToStudio({String? studioName}) async {
+    // Use the provided studioName parameter, or fall back to widget.anime.studio
+    final String? targetStudio = studioName ?? widget.anime.studio;
+
+    if (targetStudio == null || targetStudio.isEmpty) {
       _showStudioErrorMessage(
         'No studio information available for this anime.',
       );
@@ -410,7 +413,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     bool apiFailed = false;
 
     try {
-      final bool result = await _checkStudioHasAnime();
+      final bool result = await _checkStudioHasAnimeWithName(targetStudio);
       hasAnime = result;
     } catch (e) {
       debugPrint('⚠️ Studio check failed: $e');
@@ -427,7 +430,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     // Navigate if the studio has anime OR if the API failed (but show a warning)
     if (hasAnime || apiFailed) {
       if (apiFailed) {
-        // Show a warning that the API failed but we're still navigating
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -443,7 +445,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (ctx) => StudioAnimeScreen(studioName: studioName),
+          builder: (ctx) => StudioAnimeScreen(studioName: targetStudio),
         ),
       );
     } else {
@@ -1370,7 +1372,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   displayAnime.numTotalEpisodes != null &&
                                   displayAnime.numTotalEpisodes! > 0)
                                 Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
+                                  padding: const EdgeInsets.only(bottom: 2),
                                   child: Text(
                                     "Episodes: ${displayAnime.numTotalEpisodes}",
                                     style: TextStyle(
@@ -1389,38 +1391,94 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       MediaQuery.sizeOf(context).width / 26,
                                 ),
                               ),
-                              GestureDetector(
-                                onTap: _navigateToStudio,
-                                child: Text(
-                                  displayAnime.studio != null
-                                      ? displayAnime.studio!
-                                      : "N/A",
+                              // Studios Section
+                              // Studios Section
+                              if (displayAnime.studios != null &&
+                                  displayAnime.studios!.isNotEmpty)
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxHeight:
+                                            MediaQuery.sizeOf(context).height /
+                                            15, // Limit height to show ~3-4 studios
+                                      ),
+                                      child: SingleChildScrollView(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: displayAnime.studios!.map((
+                                            studioName,
+                                          ) {
+                                            return Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 2,
+                                              ),
+                                              child: GestureDetector(
+                                                onTap: () => _navigateToStudio(
+                                                  studioName: studioName,
+                                                ),
+                                                child: Text(
+                                                  studioName,
+                                                  style: TextStyle(
+                                                    fontStyle: FontStyle.italic,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize:
+                                                        MediaQuery.sizeOf(
+                                                          context,
+                                                        ).width /
+                                                        26,
+                                                    color: const Color.fromARGB(
+                                                      255,
+                                                      103,
+                                                      80,
+                                                      164,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            );
+                                          }).toList(),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              else
+                                Text(
+                                  "Studio: N/A",
                                   style: TextStyle(
                                     fontStyle: FontStyle.italic,
-                                    fontWeight: FontWeight.bold,
                                     fontSize:
                                         MediaQuery.sizeOf(context).width / 26,
-                                    color: const Color.fromARGB(
-                                      255,
-                                      103,
-                                      80,
-                                      164,
-                                    ),
+                                    color: Colors.grey,
                                   ),
                                 ),
-                              ),
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (displayAnime.rank != null)
-                                    Text(
-                                      "Rank: #${displayAnime.rank}",
-                                      style: TextStyle(
-                                        fontSize:
-                                            MediaQuery.sizeOf(context).width /
-                                            26,
-                                      ),
-                                    ),
+                                  displayAnime.rank != null
+                                      ? Text(
+                                          "Rank: #${displayAnime.rank}",
+                                          style: TextStyle(
+                                            fontSize:
+                                                MediaQuery.sizeOf(
+                                                  context,
+                                                ).width /
+                                                26,
+                                          ),
+                                        )
+                                      : Text(
+                                          "Rank: N/A",
+                                          style: TextStyle(
+                                            fontSize:
+                                                MediaQuery.sizeOf(
+                                                  context,
+                                                ).width /
+                                                26,
+                                          ),
+                                        ),
                                   if (displayAnime.members != null &&
                                       displayAnime.members! > 0)
                                     Text(

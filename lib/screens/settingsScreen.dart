@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -210,6 +211,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _openKoFiLink() async {
+    // Your Ko-fi link
+    final Uri url = Uri.parse('https://ko-fi.com/kycodes');
+
+    debugPrint('🔗 Attempting to open URL: $url');
+    debugPrint('🔗 canLaunchUrl result: ${await canLaunchUrl(url)}');
+
+    try {
+      if (await canLaunchUrl(url)) {
+        debugPrint('✅ URL can be launched, attempting to open...');
+        final result = await launchUrl(
+          url,
+          mode: LaunchMode.externalApplication,
+        );
+        debugPrint('✅ Launch result: $result');
+
+        if (!result && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not open the link'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      } else {
+        debugPrint('❌ Cannot launch URL');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Cannot open links on this device'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('❌ Error launching URL: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -275,6 +325,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 24, 16, 8),
             child: Text(
+              'Support',
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            color: const Color(0xFF1E1E1E),
+            child: InkWell(
+              onTap: _openKoFiLink,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    // Official Ko-fi logo as an image
+                    Image.asset(
+                      'assets/images/kofi_symbol.png',
+                      width: 32,
+                      height: 32,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Support Me',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.open_in_browser,
+                      color: Colors.white54,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 24, 16, 8),
+            child: Text(
               'General',
               style: TextStyle(
                 color: Colors.white70,
@@ -286,17 +392,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             color: const Color(0xFF1E1E1E),
-            child: ListTile(
-              leading: const Icon(Icons.info_outline, color: Colors.blueAccent),
-              title: const Text(
+            child: const ListTile(
+              leading: Icon(Icons.info_outline, color: Colors.blueAccent),
+              title: Text(
                 'Version',
                 style: TextStyle(color: Colors.white),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 '1.0.0',
                 style: TextStyle(color: Colors.white54),
               ),
-              onTap: () {},
+              // Removed onTap property entirely
             ),
           ),
         ],

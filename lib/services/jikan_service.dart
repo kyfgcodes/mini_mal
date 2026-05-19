@@ -27,49 +27,48 @@ class JikanService {
   // Fetch full details for a single character (age, birthday, height, about)
   // In your JikanService class
   Future<void> fetchCharacterFullDetails(Character character) async {
-    debugPrint(
-      '🌐 JikanService: Fetching details for character ID: ${character.id}',
-    );
-
-    final url = Uri.parse(
-      'https://api.jikan.moe/v4/characters/${character.id}/full',
-    );
-    debugPrint('📡 Request URL: $url');
+    if (character.id <= 0) return;
 
     try {
+      final url = Uri.parse('$_baseUrl/characters/${character.id}/full');
       final response = await http.get(url);
-      debugPrint('📊 Response status code: ${response.statusCode}');
 
       if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        debugPrint('✅ Response received successfully');
-        debugPrint('📦 Response data keys: ${data.keys}');
+        final jsonData = jsonDecode(response.body) as Map<String, dynamic>;
+        final data = jsonData['data'] as Map<String, dynamic>;
 
-        // Log the first 500 characters of the response to see what's coming back
-        final responsePreview = response.body.substring(
-          0,
-          response.body.length > 500 ? 500 : response.body.length,
-        );
-        debugPrint('📄 Response preview: $responsePreview...');
+        character.age = data['age'] as String?;
+        character.birthday = data['birthday'] as String?;
+        character.height = data['height'] as String?;
+        character.about = data['about'] as String?;
 
-        // Parse the response here...
-      } else if (response.statusCode == 429) {
-        debugPrint('⚠️ Rate limited (429). Waiting and retrying...');
-        await Future.delayed(const Duration(seconds: 2));
-        // Retry logic here
-      } else if (response.statusCode == 504) {
-        debugPrint('⚠️ Gateway timeout (504) - Jikan API is slow or down');
-        throw Exception('Jikan API gateway timeout (504)');
-      } else {
-        debugPrint('❌ HTTP error: ${response.statusCode}');
-        debugPrint('❌ Response body: ${response.body}');
-        throw Exception(
-          'Failed to load character details: ${response.statusCode}',
-        );
+        // Voice Actors - Add all to the single list
+        final voiceActors = data['voices'] as List<dynamic>? ?? [];
+
+        // Clear existing list
+        character.voiceActors.clear();
+
+        for (var va in voiceActors) {
+          final vaMap = va as Map<String, dynamic>;
+          final language = vaMap['language'] as String?;
+          final person = vaMap['person'] as Map<String, dynamic>?;
+
+          if (person == null) continue;
+
+          final name = person['name'] as String?;
+          final imageUrl = person['images']?['jpg']?['image_url'] as String?;
+
+          character.voiceActors.add(
+            VoiceActor(
+              name: name ?? 'Unknown',
+              imageUrl: imageUrl,
+              language: language ?? 'Unknown',
+            ),
+          );
+        }
       }
     } catch (e) {
-      debugPrint('❌ Exception in fetchCharacterFullDetails: $e');
-      rethrow;
+      debugPrint('Failed to load full details for ${character.name}: $e');
     }
   }
 
