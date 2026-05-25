@@ -15,6 +15,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final storage = const FlutterSecureStorage();
   String _currentSortOption = 'Last Updated';
   bool _showNSFW = false;
+
+  bool _reverseSort = false;
   final List<String> _sortOptions = [
     'Title',
     'Progress',
@@ -28,6 +30,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     _loadSortPreference();
     _loadNSFWPreference();
+    _loadReverseSortPreference();
+  }
+
+  Future<void> _loadReverseSortPreference() async {
+    try {
+      final savedReverse = await storage.read(key: 'reverse_sort');
+      debugPrint(
+        '📖 SettingsScreen: Loaded reverse sort preference: $savedReverse',
+      );
+      if (mounted) {
+        setState(() {
+          _reverseSort = savedReverse == 'true';
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading reverse sort preference: $e');
+    }
+  }
+
+  Future<void> _saveReverseSortPreference(bool value) async {
+    debugPrint('💾 SettingsScreen: Saving reverse sort preference: $value');
+
+    setState(() {
+      _reverseSort = value;
+    });
+
+    try {
+      await storage.write(key: 'reverse_sort', value: value.toString());
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(value ? 'Sort order reversed' : 'Sort order normal'),
+            duration: const Duration(seconds: 1),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error saving reverse sort preference: $e');
+      setState(() {
+        _reverseSort = !value;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to save preference'),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _loadSortPreference() async {
@@ -322,6 +377,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
               activeThumbColor: Colors.redAccent,
             ),
           ),
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            color: const Color(0xFF1E1E1E),
+            child: SwitchListTile(
+              secondary: const Icon(
+                Icons.swap_vert,
+                color: Colors.blueAccent,
+              ),
+              title: const Text(
+                'Reverse Sort Order',
+                style: TextStyle(color: Colors.white),
+              ),
+              subtitle: Text(
+                _reverseSort ? 'Ascending' : 'Descending',
+                style: const TextStyle(color: Colors.white54),
+              ),
+              value: _reverseSort,
+              onChanged: (bool value) {
+                _saveReverseSortPreference(value);
+              },
+              activeColor: Colors.blueAccent,
+            ),
+          ),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 24, 16, 8),
             child: Text(
@@ -402,7 +480,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 '1.0.0',
                 style: TextStyle(color: Colors.white54),
               ),
-              // Removed onTap property entirely
             ),
           ),
         ],

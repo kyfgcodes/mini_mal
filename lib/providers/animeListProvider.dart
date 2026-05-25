@@ -203,6 +203,17 @@ class Animelistprovider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> loadNSFWPreference() async {
+    try {
+      final savedNSFW = await storage.read(key: 'show_nsfw');
+      _showNSFW = savedNSFW == 'true';
+      debugPrint('🔞 Provider: Loaded NSFW preference: $_showNSFW');
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Error loading NSFW preference: $e');
+    }
+  }
+
   Future<void> updateNSFWPreference(bool value) async {
     _showNSFW = value;
     await storage.write(key: 'show_nsfw', value: value.toString());
@@ -332,6 +343,7 @@ class Animelistprovider extends ChangeNotifier {
       bool shouldMoveToPlanToWatch = false;
       bool shouldMoveToCompleted = false;
       int? selectedScore;
+      DateTime? freshUpdatedAt;
 
       final wouldBeCompleted = totalEp > 0 && newWatched >= totalEp;
       final wouldMoveToPlanToWatch =
@@ -353,6 +365,17 @@ class Animelistprovider extends ChangeNotifier {
           "Initial episode update failed: ${response.statusCode} ${response.body}",
         );
         return false;
+      }
+
+      // Parse the response to get the updated_at
+      final responseData = json.decode(response.body);
+      if (responseData['updated_at'] != null) {
+        try {
+          freshUpdatedAt = DateTime.parse(responseData['updated_at']);
+          debugPrint('✅ Got updated_at from response: $freshUpdatedAt');
+        } catch (e) {
+          debugPrint('❌ Failed to parse updated_at from response: $e');
+        }
       }
 
       if (wouldBeCompleted) {
@@ -405,7 +428,6 @@ class Animelistprovider extends ChangeNotifier {
           );
 
           if (wantToScore == true) {
-            // Get the button position for the score dropdown
             final RenderBox button = context.findRenderObject() as RenderBox;
             final Offset offset = button.localToGlobal(Offset.zero);
             final Size size = button.size;
@@ -463,7 +485,6 @@ class Animelistprovider extends ChangeNotifier {
 
             if (selectedScoreValue != null) {
               selectedScore = selectedScoreValue;
-              // Use updateAnimeScore instead of scoreAnime
               await updateAnimeScore(
                 animeId,
                 selectedScoreValue,
@@ -547,7 +568,20 @@ class Animelistprovider extends ChangeNotifier {
           body: moveBody,
         );
 
-        if (moveResponse.statusCode != 200) {
+        if (moveResponse.statusCode == 200) {
+          // Parse the response to get the updated_at
+          final moveResponseData = json.decode(moveResponse.body);
+          if (moveResponseData['updated_at'] != null) {
+            try {
+              freshUpdatedAt = DateTime.parse(moveResponseData['updated_at']);
+              debugPrint(
+                '✅ Got updated_at from move response: $freshUpdatedAt',
+              );
+            } catch (e) {
+              debugPrint('❌ Failed to parse updated_at from move response: $e');
+            }
+          }
+        } else {
           debugPrint("Status update failed: ${moveResponse.statusCode}");
         }
       }
@@ -575,7 +609,8 @@ class Animelistprovider extends ChangeNotifier {
         end_date: anime.end_date,
         inList: true,
         genres: anime.genres,
-        updatedAt: DateTime.now(),
+        updatedAt:
+            freshUpdatedAt ?? anime.updatedAt, // Use the fresh date from MAL
         members: anime.members,
       );
 
@@ -647,7 +682,7 @@ class Animelistprovider extends ChangeNotifier {
     AnimeListStatus newStatus,
     Anime anime,
     int newEpisode,
-    BuildContext? context, // Add BuildContext parameter
+    BuildContext? context,
   ) async {
     final accessToken = await getValidAccessToken();
     if (accessToken == null) return false;
@@ -677,6 +712,18 @@ class Animelistprovider extends ChangeNotifier {
 
       final rawStatus = newStatus.name;
 
+      // Parse the response to get the updated_at
+      final responseData = json.decode(response.body);
+      DateTime? freshUpdatedAt;
+      if (responseData['updated_at'] != null) {
+        try {
+          freshUpdatedAt = DateTime.parse(responseData['updated_at']);
+          debugPrint('✅ Got updated_at from response: $freshUpdatedAt');
+        } catch (e) {
+          debugPrint('❌ Failed to parse updated_at from response: $e');
+        }
+      }
+
       final updatedAnime = Anime(
         id: anime.id,
         englishTitle: anime.englishTitle,
@@ -695,7 +742,7 @@ class Animelistprovider extends ChangeNotifier {
         studio: anime.studio,
         inList: true,
         genres: anime.genres,
-        updatedAt: DateTime.now(),
+        updatedAt: freshUpdatedAt, // Use the fresh date from MAL
         members: anime.members,
       );
 
@@ -761,16 +808,13 @@ class Animelistprovider extends ChangeNotifier {
         );
 
         if (shouldScore == true && context.mounted) {
-          // Get the updated anime from provider
           final updatedAnimeFromProvider =
               getAnimeById(animeId) ?? updatedAnime;
           final status = _parseAnimeCategory(
             updatedAnimeFromProvider.currentList!,
           );
 
-          // Show the score dropdown menu using showMenu
           if (status != null) {
-            // Get the button position (we'll use the list button as anchor)
             final RenderBox button = context.findRenderObject() as RenderBox;
             final Offset offset = button.localToGlobal(Offset.zero);
             final Size size = button.size;
@@ -1202,8 +1246,7 @@ class Animelistprovider extends ChangeNotifier {
     AnimeListStatus currentStatus,
     Anime anime,
     BuildContext context, {
-    RenderBox?
-    buttonRenderBox, // Optional: pass the button's RenderBox for positioning
+    RenderBox? buttonRenderBox,
   }) async {
     List<Anime> targetList = _getListByStatus(currentStatus);
     final index = targetList.indexWhere((a) => a.id == animeId);
@@ -1215,11 +1258,9 @@ class Animelistprovider extends ChangeNotifier {
 
     int finalScore = newScore;
 
-    // If newScore is -1, show the score picker
     if (newScore == -1) {
       int? selectedScore;
 
-      // Try to get button position from parameter, or find a suitable RenderBox
       if (buttonRenderBox != null) {
         final offset = buttonRenderBox.localToGlobal(Offset.zero);
         final size = buttonRenderBox.size;
@@ -1275,7 +1316,6 @@ class Animelistprovider extends ChangeNotifier {
           color: const Color(0xFF1E1E1E),
         );
       } else {
-        // Fallback: show a dialog-based picker if no button context is available
         selectedScore = await showDialog<int>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -1308,6 +1348,8 @@ class Animelistprovider extends ChangeNotifier {
 
     // Update the score on MAL
     final accessToken = await getValidAccessToken();
+    DateTime? freshUpdatedAt;
+
     if (accessToken != null) {
       final url = Uri.parse(
         'https://api.myanimelist.net/v2/anime/$animeId/my_list_status',
@@ -1332,13 +1374,23 @@ class Animelistprovider extends ChangeNotifier {
           );
           return false;
         }
+
+        // Parse the response to get the updated_at
+        final responseData = json.decode(response.body);
+        if (responseData['updated_at'] != null) {
+          try {
+            freshUpdatedAt = DateTime.parse(responseData['updated_at']);
+            debugPrint('✅ Got updated_at from score response: $freshUpdatedAt');
+          } catch (e) {
+            debugPrint('❌ Failed to parse updated_at from score response: $e');
+          }
+        }
       } catch (e) {
         debugPrint("Exception updating score: $e");
         return false;
       }
     }
 
-    // Update local state
     final updatedAnime = Anime(
       id: anime.id,
       englishTitle: anime.englishTitle,
@@ -1357,368 +1409,17 @@ class Animelistprovider extends ChangeNotifier {
       studio: anime.studio,
       currentList: anime.currentList,
       inList: true,
-      updatedAt: DateTime.now(),
+      updatedAt:
+          freshUpdatedAt ?? anime.updatedAt, // Use the fresh date from MAL
       members: anime.members,
     );
 
-    // Replace in the list
     targetList.removeAt(index);
     targetList.insert(0, updatedAnime);
 
     notifyListeners();
 
     return true;
-  }
-
-  Future<int?> scoreAnime(
-    BuildContext context,
-    AnimeListStatus currentStatus,
-    Anime anime, {
-    bool forceShowPicker = false,
-  }) async {
-    final bool shouldShowPicker =
-        forceShowPicker || anime.currentList == "completed";
-
-    if (!shouldShowPicker) {
-      debugPrint("Score picker skipped - not completed and not forced");
-      return anime.score;
-    }
-
-    List<Anime> targetList = _getListByStatus(currentStatus);
-    final index = targetList.indexWhere((a) => a.id == anime.id);
-
-    if (index == -1) {
-      debugPrint("Anime ${anime.id} not found in $currentStatus");
-      return anime.score;
-    }
-
-    int tempScore = anime.score ?? 0;
-
-    // Show Bottom Sheet with transparent background
-    final selectedScore = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent, // Make the background transparent
-      isDismissible: true,
-      enableDrag: true,
-      builder: (BuildContext bottomSheetContext) {
-        return StatefulBuilder(
-          builder: (context, setBottomSheetState) {
-            return Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFF1E1E1E), // Keep the content dark
-                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-              ),
-              child: Padding(
-                padding: EdgeInsets.only(
-                  left: 20,
-                  right: 20,
-                  top: 24,
-                  bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.grey[600],
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    const Text(
-                      'Rate This Anime',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Select your score (1-10)',
-                      style: TextStyle(color: Colors.white70, fontSize: 16),
-                    ),
-                    const SizedBox(height: 24),
-
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey[700]!),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: DropdownButton<int>(
-                        value: tempScore == 0 ? null : tempScore,
-                        dropdownColor: const Color(0xFF1E1E1E),
-                        underline: const SizedBox(),
-                        isExpanded: true,
-                        icon: const Icon(
-                          Icons.arrow_drop_down,
-                          color: Colors.white,
-                        ),
-                        hint: const Text(
-                          'Select score',
-                          style: TextStyle(color: Colors.white54),
-                        ),
-                        items: [
-                          const DropdownMenuItem<int>(
-                            value: null,
-                            child: Text(
-                              'None',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          ...List.generate(10, (i) {
-                            final scoreValue = i + 1;
-                            return DropdownMenuItem<int>(
-                              value: scoreValue,
-                              child: Row(
-                                children: [
-                                  Text(
-                                    scoreValue.toString(),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 18,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Row(
-                                    children: List.generate(
-                                      scoreValue,
-                                      (_) => const Icon(
-                                        Icons.star,
-                                        size: 20,
-                                        color: Colors.amber,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }),
-                        ],
-                        onChanged: (value) {
-                          setBottomSheetState(() {
-                            tempScore = value ?? 0;
-                          });
-                        },
-                      ),
-                    ),
-
-                    const SizedBox(height: 32),
-
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextButton(
-                            onPressed: () => Navigator.pop(bottomSheetContext),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                            ),
-                            child: const Text(
-                              'Cancel',
-                              style: TextStyle(
-                                fontSize: 16,
-                                color: Colors.white70,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () =>
-                                Navigator.pop(bottomSheetContext, tempScore),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blueAccent,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: const Text(
-                              'Save',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-
-    if (selectedScore == null) return null;
-
-    if (selectedScore == 0) {
-      // User selected "None" - remove the score
-      final accessToken = await getValidAccessToken();
-      if (accessToken != null) {
-        final url = Uri.parse(
-          'https://api.myanimelist.net/v2/anime/${anime.id}/my_list_status',
-        );
-
-        final body =
-            'status=completed'
-            '&num_watched_episodes=${anime.numEpisodesWatched ?? 0}'
-            '&score=0';
-
-        try {
-          final response = await http.patch(
-            url,
-            headers: {
-              'Authorization': 'Bearer $accessToken',
-              'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: body,
-          );
-
-          if (response.statusCode == 200) {
-            debugPrint("✅ Score successfully removed on MAL");
-          } else {
-            debugPrint(
-              "Score removal failed: ${response.statusCode} ${response.body}",
-            );
-          }
-        } catch (e) {
-          debugPrint("Exception removing score: $e");
-        }
-      }
-
-      final updatedAnime = Anime(
-        id: anime.id,
-        englishTitle: anime.englishTitle,
-        mainPicture: anime.mainPicture,
-        numEpisodesWatched: anime.numTotalEpisodes,
-        numTotalEpisodes: anime.numTotalEpisodes,
-        score: null,
-        globalScore: anime.globalScore,
-        rank: anime.rank,
-        mediaType: anime.mediaType,
-        airingStatus: anime.airingStatus,
-        start_date: anime.start_date,
-        end_date: anime.end_date,
-        studio: anime.studio,
-        currentList: "completed",
-        inList: true,
-        updatedAt: DateTime.now(),
-        members: anime.members,
-      );
-
-      // Remove from original list
-      targetList.removeAt(index);
-
-      // Add to completed list
-      completed.insert(0, updatedAnime);
-
-      notifyListeners();
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Score removed and moved to Completed")),
-        );
-      }
-
-      return 0;
-    }
-
-    if (selectedScore == anime.score) {
-      debugPrint("Score unchanged");
-      return anime.score;
-    }
-
-    // Update score logic
-    final accessToken = await getValidAccessToken();
-    if (accessToken != null) {
-      final url = Uri.parse(
-        'https://api.myanimelist.net/v2/anime/${anime.id}/my_list_status',
-      );
-
-      final body =
-          'status=completed'
-          '&num_watched_episodes=${anime.numEpisodesWatched ?? 0}'
-          '&score=$selectedScore';
-
-      try {
-        final response = await http.patch(
-          url,
-          headers: {
-            'Authorization': 'Bearer $accessToken',
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          body: body,
-        );
-
-        if (response.statusCode == 200) {
-          debugPrint("✅ Score successfully updated to $selectedScore on MAL");
-        } else {
-          debugPrint(
-            "Score update failed: ${response.statusCode} ${response.body}",
-          );
-        }
-      } catch (e) {
-        debugPrint("Exception updating score: $e");
-      }
-    }
-
-    final updatedAnime = Anime(
-      id: anime.id,
-      englishTitle: anime.englishTitle,
-      mainPicture: anime.mainPicture,
-      numEpisodesWatched: anime.numEpisodesWatched,
-      numTotalEpisodes: anime.numTotalEpisodes,
-      score: selectedScore,
-      globalScore: anime.globalScore,
-      rank: anime.rank,
-      mediaType: anime.mediaType,
-      airingStatus: anime.airingStatus,
-      start_date: anime.start_date,
-      end_date: anime.end_date,
-      studio: anime.studio,
-      currentList: "completed",
-      inList: true,
-      updatedAt: DateTime.now(),
-      members: anime.members,
-    );
-
-    // Remove from original list
-    targetList.removeAt(index);
-
-    // Add to completed list
-    completed.insert(0, updatedAnime);
-
-    notifyListeners();
-
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            "${anime.englishTitle} scored $selectedScore ★ and moved to Completed",
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
-
-    return selectedScore;
   }
 
   Future<Anime?> fetchSingleAnimeDetails(int animeId) async {

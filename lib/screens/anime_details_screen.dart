@@ -1452,7 +1452,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                     fontStyle: FontStyle.italic,
                                     fontSize:
                                         MediaQuery.sizeOf(context).width / 26,
-                                    color: Colors.grey,
+                                    color: Colors.purple,
                                   ),
                                 ),
                               Column(

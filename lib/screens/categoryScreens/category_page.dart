@@ -15,6 +15,7 @@ import 'package:mini_mal/screens/settingsScreen.dart';
 import 'package:mini_mal/services/sub_dub_service.dart';
 import 'package:mini_mal/utils/navigation_mixin.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 class CategoryPage extends StatefulWidget {
   final String currentLabel;
@@ -44,6 +45,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
   String? _username;
   bool _isLoadingUsername = false;
   String _defaultSortOption = 'Last Updated';
+  bool _reverseSort = false;
   bool _isInitialLoading = true;
 
   Future<void> _loadDefaultSortPreference() async {
@@ -57,6 +59,48 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
       }
     } catch (e) {
       debugPrint('Error loading sort preference: $e');
+    }
+  }
+
+  Future<void> _loadReverseSortPreference() async {
+    try {
+      final savedReverse = await storage.read(key: 'reverse_sort');
+      debugPrint(
+        '📱 CategoryPage: Loading reverse sort preference: $savedReverse',
+      );
+      if (mounted) {
+        setState(() {
+          _reverseSort = savedReverse == 'true';
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading reverse sort preference: $e');
+    }
+  }
+
+  void _shareProfile() async {
+    if (_username == null || _username!.isEmpty) return;
+
+    final profileUrl = 'https://myanimelist.net/animelist/${_username}';
+    final shareText = 'Check out my anime list on MyAnimeList: $profileUrl';
+
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: shareText,
+          subject: 'My Anime List Profile',
+        ),
+      );
+    } catch (e) {
+      debugPrint('Error sharing profile: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to share profile'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
@@ -128,6 +172,10 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
         break;
     }
 
+    // Apply reverse if needed
+    if (_reverseSort) {
+      return sortedList.reversed.toList();
+    }
     return sortedList;
   }
 
@@ -229,6 +277,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
   void initState() {
     super.initState();
     _loadDefaultSortPreference();
+    _loadReverseSortPreference();
     _tabScrollController = ScrollController();
     loadUsername();
 
@@ -369,35 +418,62 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
         backgroundColor: const Color.fromARGB(255, 0, 0, 0),
         child: ListView(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 40, 16, 20),
-              child: _isLoadingUsername
-                  ? const Row(
-                      children: [
-                        SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        ),
-                        SizedBox(width: 12),
-                        Text(
-                          "Loading...",
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                      ],
-                    )
-                  : Text(
-                      _username ?? "MyAnimeList User",
-                      style: TextStyle(
-                        fontSize: MediaQuery.sizeOf(context).width / 21,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
+            Container(
+              decoration: BoxDecoration(
+                color: darkBlue,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 40, 16, 20),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: _isLoadingUsername
+                          ? const Row(
+                              children: [
+                                SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                SizedBox(width: 12),
+                                Text(
+                                  "Loading...",
+                                  style: TextStyle(color: Colors.white70),
+                                ),
+                              ],
+                            )
+                          : Text(
+                              _username ?? "MyAnimeList User",
+                              style: TextStyle(
+                                fontSize: MediaQuery.sizeOf(context).width / 21,
+                                fontWeight: FontWeight.bold,
+                                fontStyle: FontStyle.italic,
+                                color: Colors.white,
+                              ),
+                            ),
                     ),
+                    IconButton(
+                      icon: Icon(
+                        Icons.share,
+                        color: Colors.white,
+                        size: MediaQuery.sizeOf(context).width / 16,
+                      ),
+                      onPressed: (_username != null && _username!.isNotEmpty)
+                          ? () => _shareProfile()
+                          : null,
+                      tooltip: 'Share profile',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
+                  ],
+                ),
+              ),
             ),
+            const SizedBox(height: 10),
 
             ListTile(
               leading: const Icon(Icons.search, color: Colors.white),
@@ -440,6 +516,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                   MaterialPageRoute(builder: (ctx) => const SettingsScreen()),
                 );
                 await _loadDefaultSortPreference();
+                await _loadReverseSortPreference();
                 if (mounted) {
                   setState(() {});
                 }
@@ -472,8 +549,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                 }
               },
             ),
-
-            // Centered image added here
           ],
         ),
       ),
@@ -496,6 +571,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                   print("🧹 Dub cache cleared on refresh");
                   await provider.getList(widget.loadStatus);
                   await _loadDefaultSortPreference();
+                  await _loadReverseSortPreference();
                 } catch (e) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -642,8 +718,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                                   );
                                   if (!context.mounted) return;
 
-                                  // Navigate immediately to details screen
-                                  // The details screen will handle loading its own data
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(

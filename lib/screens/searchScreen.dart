@@ -1065,14 +1065,14 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                           Icon(
                             Icons.movie_filter_outlined,
                             size: 80,
-                            color: Color.fromARGB(255, 0, 0, 0),
+                            color: Color.fromARGB(255, 65, 64, 64),
                           ),
                           SizedBox(height: 16),
                           Text(
                             "Search for anime by:\n• Title (e.g., 'Attack on Titan')\n• Rank 1-1000 (e.g., '5')\n• Genre (e.g., 'action', 'romance', 'sci-fi')",
                             style: TextStyle(
                               fontSize: 16,
-                              color: Color.fromARGB(255, 0, 0, 0),
+                              color: Color.fromARGB(255, 65, 64, 64),
                             ),
                             textAlign: TextAlign.center,
                           ),

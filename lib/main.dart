@@ -10,8 +10,13 @@ import 'package:mini_mal/screens/categoryScreens/watchingScreen.dart';
 import 'package:mini_mal/screens/start.dart';
 import 'package:provider/provider.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Load NSFW preference before running the app
+  final animelistProvider = Animelistprovider();
+  await animelistProvider.loadNSFWPreference();
+
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
@@ -19,7 +24,7 @@ void main() {
     runApp(
       MultiProvider(
         providers: [
-          ChangeNotifierProvider(create: (_) => Animelistprovider()),
+          ChangeNotifierProvider(create: (_) => animelistProvider),
           ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ],
         child: const MyApp(),
@@ -39,26 +44,24 @@ class MyApp extends StatelessWidget {
 
     // debugPrint('Screen Width: $screenWidth, Screen Height: $screenHeight');
 
-    return SafeArea(
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        initialRoute: '/start',
-        routes: {
-          '/start': (context) => StartScreen(
-            screenWidth: screenWidth,
-          ),
-          '/watching': (context) => const WatchingScreen(),
-          '/plantowatch': (context) => const PlanToWatchScreen(),
-          '/completed': (context) => const CompletedScreen(),
-          '/onhold': (context) => const OnHoldScreen(),
-          '/dropped': (context) => const DroppedScreen(),
-        },
-        theme: ThemeData(
-          pageTransitionsTheme: const PageTransitionsTheme(
-            builders: {
-              TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-            },
-          ),
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      initialRoute: '/start',
+      routes: {
+        '/start': (context) => StartScreen(
+          screenWidth: screenWidth,
+        ),
+        '/watching': (context) => const WatchingScreen(),
+        '/plantowatch': (context) => const PlanToWatchScreen(),
+        '/completed': (context) => const CompletedScreen(),
+        '/onhold': (context) => const OnHoldScreen(),
+        '/dropped': (context) => const DroppedScreen(),
+      },
+      theme: ThemeData(
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          },
         ),
       ),
     );
