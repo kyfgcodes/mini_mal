@@ -73,7 +73,7 @@ class Animelistprovider extends ChangeNotifier {
               'limit': '1000',
               'nsfw': _showNSFW ? 'true' : 'false',
               'fields':
-                  'list_status,score,num_episodes_watched,num_episodes,updated_at,title,alternative_titles,main_picture,mean,rank,media_type,status,start_date,end_date,studios,genres,num_list_users', // Added num_list_users
+                  'list_status,score,num_episodes_watched,num_episodes,updated_at,title,alternative_titles,main_picture,mean,rank,media_type,status,start_date,end_date,studios,genres,num_list_users,source', // Added num_list_users
               'sort': 'list_updated_at',
             });
 
@@ -146,6 +146,7 @@ class Animelistprovider extends ChangeNotifier {
               ? studiosList.map((studio) => studio['name'] as String).toList()
               : [];
           final mainStudio = studioNames.isNotEmpty ? studioNames.first : null;
+          final source = node['source'] as String?;
 
           fetchedItems.add(
             Anime(
@@ -167,6 +168,7 @@ class Animelistprovider extends ChangeNotifier {
               studio: mainStudio,
               genres: genresList,
               inList: true,
+              source: source,
               updatedAt: updatedAt,
               members: members!, // Add members to Anime object
             ),
@@ -608,6 +610,7 @@ class Animelistprovider extends ChangeNotifier {
         start_date: anime.start_date,
         end_date: anime.end_date,
         inList: true,
+        source: anime.source,
         genres: anime.genres,
         updatedAt:
             freshUpdatedAt ?? anime.updatedAt, // Use the fresh date from MAL
@@ -742,6 +745,7 @@ class Animelistprovider extends ChangeNotifier {
         studio: anime.studio,
         inList: true,
         genres: anime.genres,
+        source: anime.source,
         updatedAt: freshUpdatedAt, // Use the fresh date from MAL
         members: anime.members,
       );
@@ -1408,7 +1412,9 @@ class Animelistprovider extends ChangeNotifier {
       studios: anime.studios,
       studio: anime.studio,
       currentList: anime.currentList,
+      genres: anime.genres,
       inList: true,
+      source: anime.source,
       updatedAt:
           freshUpdatedAt ?? anime.updatedAt, // Use the fresh date from MAL
       members: anime.members,
@@ -1435,7 +1441,7 @@ class Animelistprovider extends ChangeNotifier {
         '/v2/anime/$animeId',
         {
           'fields':
-              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,list_status,related_anime{node{alternative_titles}},genres,num_list_users', // Added num_list_users
+              'id,title,main_picture,num_episodes,alternative_titles,mean,rank,media_type,status,start_date,end_date,studios,list_status,related_anime{node{alternative_titles}},genres,num_list_users,source', // Added num_list_users
           'nsfw': _showNSFW ? 'true' : 'false',
         },
       );
@@ -1631,6 +1637,7 @@ class Animelistprovider extends ChangeNotifier {
           ? studiosList.map((studio) => studio['name'] as String).toList()
           : [];
       final mainStudio = studioNames.isNotEmpty ? studioNames.first : null;
+      final source = data['source'] as String?;
 
       // Get genres
       final genresList = data['genres'] as List? ?? [];
@@ -1726,6 +1733,7 @@ class Animelistprovider extends ChangeNotifier {
         studio: mainStudio,
         genres: genresList,
         inList: status != null,
+        source: source,
         relatedAnime: relatedAnimeList,
         updatedAt: updatedAt,
         members: members!, // Add members to Anime object

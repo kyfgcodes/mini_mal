@@ -118,6 +118,46 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
+  String _formatSource(String? source) {
+    if (source == null || source.isEmpty) return "N/A";
+
+    switch (source.toLowerCase()) {
+      case 'original':
+        return 'Original';
+      case 'manga':
+        return 'Manga';
+      case 'light_novel':
+        return 'Light Novel';
+      case 'novel':
+        return 'Novel';
+      case 'visual_novel':
+        return 'Visual Novel';
+      case 'web_manga':
+        return 'Web Manga';
+      case 'web_novel':
+        return 'Web Novel';
+      case 'mixed_media':
+        return 'Mixed Media';
+      case 'game':
+        return 'Game';
+      case 'card_game':
+        return 'Card Game';
+      case 'book':
+        return 'Book';
+      case 'picture_book':
+        return 'Picture Book';
+      case 'radio':
+        return 'Radio';
+      case 'music':
+        return 'Music';
+      case 'other':
+        return 'Other';
+      default:
+        // Capitalize first letter
+        return source[0].toUpperCase() + source.substring(1);
+    }
+  }
+
   Future<void> _deleteAnime() async {
     final provider = Provider.of<Animelistprovider>(context, listen: false);
 
@@ -1542,6 +1582,34 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                     ),
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        'Source:',
+                        style: TextStyle(
+                          fontSize: MediaQuery.sizeOf(context).width / 24,
+                        ),
+                      ),
+                      SizedBox(width: MediaQuery.sizeOf(context).width / 28),
+
+                      Text(
+                        displayAnime.source != null &&
+                                displayAnime.source!.isNotEmpty
+                            ? _formatSource(displayAnime.source)
+                            : "N/A",
+                        style: TextStyle(
+                          fontSize: MediaQuery.sizeOf(context).width / 24,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
