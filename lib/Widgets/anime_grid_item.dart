@@ -14,8 +14,8 @@ class AnimeGridItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
-    const Color darkBlue = Color(0xFF0469FC);
-    const Color lightBlue = Color(0xFF00D6FF);
+    // const Color darkBlue = Color(0xFF0469FC);
+    // const Color lightBlue = Color(0xFF00D6FF);
 
     return Center(
       child: SizedBox(
@@ -45,16 +45,15 @@ class AnimeGridItem extends StatelessWidget {
                         SizedBox(
                           width: screenWidth / 2.8,
                           height: double.infinity,
-                          child:
-                              anime.mainPicture != null &&
-                                  anime.mainPicture!['large'] != null
+                          child: anime.mainPicture['large'] != null
                               ? Image.network(
-                                  anime.mainPicture!['large'] as String,
+                                  anime.mainPicture['large'] as String,
                                   fit: BoxFit.cover,
                                   loadingBuilder:
                                       (context, child, loadingProgress) {
-                                        if (loadingProgress == null)
+                                        if (loadingProgress == null) {
                                           return child;
+                                        }
                                         return const Center(
                                           child: SizedBox(
                                             width: 24,
@@ -123,7 +122,7 @@ class AnimeGridItem extends StatelessWidget {
                           children: [
                             // Title – pinned to top with null safety
                             Text(
-                              anime.englishTitle ?? 'Unknown Title',
+                              anime.englishTitle,
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: screenWidth / 21,

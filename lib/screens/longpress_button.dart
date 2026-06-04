@@ -1,8 +1,12 @@
+// ignore_for_file: library_private_types_in_public_api
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 class NewCode extends StatefulWidget {
+  const NewCode({super.key});
+
   @override
   _NewCodeState createState() => _NewCodeState();
 }
@@ -28,20 +32,16 @@ class _NewCodeState extends State<NewCode> {
             ),
           ),
           onTapDown: (TapDownDetails details) {
-            print('down');
             timer = Timer.periodic(Duration(milliseconds: 250), (t) {
               setState(() {
                 value++;
               });
-              print('value $value');
             });
           },
           onTapUp: (TapUpDetails details) {
-            print('up');
             timer.cancel();
           },
           onTapCancel: () {
-            print('cancel');
             timer.cancel();
           },
         ),

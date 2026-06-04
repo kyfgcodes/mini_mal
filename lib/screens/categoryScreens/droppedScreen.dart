@@ -1,3 +1,5 @@
+// ignore_for_file: file_names
+
 import 'package:flutter/material.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/screens/categoryScreens/category_page.dart';

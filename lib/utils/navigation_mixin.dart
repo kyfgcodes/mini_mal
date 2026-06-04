@@ -17,7 +17,7 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
     }
   }
 
-  Future<T?> pushOnce<T>(BuildContext context, Widget page) async {
+  Future<T?> pushOnce<B>(BuildContext context, Widget page) async {
     if (_isNavigating) return null;
 
     _isNavigating = true;

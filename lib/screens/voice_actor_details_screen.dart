@@ -1,7 +1,8 @@
 // lib/screens/voice_actor_anime_screen.dart
 
+// ignore_for_file: use_build_context_synchronously
+
 import 'package:flutter/material.dart';
-import 'package:mini_mal/models/anime.dart';
 import 'package:mini_mal/models/voice_actor.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/screens/anime_details_screen.dart';
@@ -217,7 +218,7 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
                             width: MediaQuery.sizeOf(context).width / 2,
                             height: MediaQuery.sizeOf(context).height / 3,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
+                            errorBuilder: (_, _, _) => Container(
                               width: MediaQuery.sizeOf(context).width / 2,
                               height: MediaQuery.sizeOf(context).height / 3,
                               color: Colors.grey[800],
@@ -241,15 +242,8 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
+
                 // Name
-                Text(
-                  _voiceActorInfo?.name ?? widget.voiceActorName,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
                 const SizedBox(height: 12),
                 // About section
                 if (_voiceActorInfo?.about != null &&
@@ -360,7 +354,7 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
                                 ? Image.network(
                                     anime.imageUrl!,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Container(
+                                    errorBuilder: (_, _, _) => Container(
                                       color: Colors.grey[800],
                                       child: const Icon(
                                         Icons.movie,
@@ -392,20 +386,20 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
                               ),
                             ),
                           ),
-                          if (anime.role != null && anime.role!.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Text(
-                                anime.role,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color.fromARGB(207, 0, 0, 0),
-                                ),
+
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              anime.role,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color.fromARGB(207, 0, 0, 0),
                               ),
                             ),
+                          ),
                         ],
                       ),
                     ),

@@ -3,12 +3,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mini_mal/models/voice_actor.dart';
 
 class VoiceActorService {
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
-
   // Search for a voice actor by name using Jikan
   Future<VoiceActorBasicInfo?> searchVoiceActor(String name) async {
     try {

@@ -1,11 +1,13 @@
 // lib/screens/anime_details_screen.dart
+// ignore_for_file: use_build_context_synchronously
+
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
-import 'package:mini_mal/models/character.dart';
+
 import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/screens/characters_screen.dart';
 import 'package:mini_mal/screens/searchScreen.dart';
@@ -13,7 +15,7 @@ import 'package:mini_mal/screens/studio_screen.dart';
 import 'package:mini_mal/services/jikan_service.dart';
 import 'package:mini_mal/services/sub_dub_service.dart';
 import 'package:provider/provider.dart';
-import 'package:mini_mal/utils/navigation_mixin.dart';
+
 import 'package:intl/intl.dart';
 
 class AnimeDetailsScreen extends StatefulWidget {
@@ -40,8 +42,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   late Timer timer;
 
   static const Color darkBlue = Color(0xFF0469FC);
-  static const Color lightBlue = Color(0xFF00D6FF);
-  static const Color modernGrey = Color(0xFF1E1E1E);
+  // static const Color lightBlue = Color(0xFF00D6FF);
+  // static const Color modernGrey = Color(0xFF1E1E1E);
 
   final JikanService _jikanService = JikanService();
 
@@ -641,8 +643,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     int episodesToUse = episode;
     if (selected == AnimeListStatus.completed) {
       final totalEpisodes = widget.anime.numTotalEpisodes;
-      if (totalEpisodes != null && totalEpisodes > 0)
+      if (totalEpisodes != null && totalEpisodes > 0) {
         episodesToUse = totalEpisodes;
+      }
     }
 
     // REMOVED: The confirmation dialog that asked "Are you sure you want to move X to Y?"
@@ -718,20 +721,64 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       });
     }
 
+    // Show loading dialog with transparent background
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.transparent, // Makes the background not darken
+      builder: (_) => const Center(
+        child: Material(
+          color: Colors.transparent,
+          child: Card(
+            color: Color(0xFF1E1E1E),
+            elevation: 8,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(16)),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: Colors.blueAccent,
+                    ),
+                  ),
+                  SizedBox(width: 16),
+                  Text(
+                    'Updating...',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     final success = await provider.incrementEpisodeForAnime(
       widget.anime.id,
       status,
       finalEpisode,
       context,
     );
+
+    // Dismiss loading dialog
+    if (mounted && Navigator.canPop(context)) {
+      Navigator.pop(context);
+    }
+
     if (success && mounted) {
       setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("${widget.anime.englishTitle} episode updated!"),
-          backgroundColor: Colors.green.shade700,
-        ),
-      );
+      // No success snackbar - just update the UI silently
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -758,7 +805,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         MaterialPageRoute(
           builder: (context) => CharactersScreen(
             characters: characters,
-            animeTitle: widget.anime.englishTitle ?? widget.anime.romajiTitle!,
+            animeTitle: widget.anime.englishTitle,
           ),
         ),
       );
@@ -777,8 +824,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   ) {
     final Map<String, List<RelatedAnime>> grouped = {};
     for (final item in related) {
-      if (!grouped.containsKey(item.relationType))
+      if (!grouped.containsKey(item.relationType)) {
         grouped[item.relationType] = [];
+      }
       grouped[item.relationType]!.add(item);
     }
     return grouped;
@@ -853,7 +901,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
               return InteractiveViewer(
                 minScale: 0.5,
                 maxScale: 4.0,
-                child: Container(
+                child: SizedBox(
                   width: constraints.maxWidth,
                   height: constraints.maxHeight,
                   child: Image.network(
@@ -1033,7 +1081,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               child: GestureDetector(
                                 onTap: () {
                                   final imageUrl =
-                                      displayAnime.mainPicture?['large']
+                                      displayAnime.mainPicture['large']
                                           as String?;
                                   if (imageUrl != null && imageUrl.isNotEmpty) {
                                     _showFullScreenImage(imageUrl);
@@ -1042,13 +1090,13 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(10),
                                   child: Image.network(
-                                    displayAnime.mainPicture?['large']
+                                    displayAnime.mainPicture['large']
                                             as String? ??
                                         '',
                                     fit: BoxFit.cover,
                                     width: double.infinity,
                                     height: double.infinity,
-                                    errorBuilder: (_, __, ___) =>
+                                    errorBuilder: (_, _, _) =>
                                         const Icon(Icons.image_not_supported),
                                   ),
                                 ),
@@ -1111,8 +1159,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                         message = "Score set to $newScore ★";
                                         backgroundColor = Colors.green;
                                       } else {
-                                        message =
-                                            "Score updated from $oldScore to $newScore ★";
+                                        message = "Score updated!";
                                         backgroundColor = Colors.green;
                                       }
 
@@ -1303,15 +1350,14 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                                   ),
                                                   (t) => setState(() {
                                                     if (currentWatchedEpisode >
-                                                        0)
+                                                        0) {
                                                       currentWatchedEpisode--;
+                                                    }
                                                   }),
                                                 ),
                                             onTapUp: (_) {
                                               int newValue =
                                                   currentWatchedEpisode - 1;
-                                              final totalEpisodes =
-                                                  displayAnime.numTotalEpisodes;
 
                                               if (newValue < 0) {
                                                 newValue = 0;
@@ -1617,7 +1663,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                   child: Text(
                     widget.episodeLength != null
-                        ? "${widget.episodeLength!}"
+                        ? widget.episodeLength!
                         : "? min. per ep.",
                     style: TextStyle(
                       fontSize: MediaQuery.sizeOf(context).width / 24,

@@ -1,3 +1,5 @@
+// ignore_for_file: use_build_context_synchronously, camel_case_types
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,10 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:mini_mal/Widgets/code_challenge.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/screens/categoryScreens/category_page.dart';
-import 'package:mini_mal/screens/categoryScreens/planToWatchScreen.dart';
 
-import 'package:mini_mal/screens/home_screen.dart';
-import 'package:mini_mal/screens/categoryScreens/watchingScreen.dart';
 import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -44,13 +43,12 @@ class _logInScreenState extends State<logInScreen> {
 
         if (username != null) {
           provider.setUsername(username);
-          print("✅ Username fetched: $username");
         }
       } else {
-        print("Failed to fetch username: ${response.statusCode}");
+        return;
       }
     } catch (e) {
-      print("Error fetching username: $e");
+      return;
     }
   }
 
@@ -93,8 +91,6 @@ class _logInScreenState extends State<logInScreen> {
                   _isLoading = true;
                   _loadingMessage = "Authenticating...";
                 });
-
-                const storage = FlutterSecureStorage();
 
                 Future<void> exchangeCodeForToken(String authCode) async {
                   const String url = "https://myanimelist.net/v1/oauth2/token";
@@ -143,8 +139,6 @@ class _logInScreenState extends State<logInScreen> {
                         value: now.toString(),
                       );
 
-                      print("Token exchange successful!");
-
                       // Fetch username here
 
                       final provider = context.read<Animelistprovider>();
@@ -188,8 +182,6 @@ class _logInScreenState extends State<logInScreen> {
                           _isLoading = false;
                         });
                       }
-                      print("Error: ${response.statusCode} - ${response.body}");
-                      print(response.body);
 
                       // Show error dialog
                       if (mounted) {
@@ -208,7 +200,6 @@ class _logInScreenState extends State<logInScreen> {
                         _isLoading = false;
                       });
                     }
-                    print("Exception during token exchange: ${e}");
 
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(

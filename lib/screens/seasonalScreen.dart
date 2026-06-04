@@ -1,3 +1,5 @@
+// ignore_for_file: use_build_context_synchronously, file_names
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -38,7 +40,6 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
 
   // Sort options
   String _sortBy = 'popularity';
-  final List<String> _sortOptions = ['popularity', 'score', 'title'];
 
   // Available years from 1962 to current year + 1 (reversed so newest shows first)
   List<int> get _availableYears {
@@ -232,58 +233,44 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                 'Sort Seasonal Anime By',
                 style: TextStyle(color: Colors.white),
               ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RadioListTile<String>(
-                    value: 'popularity',
-                    groupValue: tempSort,
-                    title: const Text(
-                      'Popularity (Members)',
-                      style: TextStyle(color: Colors.white),
+              content: RadioGroup<String>(
+                groupValue: tempSort,
+                onChanged: (String? value) {
+                  if (value != null) {
+                    setDialogState(() {
+                      tempSort = value;
+                    });
+                  }
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    RadioListTile<String>(
+                      value: 'popularity',
+                      title: const Text(
+                        'Popularity (Members)',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      activeColor: Colors.blueAccent,
                     ),
-                    activeColor: Colors.blueAccent,
-                    onChanged: (String? value) {
-                      if (value != null) {
-                        setDialogState(() {
-                          tempSort = value;
-                        });
-                      }
-                    },
-                  ),
-                  RadioListTile<String>(
-                    value: 'score',
-                    groupValue: tempSort,
-                    title: const Text(
-                      'Score',
-                      style: TextStyle(color: Colors.white),
+                    RadioListTile<String>(
+                      value: 'score',
+                      title: const Text(
+                        'Score',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      activeColor: darkBlue,
                     ),
-                    activeColor: darkBlue,
-                    onChanged: (String? value) {
-                      if (value != null) {
-                        setDialogState(() {
-                          tempSort = value;
-                        });
-                      }
-                    },
-                  ),
-                  RadioListTile<String>(
-                    value: 'title',
-                    groupValue: tempSort,
-                    title: const Text(
-                      'Title',
-                      style: TextStyle(color: Colors.white),
+                    RadioListTile<String>(
+                      value: 'title',
+                      title: const Text(
+                        'Title',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      activeColor: darkBlue,
                     ),
-                    activeColor: darkBlue,
-                    onChanged: (String? value) {
-                      if (value != null) {
-                        setDialogState(() {
-                          tempSort = value;
-                        });
-                      }
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
               actions: [
                 TextButton(
@@ -1115,18 +1102,17 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
                                         children: [
                                           Expanded(
                                             child:
-                                                anime.mainPicture != null &&
-                                                    anime.mainPicture!['large'] !=
-                                                        null
+                                                anime.mainPicture['large'] !=
+                                                    null
                                                 ? Image.network(
-                                                    anime.mainPicture!['large']
+                                                    anime.mainPicture['large']
                                                         as String,
                                                     fit: BoxFit.cover,
                                                     errorBuilder:
                                                         (
                                                           _,
-                                                          __,
-                                                          ___,
+                                                          _,
+                                                          _,
                                                         ) => Container(
                                                           color:
                                                               Colors.grey[800],

@@ -1,3 +1,5 @@
+// ignore_for_file: use_build_context_synchronously, file_names
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
@@ -210,25 +212,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (final option in _sortOptions)
-                      RadioListTile<String>(
-                        value: option,
-                        groupValue: tempOption,
-                        title: Text(
-                          option,
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                        activeColor: Colors.blueAccent,
-                        dense: true,
-                        onChanged: (String? value) {
-                          if (value != null) {
-                            debugPrint('🔄 Radio selected: $value');
-                            setDialogState(() {
-                              tempOption = value;
-                            });
-                          }
-                        },
+                    RadioGroup<String>(
+                      groupValue: tempOption,
+                      onChanged: (String? value) {
+                        if (value != null) {
+                          debugPrint('🔄 Radio selected: $value');
+                          setDialogState(() {
+                            tempOption = value;
+                          });
+                        }
+                      },
+                      child: Column(
+                        children: [
+                          for (final option in _sortOptions)
+                            RadioListTile<String>(
+                              value: option,
+                              title: Text(
+                                option,
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                              activeColor: Colors.blueAccent,
+                              dense: true,
+                              // Remove groupValue and onChanged from RadioListTile
+                              // They are now handled by RadioGroup
+                            ),
+                        ],
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -397,7 +407,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onChanged: (bool value) {
                 _saveReverseSortPreference(value);
               },
-              activeColor: Colors.blueAccent,
+              activeThumbColor: Colors.blueAccent,
             ),
           ),
           const Padding(

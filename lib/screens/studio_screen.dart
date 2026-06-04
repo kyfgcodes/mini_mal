@@ -25,19 +25,17 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
   bool _isLoading = true;
   String? _errorMessage;
   String? _debugInfo;
-  int _currentPage = 1;
   bool _hasMore = true;
   bool _isLoadingMore = false;
   final ScrollController _scrollController = ScrollController();
   int? _producerId;
-  int _totalResults = 0;
   bool _isLoadingComplete = false;
 
   bool _isDisposed = false;
   Animelistprovider? _provider;
 
   static const Color darkBlue = Color(0xFF0469FC);
-  static const Color lightBlue = Color(0xFF00D6FF);
+  // static const Color lightBlue = Color(0xFF00D6FF);
 
   // Dynamic categories based on available media types
   List<String> _categories = ['All'];
@@ -408,16 +406,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     });
   }
 
-  Future<List<RelatedAnime>> _fetchRelatedAnime(int animeId) async {
-    try {
-      final provider = Provider.of<Animelistprovider>(context, listen: false);
-      return await provider.fetchRelatedAnimeMAL(animeId);
-    } catch (e) {
-      debugPrint('Error fetching related anime for $animeId: $e');
-      return [];
-    }
-  }
-
   Future<void> _fetchStudioId() async {
     if (!mounted) return;
 
@@ -595,15 +583,13 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
       'nsfw',
     ];
 
-    if (anime.genres != null && anime.genres!.isNotEmpty) {
-      for (final genre in anime.genres!) {
-        final genreName = genre['name']?.toString().toLowerCase() ?? '';
-        if (nsfwGenres.any((g) => genreName.contains(g.toLowerCase()))) {
-          debugPrint(
-            '🔞 Filtering NSFW anime: ${anime.englishTitle} (Genre: $genreName)',
-          );
-          return true;
-        }
+    for (final genre in anime.genres) {
+      final genreName = genre['name']?.toString().toLowerCase() ?? '';
+      if (nsfwGenres.any((g) => genreName.contains(g.toLowerCase()))) {
+        debugPrint(
+          '🔞 Filtering NSFW anime: ${anime.englishTitle} (Genre: $genreName)',
+        );
+        return true;
       }
     }
 
@@ -630,9 +616,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     safeSetState(() {
       _isLoading = true;
       _errorMessage = null;
-      _currentPage = 1;
       _animeList = [];
-      _totalResults = 0;
       _isLoadingComplete = false;
     });
 
@@ -655,7 +639,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
 
       while (hasMore && page <= maxJikanPages && mounted) {
         final url = Uri.parse(
-          'https://api.jikan.moe/v4/anime?producer=${_producerId}&page=$page&limit=25&order_by=start_date&sort=desc',
+          'https://api.jikan.moe/v4/anime?producer=$_producerId&page=$page&limit=25&order_by=start_date&sort=desc',
         );
 
         debugPrint('Fetching page $page from Jikan: $url');
@@ -757,10 +741,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
             if (pagination != null &&
                 pagination['items'] != null &&
                 pagination['items']['total'] != null) {
-              _totalResults = pagination['items']['total'] as int;
-            } else {
-              _totalResults = allAnime.length;
-            }
+            } else {}
 
             final beforeDedup = allAnime.length;
             allAnime = _deduplicateAnimeList(allAnime);
@@ -786,16 +767,16 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    'Loaded ${allAnime.length} anime from Jikan${!showNSFW && nsfwFilteredCount > 0 ? " (${nsfwFilteredCount} NSFW filtered)" : ""}, loading more...',
+                    'Loading anime...',
                   ),
                   duration: const Duration(seconds: 1),
+                  backgroundColor: Colors.blue,
                 ),
               );
             }
           } else if (mounted) {
             safeSetState(() {
               _animeList = List.from(allAnime);
-              _totalResults = allAnime.length;
               _debugInfo =
                   'Jikan page $page: ${allAnime.length} total (Filtered: $nsfwFilteredCount NSFW), hasMore: $hasMore';
             });
@@ -858,7 +839,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         if (mounted) {
           safeSetState(() {
             _animeList = List.from(allAnime);
-            _totalResults = allAnime.length;
             _debugInfo =
                 'Total: ${allAnime.length} anime (Jikan: ${allAnime.length - newCount}, AniList: $newCount)${!showNSFW ? " (NSFW filtered)" : ""}';
           });
@@ -876,13 +856,11 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
         });
 
         String message = '✓ Loaded ${_animeList.length} total anime';
-        if (!showNSFW && nsfwFilteredCount > 0) {
-          message += ' (${nsfwFilteredCount} NSFW filtered)';
-        }
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(message),
-            duration: const Duration(seconds: 2),
+            duration: const Duration(seconds: 1),
             backgroundColor: Colors.green,
           ),
         );
@@ -900,44 +878,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           _isLoadingMore = false;
         });
       }
-    }
-  }
-
-  Future<void> _checkAniListTotal() async {
-    try {
-      final query = '''
-    query(\$studioName: String) {
-      Studio(search: \$studioName) {
-        name
-        media {
-          pageInfo {
-            total
-          }
-        }
-      }
-    }
-    ''';
-
-      final variables = {'studioName': widget.studioName};
-
-      final response = await http.post(
-        Uri.parse('https://graphql.anilist.co'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({'query': query, 'variables': variables}),
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final studio = data['data']['Studio'];
-        if (studio != null) {
-          final total = studio['media']['pageInfo']['total'];
-          debugPrint('📊 AniList TOTAL for ${widget.studioName}: $total anime');
-        } else {
-          debugPrint('📊 Studio "${widget.studioName}" not found on AniList');
-        }
-      }
-    } catch (e) {
-      debugPrint('Error checking AniList total: $e');
     }
   }
 
@@ -1018,7 +958,7 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
         };
 
         debugPrint(
-          'Fetching AniList page $currentPage with ${perPage} items per page',
+          'Fetching AniList page $currentPage with $perPage items per page',
         );
 
         final response = await http.post(
@@ -1185,18 +1125,6 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
       debugPrint(
         'Fetched ${anilistAnime.length} total anime from AniList (Filtered: $nsfwFilteredCount NSFW)',
       );
-
-      if (mounted && anilistAnime.isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '✓ Loaded ${anilistAnime.length} additional anime from AniList${!showNSFW && nsfwFilteredCount > 0 ? " (${nsfwFilteredCount} NSFW filtered)" : ""}',
-            ),
-            duration: const Duration(seconds: 2),
-            backgroundColor: Colors.blue,
-          ),
-        );
-      }
     } catch (e) {
       debugPrint('Error fetching from AniList: $e');
     }
@@ -1228,7 +1156,6 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
   Future<void> _loadMore() async {
     if (!_hasMore || _isLoadingMore) return;
 
-    _currentPage++;
     await _fetchStudioAnime(isLoadMore: true);
   }
 
@@ -1308,7 +1235,7 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
 
       if (!mounted) return;
 
-      if (fetchFailed || completeAnime == null) {
+      if (fetchFailed) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -1327,7 +1254,7 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
         completeAnime = lightweightAnime;
       }
 
-      final animeToUse = completeAnime ?? lightweightAnime;
+      final animeToUse = completeAnime;
 
       final hasGenres = animeToUse.genres.isNotEmpty;
       final fallbackGenres = (!hasGenres && lightweightAnime.genres.isNotEmpty)
@@ -1489,7 +1416,7 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
               child: Text(
                 _selectedCategory == 'All'
                     ? "No anime found"
-                    : "No ${_selectedCategory} anime found",
+                    : "No $_selectedCategory anime found",
                 style: const TextStyle(color: Colors.white),
               ),
             )
@@ -1528,14 +1455,13 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
                       children: [
                         Expanded(
                           child:
-                              anime.mainPicture != null &&
-                                  anime.mainPicture!['large'] != null &&
-                                  (anime.mainPicture!['large'] as String)
+                              anime.mainPicture['large'] != null &&
+                                  (anime.mainPicture['large'] as String)
                                       .isNotEmpty
                               ? Image.network(
-                                  anime.mainPicture!['large'] as String,
+                                  anime.mainPicture['large'] as String,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Container(
+                                  errorBuilder: (_, _, _) => Container(
                                     color: Colors.grey[800],
                                     child: const Icon(
                                       Icons.movie,

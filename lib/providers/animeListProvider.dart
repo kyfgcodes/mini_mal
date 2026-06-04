@@ -1,4 +1,4 @@
-// ignore_for_file: constant_identifier_names
+// ignore_for_file: use_build_context_synchronously, file_names, constant_identifier_names
 
 import 'dart:convert';
 
@@ -6,8 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:mini_mal/providers/settings_provider.dart';
 
 enum AnimeListStatus {
   watching,
@@ -548,12 +546,13 @@ class Animelistprovider extends ChangeNotifier {
       }
 
       String? newStatus;
-      if (shouldMoveToCompleted)
+      if (shouldMoveToCompleted) {
         newStatus = 'completed';
-      else if (shouldMoveToWatching)
+      } else if (shouldMoveToWatching) {
         newStatus = 'watching';
-      else if (shouldMoveToPlanToWatch)
+      } else if (shouldMoveToPlanToWatch) {
         newStatus = 'plan_to_watch';
+      }
 
       if (newStatus != null) {
         var moveBody = 'num_watched_episodes=$newWatched&status=$newStatus';
@@ -1177,72 +1176,6 @@ class Animelistprovider extends ChangeNotifier {
         false;
   }
 
-  // Add this new method to your Animelistprovider class
-  // Add this helper method to get the button position and show the score menu
-  Future<int?> _showScoreMenuWithButtonPosition(
-    BuildContext context,
-    int currentScore,
-  ) async {
-    // Get the button position (you need to pass the button's RenderBox)
-    // This method expects to be called with a button context
-    final RenderBox button = context.findRenderObject() as RenderBox;
-    final Offset offset = button.localToGlobal(Offset.zero);
-    final Size size = button.size;
-
-    int tempScore = currentScore;
-
-    return showMenu<int>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        offset.dx,
-        offset.dy + 230,
-        offset.dx + size.width,
-        offset.dy + size.height + 200,
-      ),
-      items: [
-        const PopupMenuItem(
-          value: 0,
-          child: Text(
-            'No Score',
-            style: TextStyle(color: Colors.white),
-          ),
-        ),
-        ...List.generate(10, (i) {
-          final scoreValue = 10 - i;
-          final Map<int, String> scoreLabels = {
-            10: 'Masterpiece',
-            9: 'Fantastic',
-            8: 'Very Good',
-            7: 'Good',
-            6: 'Okay',
-            5: 'Meh',
-            4: 'Bad',
-            3: 'Very Bad',
-            2: 'Terrible',
-            1: 'Dreadful',
-          };
-          return PopupMenuItem(
-            value: scoreValue,
-            child: Row(
-              children: [
-                Text(
-                  '$scoreValue / ${scoreLabels[scoreValue]}',
-                  style: const TextStyle(color: Colors.white),
-                ),
-                const Spacer(),
-              ],
-            ),
-          );
-        }),
-      ],
-      elevation: 8,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      color: const Color(0xFF1E1E1E),
-    );
-  }
-
   // Updated updateAnimeScore method
   Future<bool> updateAnimeScore(
     int animeId,
@@ -1712,8 +1645,8 @@ class Animelistprovider extends ChangeNotifier {
       debugPrint('  - Main Studio: $mainStudio');
       debugPrint('  - Genres: $genresList');
       // ============================================================
-      debugPrint('📊 Studios for ${finalEnglishTitle}: ${studioNames}');
-      debugPrint('📊 Main studio: ${mainStudio}');
+      debugPrint('📊 Studios for $finalEnglishTitle: $studioNames');
+      debugPrint('📊 Main studio: $mainStudio');
       final anime = Anime(
         id: data['id'] as int,
         romajiTitle: finalRomajiTitle,

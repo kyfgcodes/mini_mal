@@ -129,7 +129,6 @@ class JikanService {
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     final animeListData = data['data'] as List<dynamic>? ?? [];
-    final pagination = data['pagination'] as Map<String, dynamic>? ?? {};
 
     final animeList = <VoiceActorAnime>[];
 

@@ -40,7 +40,6 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     // Now you can get screen size here if needed
     final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
 
     // debugPrint('Screen Width: $screenWidth, Screen Height: $screenHeight');
 

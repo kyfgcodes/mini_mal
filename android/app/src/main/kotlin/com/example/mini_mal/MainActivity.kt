@@ -1,4 +1,4 @@
-package com.example.mini_mal
+package app.kycodes.minimal
 
 import io.flutter.embedding.android.FlutterActivity
 

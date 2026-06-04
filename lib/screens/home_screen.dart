@@ -1,12 +1,5 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:http/http.dart' as http;
-import 'package:mini_mal/models/anime.dart';
-import 'package:mini_mal/providers/animeListProvider.dart';
-import 'package:mini_mal/screens/categoryScreens/watchingScreen.dart';
-import 'package:provider/provider.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});

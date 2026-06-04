@@ -1,4 +1,6 @@
 // lib/screens/characters_screen.dart
+// ignore_for_file: unnecessary_brace_in_string_interps
+
 import 'package:flutter/material.dart';
 import 'package:mini_mal/screens/character_details_screen.dart';
 import '../models/character.dart';
@@ -219,7 +221,7 @@ class _CharactersScreenState extends State<CharactersScreen> {
                                             ? Image.network(
                                                 char.imageUrl!,
                                                 fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) =>
+                                                errorBuilder: (_, _, _) =>
                                                     Container(
                                                       color: Colors.grey[800],
                                                       child: const Icon(

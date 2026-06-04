@@ -131,7 +131,7 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                                     width: double.infinity,
                                     height:
                                         MediaQuery.sizeOf(context).height / 3,
-                                    errorBuilder: (_, __, ___) => Container(
+                                    errorBuilder: (_, _, _) => Container(
                                       height:
                                           MediaQuery.sizeOf(context).height / 3,
                                       color: Colors.grey[800],
@@ -168,7 +168,7 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                           CircularProgressIndicator(
                             color: Colors.white,
                           ),
-                          const SizedBox(height: 16),
+                          SizedBox(height: 16),
                           Text(
                             "Loading character details...",
                             style: TextStyle(

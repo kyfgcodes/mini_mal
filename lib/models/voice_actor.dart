@@ -1,7 +1,5 @@
 // lib/models/voice_actor.dart
 
-import 'package:flutter/foundation.dart';
-
 class VoiceActorBasicInfo {
   final int id;
   final String name;

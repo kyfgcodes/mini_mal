@@ -1,4 +1,6 @@
 // lib/screens/categoryScreens/category_page.dart
+// ignore_for_file: use_build_context_synchronously
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -81,7 +83,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
   void _shareProfile() async {
     if (_username == null || _username!.isEmpty) return;
 
-    final profileUrl = 'https://myanimelist.net/animelist/${_username}';
+    final profileUrl = 'https://myanimelist.net/animelist/$_username';
     final shareText = 'Check out my anime list on MyAnimeList: $profileUrl';
 
     try {
@@ -207,7 +209,6 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
       final accessToken = await storage.read(key: 'access_token');
 
       if (accessToken == null) {
-        print("No access token found");
         return null;
       }
 
@@ -219,14 +220,12 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final username = data['name'] as String?;
-        print("✅ Username fetched: $username");
+
         return username;
       } else {
-        print("Failed to fetch username: ${response.statusCode}");
         return null;
       }
     } catch (e) {
-      print("Error fetching username: $e");
       return null;
     }
   }
@@ -568,7 +567,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
               onRefresh: () async {
                 try {
                   SubDubService.clearCache();
-                  print("🧹 Dub cache cleared on refresh");
+                  
                   await provider.getList(widget.loadStatus);
                   await _loadDefaultSortPreference();
                   await _loadReverseSortPreference();

@@ -2,14 +2,12 @@
 import 'package:flutter/material.dart';
 import 'package:mini_mal/screens/voice_actor_details_screen.dart';
 import '../models/character.dart';
-import '../services/jikan_service.dart';
 
 class VoiceActorsScreen extends StatelessWidget {
   final List<VoiceActor> voiceActors;
   final String characterName;
-  final JikanService _jikanService = JikanService();
 
-  VoiceActorsScreen({
+  const VoiceActorsScreen({
     super.key,
     required this.voiceActors,
     required this.characterName,
@@ -104,7 +102,7 @@ class VoiceActorsScreen extends StatelessWidget {
                                   ? Image.network(
                                       va.imageUrl!,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => Container(
+                                      errorBuilder: (_, _, _) => Container(
                                         color: Colors.grey[800],
                                         child: const Icon(
                                           Icons.person,

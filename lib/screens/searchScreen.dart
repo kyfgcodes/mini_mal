@@ -1,3 +1,5 @@
+// ignore_for_file: file_names, camel_case_types
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -32,7 +34,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
   bool _isDisposed = false;
 
   static const Color darkBlue = Color(0xFF0469FC);
-  static const Color lightBlue = Color(0xFF00D6FF);
+  // static const Color lightBlue = Color(0xFF00D6FF);
 
   Color _getListColor(String? status) {
     switch (status) {
@@ -144,7 +146,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
         _isLoading = false;
       });
     }
-    print('Genre search → ${results.length} results for genre "$genre"');
   }
 
   /// Search by genre - detects if the query matches a genre name
@@ -421,7 +422,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
       const int limit = 500;
       bool hasMore = true;
       int pageCount = 0;
-      const int maxPages = 2;
+      const int maxPages = 10;
 
       while (hasMore && pageCount < maxPages) {
         pageCount++;
@@ -960,9 +961,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                             _isLoading = false;
                           });
                         }
-                        print(
-                          'Rank search → ${results.length} results for rank $rankNumber',
-                        );
                       }
                       // Check if it's a genre
                       else if (_isGenreQuery(query)) {
@@ -983,9 +981,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                             _isLoading = false;
                           });
                         }
-                        print(
-                          'Genre search → ${results.length} results for genre "$query"',
-                        );
                       } else {
                         // Text search (minimum 3 characters)
                         if (query.length < 3) {
@@ -1017,7 +1012,6 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                             _isLoading = false;
                           });
                         }
-                        print('Text search → ${results.length} results');
                       }
                     },
                   ),
@@ -1211,7 +1205,7 @@ class _SearchScreenState extends State<searchScreen> with NavigationMixin {
                                       Padding(
                                         padding: const EdgeInsets.all(8.0),
                                         child: Text(
-                                          anime.englishTitle!,
+                                          anime.englishTitle,
                                           textAlign: TextAlign.center,
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,

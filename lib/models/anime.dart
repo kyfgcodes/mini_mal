@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+// ignore_for_file: non_constant_identifier_names
 
 class Anime {
   Anime({
@@ -27,17 +27,6 @@ class Anime {
     this.source,
     this.updatedAt,
     this.members,
-
-    // required this.altTitles,
-
-    // required this.rank,
-    // required this.popularity,
-    // required this.nsfw,
-    // required this.status,
-    // required this.genres,
-    // required this.userListStatus,
-    // required this.numEpisodes,
-    // required this.rating,
   });
 
   final int id;
@@ -65,16 +54,6 @@ class Anime {
   final String? source; //Mang, light novel etc.
   final DateTime? updatedAt;
   final int? members;
-  // final List<String> altTitles;
-
-  // final String rank;
-  // final String popularity;
-  // final bool nsfw;
-  // final String status;
-  // final List<String> genres;
-  // final String userListStatus;
-  // final String numEpisodes;
-  // final String rating;
 
   // Helper method to get genre names as strings
   List<String> get genreNames {
@@ -132,7 +111,7 @@ class RelatedAnime {
   factory RelatedAnime.fromJson(Map<String, dynamic> json) {
     return RelatedAnime(
       id: json['mal_id'] as int,
-      romajiTitle: json['title'] as String ?? 'Unknown',
+      romajiTitle: json['title'] as String,
       imageUrl: json['images']?['jpg']?['image_url'] as String?,
       relationType: json['relation_type'] as String? ?? 'Related',
     );

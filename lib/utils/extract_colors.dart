@@ -17,7 +17,7 @@ Future<void> extractColorsFromImage() async {
   canvas.drawImage(image, Offset.zero, Paint());
 
   // Get the image bytes
-  final imageBytes = await image.toByteData();
+  await image.toByteData();
 
   // Sample pixels at various positions to find colors
   // You can sample at different coordinates to find specific colors

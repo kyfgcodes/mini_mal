@@ -1,4 +1,5 @@
-import 'dart:math';
+// ignore_for_file: use_build_context_synchronously
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:mini_mal/providers/animeListProvider.dart';
@@ -116,8 +117,8 @@ class _StartScreenState extends State<StartScreen> {
                       child: InkWell(
                         onTap: logIn,
                         borderRadius: BorderRadius.circular(10),
-                        splashColor: lightBlue.withOpacity(0.6),
-                        highlightColor: lightBlue.withOpacity(0.4),
+                        splashColor: lightBlue.withValues(alpha: 0.6),
+                        highlightColor: lightBlue.withValues(alpha: 0.4),
                         child: Ink(
                           decoration: BoxDecoration(
                             color: darkBlue,
