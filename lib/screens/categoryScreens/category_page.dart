@@ -2,6 +2,7 @@
 // ignore_for_file: use_build_context_synchronously
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -40,6 +41,7 @@ class CategoryPage extends StatefulWidget {
 class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
   late ScrollController _tabScrollController;
   final storage = const FlutterSecureStorage();
+  final Random _random = Random();
 
   Color darkBlue = Color(0xFF0469FC);
   Color lightBlue = Color(0xFF00D6FF);
@@ -49,6 +51,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
   String _defaultSortOption = 'Last Updated';
   bool _reverseSort = false;
   bool _isInitialLoading = true;
+  bool _isRandomizing = false;
 
   Future<void> _loadDefaultSortPreference() async {
     try {
@@ -104,6 +107,76 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
         );
       }
     }
+  }
+
+  Future<void> _pickRandomAnime(Animelistprovider provider) async {
+    // Build the pool based on rules
+    final List<Anime> pool = [];
+
+    // Always add Plan to Watch
+    pool.addAll(provider.planToWatch);
+
+    // Add Watching only if it has more than 10 items
+    if (provider.watching.length > 10) {
+      pool.addAll(provider.watching);
+    }
+
+    final totalCount = pool.length;
+
+    // Check if we have any items at all
+    if (totalCount == 0) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No anime in Plan to Watch list. Add some first!'),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+      return;
+    }
+
+    // Show loading indicator
+    setState(() {
+      _isRandomizing = true;
+    });
+
+    // Pick a random index
+    final randomIndex = _random.nextInt(totalCount);
+    final selectedAnime = pool[randomIndex];
+
+    // Fetch full details for the selected anime
+    final episodeLength = await provider.fetchEpisodeLengthJikan(
+      selectedAnime.id,
+    );
+    final synopsis =
+        await provider.fetchSynopsis(selectedAnime.id) ??
+        'No synopsis available';
+
+    // Close the drawer
+    if (mounted) {
+      Navigator.pop(context);
+    }
+
+    setState(() {
+      _isRandomizing = false;
+    });
+
+    if (!mounted) return;
+
+    // Navigate to anime details
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AnimeDetailsScreen(
+          anime: selectedAnime,
+          synopsis: synopsis,
+          episodeLength: episodeLength,
+          animeCategory: selectedAnime.displayListName,
+        ),
+      ),
+    );
   }
 
   List<Anime> _getSortedAnimeList(List<Anime> originalList) {
@@ -415,140 +488,178 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
         width: MediaQuery.sizeOf(context).width / 1.8,
         backgroundColor: const Color.fromARGB(255, 0, 0, 0),
-        child: ListView(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: darkBlue,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 40, 16, 20),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: _isLoadingUsername
-                          ? const Row(
-                              children: [
-                                SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
+        child: Consumer<Animelistprovider>(
+          builder: (context, provider, child) {
+            final int totalCount =
+                provider.planToWatch.length +
+                (provider.watching.length > 10 ? provider.watching.length : 0);
+
+            return ListView(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: darkBlue,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 40, 16, 20),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: _isLoadingUsername
+                              ? const Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    SizedBox(width: 12),
+                                    Text(
+                                      "Loading...",
+                                      style: TextStyle(color: Colors.white70),
+                                    ),
+                                  ],
+                                )
+                              : Text(
+                                  _username ?? "MyAnimeList User",
+                                  style: TextStyle(
+                                    fontSize:
+                                        MediaQuery.sizeOf(context).width / 21,
+                                    fontWeight: FontWeight.bold,
+                                    fontStyle: FontStyle.italic,
                                     color: Colors.white,
                                   ),
                                 ),
-                                SizedBox(width: 12),
-                                Text(
-                                  "Loading...",
-                                  style: TextStyle(color: Colors.white70),
-                                ),
-                              ],
-                            )
-                          : Text(
-                              _username ?? "MyAnimeList User",
-                              style: TextStyle(
-                                fontSize: MediaQuery.sizeOf(context).width / 21,
-                                fontWeight: FontWeight.bold,
-                                fontStyle: FontStyle.italic,
-                                color: Colors.white,
-                              ),
-                            ),
+                        ),
+                        IconButton(
+                          icon: Icon(
+                            Icons.share,
+                            color: Colors.white,
+                            size: MediaQuery.sizeOf(context).width / 16,
+                          ),
+                          onPressed:
+                              (_username != null && _username!.isNotEmpty)
+                              ? () => _shareProfile()
+                              : null,
+                          tooltip: 'Share profile',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      icon: Icon(
-                        Icons.share,
-                        color: Colors.white,
-                        size: MediaQuery.sizeOf(context).width / 16,
-                      ),
-                      onPressed: (_username != null && _username!.isNotEmpty)
-                          ? () => _shareProfile()
-                          : null,
-                      tooltip: 'Share profile',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 10),
+                const SizedBox(height: 10),
 
-            ListTile(
-              leading: const Icon(Icons.search, color: Colors.white),
-              title: const Text(
-                "Search",
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (ctx) => searchScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.calendar_today, color: Colors.white),
-              title: const Text(
-                "Seasonal",
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (ctx) => const SeasonalScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.settings, color: Colors.white),
-              title: const Text(
-                "Settings",
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () async {
-                Navigator.pop(context);
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (ctx) => const SettingsScreen()),
-                );
-                await _loadDefaultSortPreference();
-                await _loadReverseSortPreference();
-                if (mounted) {
-                  setState(() {});
-                }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.logout, color: Colors.white),
-              title: const Text(
-                "Log Out",
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () async {
-                final confirmed = await showLogoutConfirmation(context);
-                if (confirmed) {
-                  final provider = Provider.of<Animelistprovider>(
-                    context,
-                    listen: false,
-                  );
-                  await provider.logout();
-                  if (context.mounted) {
-                    Navigator.pushNamedAndRemoveUntil(
+                ListTile(
+                  leading: const Icon(Icons.search, color: Colors.white),
+                  title: const Text(
+                    "Search",
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
                       context,
-                      '/start',
-                      (route) => false,
+                      MaterialPageRoute(builder: (ctx) => searchScreen()),
                     );
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Logged out successfully')),
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.calendar_today,
+                    color: Colors.white,
+                  ),
+                  title: const Text(
+                    "Seasonal",
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (ctx) => const SeasonalScreen(),
+                      ),
                     );
-                  }
-                }
-              },
-            ),
-          ],
+                  },
+                ),
+
+                // Random Button
+                ListTile(
+                  leading: Icon(
+                    Icons.shuffle,
+                    color: totalCount > 0 ? Colors.blueAccent : Colors.grey,
+                  ),
+                  title: Text(
+                    "Random",
+                    style: TextStyle(
+                      color: totalCount > 0 ? Colors.white : Colors.grey,
+                    ),
+                  ),
+
+                  onTap: totalCount > 0 && !_isRandomizing
+                      ? () => _pickRandomAnime(provider)
+                      : null,
+                ),
+
+                ListTile(
+                  leading: const Icon(Icons.settings, color: Colors.white),
+                  title: const Text(
+                    "Settings",
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  onTap: () async {
+                    Navigator.pop(context);
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (ctx) => const SettingsScreen(),
+                      ),
+                    );
+                    await _loadDefaultSortPreference();
+                    await _loadReverseSortPreference();
+                    if (mounted) {
+                      setState(() {});
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.logout, color: Colors.white),
+                  title: const Text(
+                    "Log Out",
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  onTap: () async {
+                    final confirmed = await showLogoutConfirmation(context);
+                    if (confirmed) {
+                      final provider = Provider.of<Animelistprovider>(
+                        context,
+                        listen: false,
+                      );
+                      await provider.logout();
+                      if (context.mounted) {
+                        Navigator.pushNamedAndRemoveUntil(
+                          context,
+                          '/start',
+                          (route) => false,
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Logged out successfully'),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                ),
+              ],
+            );
+          },
         ),
       ),
 
@@ -567,7 +678,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
               onRefresh: () async {
                 try {
                   SubDubService.clearCache();
-                  
+
                   await provider.getList(widget.loadStatus);
                   await _loadDefaultSortPreference();
                   await _loadReverseSortPreference();
