@@ -881,21 +881,6 @@ class Animelistprovider extends ChangeNotifier {
                 updatedAnimeFromProvider,
                 context,
               );
-              if (success && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      selectedScore == 0
-                          ? "Score removed"
-                          : "${anime.englishTitle} scored $selectedScore ",
-                    ),
-                    duration: const Duration(seconds: 1),
-                    backgroundColor: selectedScore == 0
-                        ? Colors.orange
-                        : Colors.green,
-                  ),
-                );
-              }
             }
           }
         }

@@ -1183,45 +1183,31 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
       bool fetchFailed = false;
 
       try {
-        final existingAnime = provider.getAnimeById(lightweightAnime.id);
+        // Always fetch all data fresh from API
+        episodeLength = await provider.fetchEpisodeLengthJikan(
+          lightweightAnime.id,
+        );
 
-        if (existingAnime != null && existingAnime.inList) {
-          completeAnime = existingAnime;
-          episodeLength = await provider.fetchEpisodeLengthJikan(
-            lightweightAnime.id,
-          );
-          final fetchedSynopsis = await provider.fetchSynopsis(
-            lightweightAnime.id,
-          );
-          if (fetchedSynopsis != null) {
-            synopsis = fetchedSynopsis;
-          }
-          relatedAnime = await provider.fetchRelatedAnimeMAL(
-            lightweightAnime.id,
-          );
+        final fetchedSynopsis = await provider.fetchSynopsis(
+          lightweightAnime.id,
+        );
+        if (fetchedSynopsis != null) {
+          synopsis = fetchedSynopsis;
+        }
+
+        relatedAnime = await provider.fetchRelatedAnimeMAL(
+          lightweightAnime.id,
+        );
+
+        final fetchedAnime = await provider.fetchSingleAnimeDetails(
+          lightweightAnime.id,
+        );
+
+        if (fetchedAnime != null) {
+          completeAnime = fetchedAnime;
         } else {
-          episodeLength = await provider.fetchEpisodeLengthJikan(
-            lightweightAnime.id,
-          );
-          final fetchedSynopsis = await provider.fetchSynopsis(
-            lightweightAnime.id,
-          );
-          if (fetchedSynopsis != null) {
-            synopsis = fetchedSynopsis;
-          }
-          relatedAnime = await provider.fetchRelatedAnimeMAL(
-            lightweightAnime.id,
-          );
-          final fetchedAnime = await provider.fetchSingleAnimeDetails(
-            lightweightAnime.id,
-          );
-
-          if (fetchedAnime != null) {
-            completeAnime = fetchedAnime;
-          } else {
-            fetchFailed = true;
-            completeAnime = lightweightAnime;
-          }
+          fetchFailed = true;
+          completeAnime = lightweightAnime;
         }
       } catch (e) {
         debugPrint('Error fetching anime details: $e');
@@ -1281,6 +1267,7 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
         score: animeToUse.score,
         relatedAnime: relatedAnime,
         genres: fallbackGenres,
+        members: animeToUse.members,
       );
 
       Navigator.push(

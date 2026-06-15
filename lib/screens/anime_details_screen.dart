@@ -243,7 +243,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         SnackBar(
           content: Text("${widget.anime.englishTitle} removed from your list"),
           backgroundColor: Colors.green,
-          duration: const Duration(seconds: 2),
+          duration: const Duration(seconds: 1),
         ),
       );
       // Go back to previous screen
@@ -479,7 +479,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
               style: TextStyle(fontSize: 14),
             ),
             backgroundColor: Colors.orange,
-            duration: Duration(seconds: 3),
+            duration: Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -503,7 +503,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       SnackBar(
         content: Text(message, style: const TextStyle(fontSize: 14)),
         backgroundColor: Colors.red,
-        duration: const Duration(seconds: 4),
+        duration: const Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
       ),
@@ -814,7 +814,13 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Error loading characters: $e')));
+        ).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Character data is unavailable. Please try again later.',
+            ),
+          ),
+        );
       }
     }
   }
@@ -959,6 +965,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
         return Scaffold(
           backgroundColor: const Color.fromARGB(255, 94, 180, 230),
+
           appBar: AppBar(
             backgroundColor: const Color.fromARGB(255, 94, 180, 230),
             title: const Text("Anime Details"),
