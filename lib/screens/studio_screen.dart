@@ -855,7 +855,7 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           _isLoadingMore = false;
         });
 
-        String message = '✓ Loaded ${_animeList.length} total anime';
+        String message = 'Loading completed.';
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1229,7 +1229,7 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
               style: const TextStyle(color: Colors.white),
             ),
             backgroundColor: Colors.orange.shade700,
-            duration: const Duration(seconds: 3),
+            duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
@@ -1268,6 +1268,7 @@ query(\$studioName: String, \$page: Int, \$perPage: Int) {
         relatedAnime: relatedAnime,
         genres: fallbackGenres,
         members: animeToUse.members,
+        source: animeToUse.source,
       );
 
       Navigator.push(

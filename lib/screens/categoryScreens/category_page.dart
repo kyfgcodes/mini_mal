@@ -130,7 +130,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
           const SnackBar(
             content: Text('No anime in Plan to Watch list. Add some first!'),
             backgroundColor: Colors.orange,
-            duration: Duration(seconds: 3),
+            duration: Duration(seconds: 2),
           ),
         );
       }
@@ -651,6 +651,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text('Logged out successfully'),
+                            duration: Duration(seconds: 2),
                           ),
                         );
                       }
@@ -686,7 +687,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text("Refresh failed: ${e.toString()}"),
+                        content: Text("Refresh failed. Try again later"),
                         backgroundColor: Colors.redAccent,
                       ),
                     );
@@ -747,16 +748,16 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
                                 anime,
                                 widget.loadStatus,
                               );
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      "${anime.englishTitle} removed from ${widget.currentLabel}",
-                                    ),
-                                    duration: const Duration(seconds: 3),
-                                  ),
-                                );
-                              }
+                              // if (context.mounted) {
+                              //   ScaffoldMessenger.of(context).showSnackBar(
+                              //     SnackBar(
+                              //       content: Text(
+                              //         "${anime.englishTitle} removed from ${widget.currentLabel}",
+                              //       ),
+                              //       duration: const Duration(seconds: 3),
+                              //     ),
+                              //   );
+                              // }
                             },
                             background: ClipRRect(
                               borderRadius: BorderRadius.circular(14),

@@ -204,7 +204,9 @@ class _logInScreenState extends State<logInScreen> {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text("Error: ${e.toString()}"),
+                          content: Text(
+                            "Something went wrong please try again later.",
+                          ),
                           backgroundColor: Colors.red,
                         ),
                       );
@@ -259,26 +261,6 @@ class _logInScreenState extends State<logInScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-
-                    // Optional: Add a cancel button
-                    TextButton(
-                      onPressed: () {
-                        setState(() {
-                          _isLoading = false;
-                        });
-                        // Optionally reload WebView or show error
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text("Login cancelled"),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                      child: const Text(
-                        "Cancel",
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                    ),
                   ],
                 ),
               ),

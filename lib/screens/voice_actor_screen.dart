@@ -47,7 +47,9 @@ class VoiceActorsScreen extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error loading anime for ${voiceActor.name}: $e'),
+            content: Text(
+              'Error loading anime for ${voiceActor.name}. Try again later',
+            ),
             backgroundColor: Colors.red,
           ),
         );

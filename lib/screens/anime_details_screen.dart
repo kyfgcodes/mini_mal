@@ -134,6 +134,8 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         return 'Novel';
       case 'visual_novel':
         return 'Visual Novel';
+      case '4_koma_manga':
+        return '4-Koma Manga';
       case 'web_manga':
         return 'Web Manga';
       case 'web_novel':
@@ -661,8 +663,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     if (!success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Failed to add to list'),
+          content: Text('Failed to add to list. Try again later'),
           backgroundColor: Colors.red,
+          duration: Duration(seconds: 1),
         ),
       );
       return;
@@ -679,6 +682,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             '${widget.anime.englishTitle} added to ${_getDisplayName(selected)}',
           ),
           backgroundColor: Colors.green,
+          duration: Duration(seconds: 1),
         ),
       );
       setState(() {});

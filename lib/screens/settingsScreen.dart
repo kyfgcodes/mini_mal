@@ -80,7 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SnackBar(
             content: Text('Failed to save preference'),
             backgroundColor: Colors.red,
-            duration: Duration(seconds: 2),
+            duration: Duration(seconds: 1),
           ),
         );
       }
@@ -129,13 +129,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _currentSortOption = option;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Sort order changed to: $option'),
-            duration: const Duration(seconds: 2),
-            backgroundColor: Colors.green,
-          ),
-        );
+        // ScaffoldMessenger.of(context).showSnackBar(
+        //   SnackBar(
+        //     content: Text('Sort order changed to: $option'),
+        //     duration: const Duration(seconds: 1),
+        //     backgroundColor: Colors.green,
+        //   ),
+        // );
       }
     } catch (e) {
       debugPrint('Error saving preference: $e');
@@ -316,7 +316,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('There was an error. Please try again later.'),
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 3),
           ),

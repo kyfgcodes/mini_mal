@@ -127,7 +127,7 @@ class _VoiceActorAnimeScreenState extends State<VoiceActorAnimeScreen> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error loading anime details: $e'),
+            content: Text('Error loading anime details. Try again later'),
             backgroundColor: Colors.red,
           ),
         );

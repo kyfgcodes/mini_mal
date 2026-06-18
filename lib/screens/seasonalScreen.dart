@@ -905,6 +905,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with NavigationMixin {
         relatedAnime: relatedAnime,
         genres: fallbackGenres,
         members: finalAnime.members,
+        source: finalAnime.source,
       );
 
       Navigator.push(
