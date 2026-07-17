@@ -1464,21 +1464,21 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   ],
                                 ),
                               const SizedBox(height: 8),
-                              // Show total episodes only when anime is NOT in any list
-                              if (!displayAnime.inList &&
+                              // Show total episodes
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 0),
+                                child: Text(
                                   displayAnime.numTotalEpisodes != null &&
-                                  displayAnime.numTotalEpisodes! > 0)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 2),
-                                  child: Text(
-                                    "Episodes: ${displayAnime.numTotalEpisodes}",
-                                    style: TextStyle(
-                                      fontSize:
-                                          MediaQuery.sizeOf(context).width / 26,
-                                      color: const Color.fromARGB(255, 0, 0, 0),
-                                    ),
+                                          displayAnime.numTotalEpisodes! > 0
+                                      ? "Episodes: ${displayAnime.numTotalEpisodes}"
+                                      : "Episodes: -",
+                                  style: TextStyle(
+                                    fontSize:
+                                        MediaQuery.sizeOf(context).width / 26,
+                                    color: const Color.fromARGB(255, 0, 0, 0),
                                   ),
                                 ),
+                              ),
                               Text(
                                 displayAnime.globalScore != null
                                     ? "Score: ${displayAnime.globalScore}"
@@ -1488,7 +1488,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                       MediaQuery.sizeOf(context).width / 26,
                                 ),
                               ),
-                              // Studios Section
+
                               // Studios Section
                               if (displayAnime.studios != null &&
                                   displayAnime.studios!.isNotEmpty)
@@ -1652,7 +1652,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                           fontSize: MediaQuery.sizeOf(context).width / 24,
                         ),
                       ),
-                      SizedBox(width: MediaQuery.sizeOf(context).width / 28),
+                      SizedBox(width: MediaQuery.sizeOf(context).width / 55),
 
                       Text(
                         displayAnime.source != null &&

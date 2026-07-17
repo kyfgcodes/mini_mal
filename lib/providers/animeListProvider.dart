@@ -872,16 +872,6 @@ class Animelistprovider extends ChangeNotifier {
               ),
               color: const Color(0xFF1E1E1E),
             );
-
-            if (selectedScore != null && context.mounted) {
-              final success = await updateAnimeScore(
-                animeId,
-                selectedScore,
-                status,
-                updatedAnimeFromProvider,
-                context,
-              );
-            }
           }
         }
       }
