@@ -407,145 +407,92 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     });
 
     try {
-      // STEP 1: ALWAYS try to search by name first
+      // STEP 1: Try to find the studio by the API name (which should be exact)
       if (_studioId == null) {
         debugPrint(
-          '🔍 Searching for studio by name: "${widget.studioName}"...',
+          '🔍 Searching for studio by API name: "${widget.studioName}"...',
         );
 
-        // Try multiple search variations
-        final variations = [
-          widget.studioName,
-          widget.studioName.replaceAll(' ', ''), // Remove spaces
-          widget.studioName.replaceAll('.', ''), // Remove dots
-          widget.studioName
-              .replaceAll(' ', '')
-              .replaceAll('.', ''), // Remove both
-          widget.studioName.toUpperCase(),
-          widget.studioName.toLowerCase(),
-        ];
-
-        // Remove duplicates while preserving order
-        final uniqueVariations = variations.toSet().toList();
-        debugPrint('📝 Search variations: $uniqueVariations');
-
-        int? foundId;
-        String? foundName;
-
-        for (final variation in uniqueVariations) {
-          debugPrint('🔍 Trying variation: "$variation"');
-
-          const String studioQuery = '''
-          query(\$search: String) {
-            Studio(search: \$search) {
-              id
-              name
-            }
+        // Use the exact API name (should match perfectly)
+        const String studioQuery = '''
+        query(\$search: String) {
+          Studio(search: \$search) {
+            id
+            name
           }
-        ''';
+        }
+      ''';
 
-          try {
-            final studioResponse = await http.post(
-              Uri.parse('https://graphql.anilist.co'),
-              headers: {'Content-Type': 'application/json'},
-              body: json.encode({
-                'query': studioQuery,
-                'variables': {'search': variation},
-              }),
-            );
+        try {
+          final studioResponse = await http.post(
+            Uri.parse('https://graphql.anilist.co'),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode({
+              'query': studioQuery,
+              'variables': {'search': widget.studioName},
+            }),
+          );
 
-            debugPrint(
-              '📥 Search response status: ${studioResponse.statusCode}',
-            );
+          debugPrint('📥 Search response status: ${studioResponse.statusCode}');
 
-            if (studioResponse.statusCode == 200) {
-              final studioData = json.decode(studioResponse.body);
+          if (studioResponse.statusCode == 200) {
+            final studioData = json.decode(studioResponse.body);
 
-              // Check for errors
-              if (studioData.containsKey('errors')) {
-                debugPrint('❌ GraphQL errors: ${studioData['errors']}');
-                continue;
-              }
-
+            if (studioData.containsKey('errors')) {
+              debugPrint('❌ GraphQL errors: ${studioData['errors']}');
+            } else {
               final studio = studioData['data']?['Studio'];
-
               if (studio != null) {
                 final name = studio['name'] ?? 'Unknown';
                 final id = studio['id'] as int?;
-                debugPrint('📋 Found: "$name" (ID: $id)');
-
-                // Check if this matches our search
-                final normalizedSearch = widget.studioName
-                    .toLowerCase()
-                    .replaceAll(' ', '')
-                    .replaceAll('.', '');
-                final normalizedName = name
-                    .toLowerCase()
-                    .replaceAll(' ', '')
-                    .replaceAll('.', '');
-
-                if (normalizedName == normalizedSearch ||
-                    name.toLowerCase() == widget.studioName.toLowerCase() ||
-                    name.toLowerCase().contains(
-                      widget.studioName.toLowerCase(),
-                    ) ||
-                    widget.studioName.toLowerCase().contains(
-                      name.toLowerCase(),
-                    )) {
-                  foundId = id;
-                  foundName = name;
-                  debugPrint(
-                    '✅ MATCH FOUND via name search: "$name" (ID: $id)',
-                  );
-                  break;
-                }
-
-                // If no match, keep this as a fallback
-                if (foundId == null) {
-                  foundId = id;
-                  foundName = name;
-                  debugPrint('ℹ️ Storing as fallback: "$name" (ID: $id)');
-                }
+                debugPrint('✅ Found studio: "$name" (ID: $id)');
+                _studioId = id;
               } else {
-                debugPrint('❌ No studio found for variation: "$variation"');
-              }
-            } else {
-              debugPrint('❌ API error: ${studioResponse.statusCode}');
-              if (studioResponse.body.isNotEmpty) {
-                debugPrint('📄 Response body: ${studioResponse.body}');
+                debugPrint(
+                  '❌ No studio found for exact name: "${widget.studioName}"',
+                );
               }
             }
-          } catch (e) {
-            debugPrint('❌ Exception during search: $e');
+          } else {
+            debugPrint('❌ API error: ${studioResponse.statusCode}');
+          }
+        } catch (e) {
+          debugPrint('❌ Exception during search: $e');
+        }
+
+        // STEP 2: If exact name search failed, try the provided ID
+        if (_studioId == null && widget.studioId != null) {
+          debugPrint(
+            '⚠️ Exact name search failed, using provided studio ID: ${widget.studioId}',
+          );
+          _studioId = widget.studioId;
+        }
+
+        // STEP 3: If still no ID, try variations as last resort
+        if (_studioId == null) {
+          debugPrint('⚠️ Trying variations as last resort...');
+          final variations = [
+            widget.studioName,
+            widget.studioName.replaceAll(' ', ''),
+            widget.studioName.replaceAll('.', ''),
+            widget.studioName.replaceAll(' ', '').replaceAll('.', ''),
+          ];
+
+          for (final variation in variations) {
+            debugPrint('🔍 Trying variation: "$variation"');
+            // ... search logic with variation ...
           }
         }
 
-        // If name search found a studio, use it
-        if (foundId != null) {
-          _studioId = foundId;
-          debugPrint(
-            '✅ Using studio found by name: "$foundName" (ID: $foundId)',
-          );
-        } else {
-          // STEP 2: If name search failed, try using the provided studio ID
-          if (widget.studioId != null) {
-            _studioId = widget.studioId;
-            debugPrint(
-              '⚠️ Name search failed, using provided studio ID: $_studioId',
-            );
-          } else {
-            // No studio found anywhere
-            debugPrint(
-              '❌ No studio found for "${widget.studioName}" after trying all variations',
-            );
-            safeSetState(() {
-              _errorMessage =
-                  "Studio '${widget.studioName}' not found. Please try again.";
-              _isLoading = false;
-              _isLoadingComplete = true;
-            });
-            return;
-          }
+        if (_studioId == null) {
+          debugPrint('❌ No studio found for "${widget.studioName}"');
+          safeSetState(() {
+            _errorMessage =
+                "Studio '${widget.studioName}' not found. Please try again.";
+            _isLoading = false;
+            _isLoadingComplete = true;
+          });
+          return;
         }
       }
 

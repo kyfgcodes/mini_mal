@@ -13,8 +13,8 @@ import 'package:mini_mal/providers/animeListProvider.dart';
 import 'package:mini_mal/screens/searchScreen.dart';
 import 'package:mini_mal/screens/studio_screen.dart';
 import 'package:mini_mal/screens/webview_screen.dart';
-import 'package:mini_mal/services/jikan_service.dart';
-import 'package:mini_mal/services/sub_dub_service.dart';
+// import 'package:mini_mal/services/jikan_service.dart';
+// import 'package:mini_mal/services/sub_dub_service.dart';
 import 'package:provider/provider.dart';
 
 import 'package:intl/intl.dart';
@@ -46,11 +46,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   // static const Color lightBlue = Color(0xFF00D6FF);
   // static const Color modernGrey = Color(0xFF1E1E1E);
 
-  final JikanService _jikanService = JikanService();
-
   // Add these variables
-  bool _isLoadingDubStatus = true;
-  bool _hasEnglishDub = false;
+  // bool _isLoadingDubStatus = true;
+  // bool _hasEnglishDub = false;
 
   // Lazy loading related anime variables
   List<RelatedAnime>? _lazyRelatedAnime;
@@ -63,7 +61,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     super.initState();
     controller = TextEditingController();
     currentWatchedEpisode = widget.anime.numEpisodesWatched ?? 0;
-    _checkDubStatus();
+    // _checkDubStatus();
 
     // Load related anime immediately instead of waiting for scroll
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -368,101 +366,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     );
   }
 
-  Future<int?> _findStudioIdByName(String studioName) async {
-    debugPrint('🔍 Searching for studio ID for: "$studioName"');
-
-    try {
-      final String query = '''
-      query (\$search: String) {
-        studios(search: \$search) {
-          edges {
-            node {
-              id
-              name
-            }
-          }
-        }
-      }
-    ''';
-
-      final response = await http.post(
-        Uri.parse('https://graphql.anilist.co'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: json.encode({
-          'query': query,
-          'variables': {
-            'search': studioName,
-          },
-        }),
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final studios = data['data']?['studios']?['edges'] as List? ?? [];
-
-        debugPrint('🔎 Found ${studios.length} studio results');
-
-        // Log all found studios for debugging
-        for (final studioEdge in studios) {
-          final node = studioEdge['node'];
-          final name = node?['name'] ?? 'Unknown';
-          final id = node?['id'] ?? 'Unknown';
-          debugPrint('📋 Found: "$name" (ID: $id)');
-        }
-
-        // Try to find exact match first
-        for (final studioEdge in studios) {
-          final node = studioEdge['node'];
-          final name = node?['name'] as String? ?? '';
-
-          // Case-insensitive exact match
-          if (name.toLowerCase() == studioName.toLowerCase()) {
-            final id = node?['id'] as int?;
-            debugPrint('✅ Exact match found: "$name" (ID: $id)');
-            return id;
-          }
-        }
-
-        // If no exact match, try partial match
-        for (final studioEdge in studios) {
-          final node = studioEdge['node'];
-          final name = node?['name'] as String? ?? '';
-
-          // Check if the search term is contained in the studio name
-          if (name.toLowerCase().contains(studioName.toLowerCase()) ||
-              studioName.toLowerCase().contains(name.toLowerCase())) {
-            final id = node?['id'] as int?;
-            debugPrint('✅ Partial match found: "$name" (ID: $id)');
-            return id;
-          }
-        }
-
-        // If we have results but no match, return the first result
-        if (studios.isNotEmpty) {
-          final firstStudio = studios[0]['node'];
-          final id = firstStudio?['id'] as int?;
-          final name = firstStudio?['name'] ?? 'Unknown';
-          debugPrint(
-            'ℹ️ No match found, returning first result: "$name" (ID: $id)',
-          );
-          return id;
-        }
-
-        debugPrint('❌ No studios found for "$studioName"');
-        return null;
-      } else {
-        debugPrint('❌ API error: ${response.statusCode} - ${response.body}');
-        return null;
-      }
-    } catch (e) {
-      debugPrint('❌ Error searching for studio: $e');
-      return null;
-    }
-  }
-
   Future<Map<String, dynamic>> _checkStudioHasAnimeWithName(
     String studioName,
   ) async {
@@ -470,7 +373,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
     if (studioName.isEmpty) {
       debugPrint('❌ Studio name is empty');
-      return {'hasAnime': false, 'studioId': null};
+      return {'hasAnime': false, 'studioId': null, 'apiName': null};
     }
 
     try {
@@ -497,7 +400,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       debugPrint('📝 Search variations: $uniqueVariations');
 
       int? foundStudioId;
-      String? foundStudioName;
+      String? foundApiName;
 
       for (final variation in uniqueVariations) {
         debugPrint('🔍 Trying variation: "$variation"');
@@ -566,7 +469,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                       .replaceAll(' ', '')
                       .contains(name.toLowerCase())) {
                 foundStudioId = id;
-                foundStudioName = name;
+                foundApiName = name; // Store the EXACT API name
                 debugPrint('✅ MATCH FOUND via search: "$name" (ID: $id)');
                 break;
               }
@@ -574,7 +477,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
               // Store as fallback if no exact match
               if (foundStudioId == null) {
                 foundStudioId = id;
-                foundStudioName = name;
+                foundApiName = name;
                 debugPrint(
                   'ℹ️ Storing as potential fallback: "$name" (ID: $id)',
                 );
@@ -596,9 +499,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       }
 
       // If we found a studio via search, verify it has anime
-      if (foundStudioId != null) {
+      if (foundStudioId != null && foundApiName != null) {
         debugPrint(
-          '✅ STEP 1 SUCCESS: Found studio via search: "$foundStudioName" (ID: $foundStudioId)',
+          '✅ STEP 1 SUCCESS: Found studio via search: "$foundApiName" (ID: $foundStudioId)',
         );
 
         // Verify the studio has anime
@@ -663,11 +566,16 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             return {
               'hasAnime': mediaNodes.isNotEmpty,
               'studioId': foundStudioId,
+              'apiName': studioNameFromApi, // Return the EXACT API name
             };
           }
         }
 
-        return {'hasAnime': false, 'studioId': foundStudioId};
+        return {
+          'hasAnime': false,
+          'studioId': foundStudioId,
+          'apiName': foundApiName,
+        };
       }
 
       // STEP 2: If search found nothing, try hardcoded IDs as fallback
@@ -675,75 +583,75 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       debugPrint('🔍 STEP 2: Trying hardcoded IDs as fallback...');
 
       final Map<String, int> hardcodedStudioIds = {
-        'gainax': 113,
-        'toei animation': 345,
-        'toei': 345,
-        'kyoto animation': 2,
-        'kyoto animation (kyoani)': 2,
-        'bones': 4,
-        'madhouse': 11,
-        'studio ghibli': 21,
-        'ghibli': 21,
-        'ufotable': 43,
-        'wit studio': 858,
-        'mappa': 1123,
-        'a-1 pictures': 56,
-        'cloverworks': 1993,
-        'trigger': 1258,
-        'production i.g': 10,
-        'production ig': 10,
-        'sunrise': 14,
-        'bandai namco pictures': 1258,
-        'j.c.staff': 7,
-        'j.c staff': 7,
-        'shaft': 44,
-        'david production': 1128,
-        'david productions': 1128,
-        'p.a. works': 132,
-        'pa works': 132,
-        'studio deen': 29,
-        'deen': 29,
-        'feel': 280,
-        'feel inc': 280,
-        'silver link': 346,
-        'silverlink': 346,
-        'diomedéa': 445,
-        'diomedea': 445,
-        'go hands': 465,
-        'go-hand\'s': 465,
-        'brain\'s base': 58,
-        'brains base': 58,
-        'tms entertainment': 16,
-        'tms': 16,
-        'nippon animation': 26,
-        'nippon': 26,
-        'eiken': 24,
-        'tat': 24,
-        'shin-ei animation': 39,
-        'shin-ei': 39,
-        'asahi production': 27,
-        'asahi': 27,
-        'telecom animation film': 23,
-        'telecom': 23,
-        'trans arts': 59,
-        'olive': 59,
-        'studio pierrot': 55,
-        'pierrot': 55,
-        'studio comet': 57,
-        'comet': 57,
-        'studio 4°c': 22,
-        'studio 4c': 22,
-        '4°c': 22,
-        '4c': 22,
-        'sanzigen': 450,
-        'orange': 1109,
-        '3hz': 1080,
-        'project no.9': 468,
-        'project no 9': 468,
-        'lidenfilms': 839,
-        'liden films': 839,
-        'signal.md': 1278,
-        'signal md': 1278,
+        'gainax': 6, //correct
+        'toei animation': 18, //correct
+        'toei': 18, //correct
+        'kyoto animation': 2, //correct
+        'kyoto animation (kyoani)': 2, //correct
+        'bones': 4, //correct
+        'madhouse': 11, //correct
+        'studio ghibli': 21, //correct
+        'ghibli': 21, //correct
+        'ufotable': 43, //correct
+        'wit studio': 858, //correct
+        'mappa': 569, //correct
+        'a-1 pictures': 561, //correct
+        'cloverworks': 6222, //correct
+        'trigger': 803, //correct
+        'production i.g': 10, //correct
+        'production ig': 10, //correct
+        'sunrise': 14, //correct
+        'bandai namco pictures': 6116, //correct
+        'j.c.staff': 7, //correct
+        'j.c staff': 7, //correct
+        'shaft': 44, //correct
+        'david production': 287,
+        'david productions': 287,
+        'p.a. works': 132, //correct
+        'pa works': 132, //correct
+        'studio deen': 37, //correct
+        'deen': 37, //correct
+        'feel': 91, //correct
+        'feel inc': 91, //correct
+        'silver link.': 300, //correct
+        'silverlink': 300, //correct
+        'diomedéa': 51, //correct
+        'diomedea': 51, //correct
+        'go hands': 309,
+        'go-hand\'s': 309,
+        'brain\'s base': 112,
+        'brains base': 112,
+        'tms entertainment': 73, //correct
+        'tms': 73, //correct
+        'nippon animation': 22, //correct
+        'nippon': 22, //correct
+        'studio fantasia': 24, //correct
+        'shin-ei animation': 247, //correct
+        'shin-ei': 247, //correct
+        'asahi production': 406, //correct
+        'asahi': 406, //correct
+        'xebec': 27, //correct
+        'telecom animation film': 94, //correct
+        'telecom': 94, //correct
+        'trans arts': 80,
+        'studio pierrot': 1, //correct
+        'pierrot': 1, //correct
+        'studio comet': 126, //correct
+        'comet': 126, //correct
+        'studio 4°c': 13, //correct
+        'studio 4c': 13, //correct
+        '4°c': 13, //correct
+        '4c': 13, //correct
+        'sanzigen': 537, //correct
+        'orange': 6077, //correct
+        '3hz': 6069, //correct
+        'studio 3hz': 6069, //correct
+        'project no.9': 4399, //correct
+        'project no 9': 4399, //correct
+        'lidenfilms': 839, //correct
+        'liden films': 839, //correct
+        'signal.md': 6101, //correct
+        'signal md': 6101, //correct
         'gokumi': 273,
         'studio gokumi': 273,
         'engi': 1190,
@@ -753,7 +661,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         '8bit': 900,
         'satelight': 49,
         'satelight inc': 49,
-        'xebec': 46,
         'studiokokoro': 776,
         'studio kokoro': 776,
         'manglobe': 38,
@@ -892,6 +799,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             return {
               'hasAnime': mediaNodes.isNotEmpty,
               'studioId': hardcodedId,
+              'apiName': studioNameFromApi, // Return the API name
             };
           }
         }
@@ -899,25 +807,28 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         debugPrint(
           '⚠️ Hardcoded studio verification failed, but returning ID anyway',
         );
-        return {'hasAnime': false, 'studioId': hardcodedId};
+        return {
+          'hasAnime': false,
+          'studioId': hardcodedId,
+          'apiName': null, // No API name found
+        };
       }
 
       // No studio found anywhere
       debugPrint(
         '❌ No studio found for "$studioName" in search or hardcoded list',
       );
-      return {'hasAnime': false, 'studioId': null};
+      return {'hasAnime': false, 'studioId': null, 'apiName': null};
     } catch (e, stackTrace) {
       debugPrint('❌ Error checking studio with AniList: $e');
       debugPrint('📚 Stack trace: $stackTrace');
-      return {'hasAnime': false, 'studioId': null};
+      return {'hasAnime': false, 'studioId': null, 'apiName': null};
     }
   }
 
   Future<void> _navigateToStudio({String? studioName}) async {
     debugPrint('🎯 _navigateToStudio called with: "$studioName"');
 
-    // Use the provided studioName parameter, or fall back to widget.anime.studio
     final String? targetStudio = studioName ?? widget.anime.studio;
 
     if (targetStudio == null || targetStudio.isEmpty) {
@@ -930,7 +841,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
     debugPrint('📌 Target studio: "$targetStudio"');
 
-    // Show loading indicator
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -940,20 +850,23 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     bool hasAnime = false;
     bool apiFailed = false;
     int? studioId;
+    String? apiName;
 
     try {
       debugPrint('⏳ Checking if studio has anime...');
       final result = await _checkStudioHasAnimeWithName(targetStudio);
       hasAnime = result['hasAnime'] ?? false;
       studioId = result['studioId'];
-      debugPrint('✅ Studio check result: $hasAnime, Studio ID: $studioId');
+      apiName = result['apiName']; // Get the exact API name
+      debugPrint(
+        '✅ Studio check result: hasAnime=$hasAnime, studioId=$studioId, apiName="$apiName"',
+      );
     } catch (e, stackTrace) {
       debugPrint('❌ Studio check failed: $e');
       debugPrint('📚 Stack trace: $stackTrace');
       apiFailed = true;
     }
 
-    // Dismiss loading dialog
     if (mounted && Navigator.canPop(context)) {
       debugPrint('🔄 Dismissing loading dialog');
       Navigator.pop(context);
@@ -964,7 +877,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       return;
     }
 
-    // Navigate if the studio has anime OR if the API failed (but show a warning)
     if (hasAnime || apiFailed) {
       if (apiFailed) {
         debugPrint('⚠️ API failed, proceeding with warning');
@@ -983,12 +895,13 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         debugPrint('✅ Studio has anime, navigating to StudioAnimeScreen');
       }
 
-      // Pass BOTH the name and ID to the studio screen
+      // Pass the API name if found, otherwise use the original name
+      // Also pass the ID as fallback
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (ctx) => StudioAnimeScreen(
-            studioName: targetStudio,
-            studioId: studioId, // Pass the ID
+            studioName: apiName ?? targetStudio, // Use API name if available
+            studioId: studioId, // Pass ID as fallback
           ),
         ),
       );
@@ -1073,15 +986,15 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     return "?";
   }
 
-  Future<void> _checkDubStatus() async {
-    final hasDub = await SubDubService.hasEnglishDub(widget.anime.id);
-    if (mounted) {
-      setState(() {
-        _hasEnglishDub = hasDub;
-        _isLoadingDubStatus = false;
-      });
-    }
-  }
+  // Future<void> _checkDubStatus() async {
+  //   final hasDub = await SubDubService.hasEnglishDub(widget.anime.id);
+  //   if (mounted) {
+  //     setState(() {
+  //       _hasEnglishDub = hasDub;
+  //       _isLoadingDubStatus = false;
+  //     });
+  //   }
+  // }
 
   @override
   void dispose() {

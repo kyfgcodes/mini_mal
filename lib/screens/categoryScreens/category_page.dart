@@ -15,7 +15,7 @@ import 'package:mini_mal/screens/anime_details_screen.dart';
 import 'package:mini_mal/screens/searchScreen.dart';
 import 'package:mini_mal/screens/seasonalScreen.dart';
 import 'package:mini_mal/screens/settingsScreen.dart';
-import 'package:mini_mal/services/sub_dub_service.dart';
+// import 'package:mini_mal/services/sub_dub_service.dart';
 import 'package:mini_mal/utils/navigation_mixin.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -678,7 +678,7 @@ class _CategoryPageState extends State<CategoryPage> with NavigationMixin {
             return RefreshIndicator(
               onRefresh: () async {
                 try {
-                  SubDubService.clearCache();
+                  // SubDubService.clearCache();
 
                   await provider.getList(widget.loadStatus);
                   await _loadDefaultSortPreference();
