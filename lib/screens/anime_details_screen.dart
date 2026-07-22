@@ -652,37 +652,35 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         'liden films': 839, //correct
         'signal.md': 6101, //correct
         'signal md': 6101, //correct
-        'gokumi': 273,
-        'studio gokumi': 273,
-        'engi': 1190,
-        'zero-g': 1181,
-        'zero g': 1181,
-        'eight bit': 900,
-        '8bit': 900,
-        'satelight': 49,
-        'satelight inc': 49,
-        'studiokokoro': 776,
-        'studio kokoro': 776,
-        'manglobe': 38,
-        'artland': 51,
-        'bee media': 52,
-        'bug films': 1052,
-        'bugfilm': 1052,
-        'bunny walker': 469,
-        'bunnywalker': 469,
-        'c2c': 548,
-        'connect': 165,
-        'creators in pack': 340,
-        'creatorsinpack': 340,
-        'doga kobo': 50,
-        'dogakobo': 50,
-        'encourage films': 855,
-        'encouragefilms': 855,
-        'flavorsoft': 141,
-        'hoods entertainment': 318,
-        'hoods': 318,
-        'imagin': 279,
-        'imagin inc': 279,
+        'gokumi': 418, //correct
+        'studio gokumi': 418, //correct
+        'engi': 6292, //correct
+        'zero-g': 6117, //correct
+        'zero g': 6117, //correct
+        'eight bit': 4418, //correct
+        '8bit': 4418, //correct
+        'satelight': 41, //correct
+        'satelight inc': 41, //correct
+        'manglobe': 32, //correct
+        'artland': 8, //correct
+        'bee media': 322, //correct
+        'bug films': 7348, //correct
+        'bugfilms': 7348, //correct
+        't rex': 405, //correct
+        'trex': 405, //correct
+        'c2c': 6052, //correct
+        'connect': 957, //correct
+        'creators in pack': 6072, //correct
+        'creatorsinpack': 6072, //correct
+        'doga kobo': 95, //correct
+        'dogakobo': 95, //correct
+        'encourage films': 354, //correct
+        'encouragefilms': 354, //correct
+        'flavorssoft': 6907, //correct
+        'hoods entertainment': 346, //correct
+        'hoods': 346, //correct
+        'imagin': 75, //correct
+        'imagin inc': 75, //correct
         'kadokawa': 67,
         'kadokawa animation': 67,
         'khara': 847,
@@ -2080,7 +2078,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                         ),
                       ),
                     ),
-                    SizedBox(width: MediaQuery.sizeOf(context).width / 30),
+                    SizedBox(width: MediaQuery.sizeOf(context).width / 8),
 
                     if (displayAnime.members != null &&
                         displayAnime.members! > 0)

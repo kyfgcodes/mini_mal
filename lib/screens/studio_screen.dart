@@ -238,13 +238,17 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
 
         for (int i = 0; i < updatedList.length; i++) {
           final anime = updatedList[i];
-          final existingAnime = _provider!.getAnimeById(anime.id);
+
+          // IMPORTANT: Use malId for lookup if available, otherwise fallback to id
+          final int lookupId = anime.malId ?? anime.id;
+          final existingAnime = _provider!.getAnimeById(lookupId);
 
           if (existingAnime == null && anime.inList) {
+            // Anime was removed from list
             updatedList[i] = Anime(
               id: anime.id,
               englishTitle: anime.englishTitle,
-              romajiTitle: anime.romajiTitle,
+              romajiTitle: anime.romajiTitle ?? '',
               mainPicture: anime.mainPicture,
               numEpisodesWatched: 0,
               numTotalEpisodes: anime.numTotalEpisodes,
@@ -259,13 +263,19 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               studios: anime.studios,
               studio: anime.studio,
               genres: anime.genres,
+              score: anime.score,
+              source: anime.source,
+              malId: anime.malId,
+              members: anime.members,
             );
             needsUpdate = true;
+            debugPrint('🗑️ Removed from list: ${anime.englishTitle}');
           } else if (existingAnime != null && !anime.inList) {
+            // Anime was added to list
             updatedList[i] = Anime(
               id: anime.id,
               englishTitle: anime.englishTitle,
-              romajiTitle: anime.romajiTitle,
+              romajiTitle: anime.romajiTitle ?? '',
               mainPicture: anime.mainPicture,
               numEpisodesWatched: existingAnime.numEpisodesWatched ?? 0,
               numTotalEpisodes: anime.numTotalEpisodes,
@@ -281,56 +291,63 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
               studio: anime.studio,
               genres: anime.genres,
               score: existingAnime.score,
+              source: anime.source,
+              malId: anime.malId,
+              members: anime.members,
             );
             needsUpdate = true;
-          } else if (existingAnime != null &&
-              anime.inList &&
-              existingAnime.currentList != anime.currentList) {
-            updatedList[i] = Anime(
-              id: anime.id,
-              englishTitle: anime.englishTitle,
-              romajiTitle: anime.romajiTitle,
-              mainPicture: anime.mainPicture,
-              numEpisodesWatched: existingAnime.numEpisodesWatched ?? 0,
-              numTotalEpisodes: anime.numTotalEpisodes,
-              currentList: existingAnime.currentList,
-              globalScore: anime.globalScore,
-              mediaType: anime.mediaType,
-              airingStatus: anime.airingStatus,
-              start_date: anime.start_date,
-              end_date: anime.end_date,
-              rank: anime.rank,
-              inList: true,
-              studios: anime.studios,
-              studio: anime.studio,
-              genres: anime.genres,
-              score: existingAnime.score,
+            debugPrint(
+              '✅ Added to list: ${anime.englishTitle} - ${existingAnime.currentList}',
             );
-            needsUpdate = true;
-          } else if (existingAnime != null &&
-              anime.inList &&
-              existingAnime.score != anime.score) {
-            updatedList[i] = Anime(
-              id: anime.id,
-              englishTitle: anime.englishTitle,
-              romajiTitle: anime.romajiTitle,
-              mainPicture: anime.mainPicture,
-              numEpisodesWatched: existingAnime.numEpisodesWatched ?? 0,
-              numTotalEpisodes: anime.numTotalEpisodes,
-              currentList: existingAnime.currentList,
-              globalScore: anime.globalScore,
-              mediaType: anime.mediaType,
-              airingStatus: anime.airingStatus,
-              start_date: anime.start_date,
-              end_date: anime.end_date,
-              rank: anime.rank,
-              inList: true,
-              studios: anime.studios,
-              studio: anime.studio,
-              genres: anime.genres,
-              score: existingAnime.score,
-            );
-            needsUpdate = true;
+          } else if (existingAnime != null && anime.inList) {
+            // Anime is in list - check for status or score changes
+            bool statusChanged = existingAnime.currentList != anime.currentList;
+            bool scoreChanged = existingAnime.score != anime.score;
+            bool episodesChanged =
+                existingAnime.numEpisodesWatched != anime.numEpisodesWatched;
+
+            if (statusChanged || scoreChanged || episodesChanged) {
+              updatedList[i] = Anime(
+                id: anime.id,
+                englishTitle: anime.englishTitle,
+                romajiTitle: anime.romajiTitle ?? '',
+                mainPicture: anime.mainPicture,
+                numEpisodesWatched: existingAnime.numEpisodesWatched ?? 0,
+                numTotalEpisodes: anime.numTotalEpisodes,
+                currentList: existingAnime.currentList,
+                globalScore: anime.globalScore,
+                mediaType: anime.mediaType,
+                airingStatus: anime.airingStatus,
+                start_date: anime.start_date,
+                end_date: anime.end_date,
+                rank: anime.rank,
+                inList: true,
+                studios: anime.studios,
+                studio: anime.studio,
+                genres: anime.genres,
+                score: existingAnime.score,
+                source: anime.source,
+                malId: anime.malId,
+                members: anime.members,
+              );
+              needsUpdate = true;
+
+              if (statusChanged) {
+                debugPrint(
+                  '🔄 Status changed: ${anime.englishTitle} - ${anime.currentList} -> ${existingAnime.currentList}',
+                );
+              }
+              if (scoreChanged) {
+                debugPrint(
+                  '⭐ Score changed: ${anime.englishTitle} - ${anime.score} -> ${existingAnime.score}',
+                );
+              }
+              if (episodesChanged) {
+                debugPrint(
+                  '📺 Episodes changed: ${anime.englishTitle} - ${anime.numEpisodesWatched} -> ${existingAnime.numEpisodesWatched}',
+                );
+              }
+            }
           }
         }
 
@@ -339,6 +356,12 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
             _animeList = updatedList;
           });
           _updateCategoriesFromAnimeList();
+
+          // Log how many anime are in the user's list after update
+          final inListCount = _animeList.where((a) => a.inList).length;
+          debugPrint(
+            '📊 After provider update: Total anime: ${_animeList.length}, In list: $inListCount',
+          );
         }
       } catch (e) {
         debugPrint('Error updating studio screen from provider: $e');
@@ -407,13 +430,28 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
     });
 
     try {
+      // Show loading snackbar when fetching starts (only for initial load, not load more)
+      // Use WidgetsBinding to ensure the context is ready
+      if (!isLoadMore) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Loading studio anime...'),
+                duration: Duration(seconds: 1),
+                backgroundColor: Color.fromARGB(255, 19, 62, 206),
+              ),
+            );
+          }
+        });
+      }
+
       // STEP 1: Try to find the studio by the API name (which should be exact)
       if (_studioId == null) {
         debugPrint(
           '🔍 Searching for studio by API name: "${widget.studioName}"...',
         );
 
-        // Use the exact API name (should match perfectly)
         const String studioQuery = '''
         query(\$search: String) {
           Studio(search: \$search) {
@@ -468,22 +506,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
           _studioId = widget.studioId;
         }
 
-        // STEP 3: If still no ID, try variations as last resort
-        if (_studioId == null) {
-          debugPrint('⚠️ Trying variations as last resort...');
-          final variations = [
-            widget.studioName,
-            widget.studioName.replaceAll(' ', ''),
-            widget.studioName.replaceAll('.', ''),
-            widget.studioName.replaceAll(' ', '').replaceAll('.', ''),
-          ];
-
-          for (final variation in variations) {
-            debugPrint('🔍 Trying variation: "$variation"');
-            // ... search logic with variation ...
-          }
-        }
-
         if (_studioId == null) {
           debugPrint('❌ No studio found for "${widget.studioName}"');
           safeSetState(() {
@@ -508,17 +530,6 @@ class _StudioAnimeScreenState extends State<StudioAnimeScreen>
       }
 
       debugPrint('🎬 Fetching anime for studio ID: $_studioId');
-
-      // Show a snackbar if we're using the provided ID as fallback
-      if (widget.studioId != null && _studioId == widget.studioId) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Loading studio anime...'),
-            duration: Duration(seconds: 1),
-            backgroundColor: Color.fromARGB(255, 19, 62, 206),
-          ),
-        );
-      }
 
       // Fetch ALL anime from studio
       List<Anime> allAnime = [];
@@ -666,7 +677,18 @@ query(\$studioId: Int!, \$page: Int, \$perPage: Int) {
               mainStudio = studios[0]['name'] ?? widget.studioName;
             }
 
-            final existingAnime = provider.getAnimeById(node['id']);
+            // IMPORTANT: Check if this anime is in the user's list
+            final malId = node['idMal'] as int?;
+            final existingAnime = malId != null
+                ? provider.getAnimeById(malId)
+                : null;
+
+            // Debug logging for list status
+            if (existingAnime != null) {
+              debugPrint(
+                '📋 "${displayTitle}" is in list: ${existingAnime.currentList}',
+              );
+            }
 
             final genres = node['genres'] as List<dynamic>? ?? [];
             final genresList = genres.map((g) => {'name': g}).toList();
@@ -698,11 +720,11 @@ query(\$studioId: Int!, \$page: Int, \$perPage: Int) {
             }
 
             final source = node['source'] as String?;
-            final malId = node['idMal'] as int?;
 
             final anime = Anime(
               id: node['id'],
               englishTitle: displayTitle,
+              romajiTitle: title['romaji'] ?? '',
               mainPicture: mainPicture,
               numEpisodesWatched: existingAnime?.numEpisodesWatched ?? 0,
               numTotalEpisodes: node['episodes'],
@@ -721,6 +743,7 @@ query(\$studioId: Int!, \$page: Int, \$perPage: Int) {
               score: existingAnime?.score,
               source: source,
               malId: malId,
+              members: null,
             );
 
             if (!_shouldFilterNSFW(anime, showNSFW)) {
@@ -747,6 +770,12 @@ query(\$studioId: Int!, \$page: Int, \$perPage: Int) {
                   'Loading ${_animeList.length}/$totalAvailable anime...';
             });
             _updateCategoriesFromAnimeList();
+
+            // Log how many anime are in the user's list
+            final inListCount = _animeList.where((a) => a.inList).length;
+            debugPrint(
+              '📊 Total anime: ${_animeList.length}, In list: $inListCount',
+            );
           }
         } else {
           safeSetState(() {
@@ -763,13 +792,19 @@ query(\$studioId: Int!, \$page: Int, \$perPage: Int) {
         _animeList = _deduplicateAnimeList(allAnime);
         _hasMore = false;
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Loading completed'),
-            duration: Duration(seconds: 1),
-            backgroundColor: Colors.green,
-          ),
-        );
+        // Show completion snackbar - wrapped in addPostFrameCallback
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Loading completed'),
+                duration: Duration(seconds: 1),
+                backgroundColor: Colors.green,
+              ),
+            );
+          }
+        });
+
         safeSetState(() {
           _isLoading = false;
           _isLoadingMore = false;
@@ -1150,9 +1185,10 @@ query(\$studioId: Int!, \$page: Int, \$perPage: Int) {
                                 ),
                                 child: Text(
                                   anime.displayListName,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 12,
+                                    fontSize:
+                                        MediaQuery.sizeOf(context).width / 28,
                                   ),
                                 ),
                               ),
