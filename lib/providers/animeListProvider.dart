@@ -743,6 +743,7 @@ class Animelistprovider extends ChangeNotifier {
         studios: anime.studios,
         studio: anime.studio,
         inList: true,
+        score: anime.score,
         genres: anime.genres,
         source: anime.source,
         updatedAt: freshUpdatedAt, // Use the fresh date from MAL
@@ -1820,5 +1821,25 @@ class Animelistprovider extends ChangeNotifier {
     } catch (e) {
       return null;
     }
+  }
+
+  Future<int?> fetchMALIdByName(String title) async {
+    final url = Uri.parse(
+      'https://api.jikan.moe/v4/anime?q=${Uri.encodeComponent(title)}&limit=1',
+    );
+
+    try {
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final List<dynamic> results = data['data'] ?? [];
+        if (results.isNotEmpty) {
+          return results[0]['mal_id'] as int;
+        }
+      }
+    } catch (e) {
+      debugPrint('Error searching MAL by name: $e');
+    }
+    return null;
   }
 }

@@ -27,9 +27,11 @@ class Anime {
     this.source,
     this.updatedAt,
     this.members,
+    this.malId,
   });
 
   final int id;
+  final int? malId;
   final int? score;
   final String? romajiTitle;
   final String englishTitle;

@@ -9,9 +9,10 @@ import 'package:http/http.dart' as http;
 import 'package:mini_mal/models/anime.dart';
 
 import 'package:mini_mal/providers/animeListProvider.dart';
-import 'package:mini_mal/screens/characters_screen.dart';
+// import 'package:mini_mal/screens/characters_screen.dart';
 import 'package:mini_mal/screens/searchScreen.dart';
 import 'package:mini_mal/screens/studio_screen.dart';
+import 'package:mini_mal/screens/webview_screen.dart';
 import 'package:mini_mal/services/jikan_service.dart';
 import 'package:mini_mal/services/sub_dub_service.dart';
 import 'package:provider/provider.dart';
@@ -367,26 +368,319 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     );
   }
 
-  Future<bool> _checkStudioHasAnimeWithName(String studioName) async {
-    if (studioName.isEmpty) return false;
+  Future<int?> _findStudioIdByName(String studioName) async {
+    debugPrint('🔍 Searching for studio ID for: "$studioName"');
+
+    try {
+      final String query = '''
+      query (\$search: String) {
+        studios(search: \$search) {
+          edges {
+            node {
+              id
+              name
+            }
+          }
+        }
+      }
+    ''';
+
+      final response = await http.post(
+        Uri.parse('https://graphql.anilist.co'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: json.encode({
+          'query': query,
+          'variables': {
+            'search': studioName,
+          },
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final studios = data['data']?['studios']?['edges'] as List? ?? [];
+
+        debugPrint('🔎 Found ${studios.length} studio results');
+
+        // Log all found studios for debugging
+        for (final studioEdge in studios) {
+          final node = studioEdge['node'];
+          final name = node?['name'] ?? 'Unknown';
+          final id = node?['id'] ?? 'Unknown';
+          debugPrint('📋 Found: "$name" (ID: $id)');
+        }
+
+        // Try to find exact match first
+        for (final studioEdge in studios) {
+          final node = studioEdge['node'];
+          final name = node?['name'] as String? ?? '';
+
+          // Case-insensitive exact match
+          if (name.toLowerCase() == studioName.toLowerCase()) {
+            final id = node?['id'] as int?;
+            debugPrint('✅ Exact match found: "$name" (ID: $id)');
+            return id;
+          }
+        }
+
+        // If no exact match, try partial match
+        for (final studioEdge in studios) {
+          final node = studioEdge['node'];
+          final name = node?['name'] as String? ?? '';
+
+          // Check if the search term is contained in the studio name
+          if (name.toLowerCase().contains(studioName.toLowerCase()) ||
+              studioName.toLowerCase().contains(name.toLowerCase())) {
+            final id = node?['id'] as int?;
+            debugPrint('✅ Partial match found: "$name" (ID: $id)');
+            return id;
+          }
+        }
+
+        // If we have results but no match, return the first result
+        if (studios.isNotEmpty) {
+          final firstStudio = studios[0]['node'];
+          final id = firstStudio?['id'] as int?;
+          final name = firstStudio?['name'] ?? 'Unknown';
+          debugPrint(
+            'ℹ️ No match found, returning first result: "$name" (ID: $id)',
+          );
+          return id;
+        }
+
+        debugPrint('❌ No studios found for "$studioName"');
+        return null;
+      } else {
+        debugPrint('❌ API error: ${response.statusCode} - ${response.body}');
+        return null;
+      }
+    } catch (e) {
+      debugPrint('❌ Error searching for studio: $e');
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>> _checkStudioHasAnimeWithName(
+    String studioName,
+  ) async {
+    debugPrint('🔍 _checkStudioHasAnimeWithName called with: "$studioName"');
+
+    if (studioName.isEmpty) {
+      debugPrint('❌ Studio name is empty');
+      return {'hasAnime': false, 'studioId': null};
+    }
 
     try {
       String lowerStudioName = studioName.toLowerCase().trim();
+      debugPrint('📝 Normalized studio name: "$lowerStudioName"');
+
+      // STEP 1: ALWAYS search AniList by name first
+      debugPrint('🔍 STEP 1: Searching AniList by name for "$studioName"...');
+
+      // Try multiple variations of the name
+      final variations = [
+        studioName,
+        studioName.toLowerCase(),
+        studioName.toUpperCase(),
+        studioName.replaceAll(' ', ''),
+        studioName.replaceAll(' ', '').toLowerCase(),
+        studioName.replaceAll(' ', '').toUpperCase(),
+        studioName.replaceAll('.', ''),
+        studioName.replaceAll(' ', '').replaceAll('.', ''),
+      ];
+
+      // Remove duplicates
+      final uniqueVariations = variations.toSet().toList();
+      debugPrint('📝 Search variations: $uniqueVariations');
+
+      int? foundStudioId;
+      String? foundStudioName;
+
+      for (final variation in uniqueVariations) {
+        debugPrint('🔍 Trying variation: "$variation"');
+
+        const String searchQuery = '''
+        query(\$search: String) {
+          Studio(search: \$search) {
+            id
+            name
+          }
+        }
+      ''';
+
+        try {
+          final searchResponse = await http.post(
+            Uri.parse('https://graphql.anilist.co'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: json.encode({
+              'query': searchQuery,
+              'variables': {
+                'search': variation,
+              },
+            }),
+          );
+
+          debugPrint('📥 Search response status: ${searchResponse.statusCode}');
+
+          if (searchResponse.statusCode == 200) {
+            final searchData = json.decode(searchResponse.body);
+
+            if (searchData.containsKey('errors')) {
+              debugPrint('❌ GraphQL errors: ${searchData['errors']}');
+              continue;
+            }
+
+            final studio = searchData['data']?['Studio'];
+
+            if (studio != null) {
+              final name = studio['name'] ?? 'Unknown';
+              final id = studio['id'] as int?;
+              debugPrint('📋 Found: "$name" (ID: $id)');
+
+              // Check if this matches our search
+              final normalizedSearch = studioName
+                  .toLowerCase()
+                  .replaceAll(' ', '')
+                  .replaceAll('.', '');
+              final normalizedName = name
+                  .toLowerCase()
+                  .replaceAll(' ', '')
+                  .replaceAll('.', '');
+
+              // Try different matching strategies
+              if (normalizedName == normalizedSearch ||
+                  name.toLowerCase() == studioName.toLowerCase() ||
+                  name.toLowerCase().contains(studioName.toLowerCase()) ||
+                  studioName.toLowerCase().contains(name.toLowerCase()) ||
+                  name.toLowerCase().contains(
+                    studioName.toLowerCase().replaceAll(' ', ''),
+                  ) ||
+                  studioName
+                      .toLowerCase()
+                      .replaceAll(' ', '')
+                      .contains(name.toLowerCase())) {
+                foundStudioId = id;
+                foundStudioName = name;
+                debugPrint('✅ MATCH FOUND via search: "$name" (ID: $id)');
+                break;
+              }
+
+              // Store as fallback if no exact match
+              if (foundStudioId == null) {
+                foundStudioId = id;
+                foundStudioName = name;
+                debugPrint(
+                  'ℹ️ Storing as potential fallback: "$name" (ID: $id)',
+                );
+              }
+            } else {
+              debugPrint('❌ No studio found for variation: "$variation"');
+            }
+          } else if (searchResponse.statusCode == 404) {
+            debugPrint('⚠️ Studio not found (404) for variation: "$variation"');
+          } else {
+            debugPrint('❌ API error: ${searchResponse.statusCode}');
+            if (searchResponse.body.isNotEmpty) {
+              debugPrint('📄 Response body: ${searchResponse.body}');
+            }
+          }
+        } catch (e) {
+          debugPrint('❌ Exception during search: $e');
+        }
+      }
+
+      // If we found a studio via search, verify it has anime
+      if (foundStudioId != null) {
+        debugPrint(
+          '✅ STEP 1 SUCCESS: Found studio via search: "$foundStudioName" (ID: $foundStudioId)',
+        );
+
+        // Verify the studio has anime
+        const String verifyQuery = '''
+        query (\$studioId: Int) {
+          Studio(id: \$studioId) {
+            id
+            name
+            media {
+              nodes {
+                id
+                title {
+                  romaji
+                }
+              }
+            }
+          }
+        }
+      ''';
+
+        debugPrint('📤 Verifying studio has anime with ID: $foundStudioId');
+
+        final verifyResponse = await http.post(
+          Uri.parse('https://graphql.anilist.co'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          body: json.encode({
+            'query': verifyQuery,
+            'variables': {
+              'studioId': foundStudioId,
+            },
+          }),
+        );
+
+        debugPrint('📥 Verify response status: ${verifyResponse.statusCode}');
+
+        if (verifyResponse.statusCode == 200) {
+          final verifyData = json.decode(verifyResponse.body);
+          final studio = verifyData['data']?['Studio'];
+
+          if (studio != null) {
+            final studioNameFromApi = studio['name'] ?? 'Unknown';
+            final mediaNodes = studio['media']?['nodes'] as List? ?? [];
+            final mediaCount = mediaNodes.length;
+
+            debugPrint('🏢 Studio name from API: "$studioNameFromApi"');
+            debugPrint('🎬 Number of anime found: $mediaCount');
+
+            if (mediaNodes.isNotEmpty) {
+              final sampleTitles = mediaNodes
+                  .take(3)
+                  .map((node) {
+                    final title = node['title']?['romaji'] ?? 'Untitled';
+                    return '"$title"';
+                  })
+                  .join(', ');
+              debugPrint('📺 Sample anime: $sampleTitles');
+            }
+
+            return {
+              'hasAnime': mediaNodes.isNotEmpty,
+              'studioId': foundStudioId,
+            };
+          }
+        }
+
+        return {'hasAnime': false, 'studioId': foundStudioId};
+      }
+
+      // STEP 2: If search found nothing, try hardcoded IDs as fallback
+      debugPrint('⚠️ STEP 1 FAILED: No studio found via search');
+      debugPrint('🔍 STEP 2: Trying hardcoded IDs as fallback...');
 
       final Map<String, int> hardcodedStudioIds = {
-        'gainax': 6,
-        'toei animation': 18,
-        'toei': 18,
-        'actas': 60,
-        'bandai namco pictures': 1258,
-        'olm': 28,
-        'oriental light and magic': 28,
-        'lidenfilms': 839,
-        'signal.md': 1278,
-        'aic': 48,
-        'orange': 1109,
-        'bones': 4,
+        'gainax': 113,
+        'toei animation': 345,
+        'toei': 345,
         'kyoto animation': 2,
+        'kyoto animation (kyoani)': 2,
+        'bones': 4,
         'madhouse': 11,
         'studio ghibli': 21,
         'ghibli': 21,
@@ -396,55 +690,245 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         'a-1 pictures': 56,
         'cloverworks': 1993,
         'trigger': 1258,
+        'production i.g': 10,
+        'production ig': 10,
+        'sunrise': 14,
+        'bandai namco pictures': 1258,
+        'j.c.staff': 7,
+        'j.c staff': 7,
+        'shaft': 44,
+        'david production': 1128,
+        'david productions': 1128,
+        'p.a. works': 132,
+        'pa works': 132,
+        'studio deen': 29,
+        'deen': 29,
+        'feel': 280,
+        'feel inc': 280,
+        'silver link': 346,
+        'silverlink': 346,
+        'diomedéa': 445,
+        'diomedea': 445,
+        'go hands': 465,
+        'go-hand\'s': 465,
+        'brain\'s base': 58,
+        'brains base': 58,
+        'tms entertainment': 16,
+        'tms': 16,
+        'nippon animation': 26,
+        'nippon': 26,
+        'eiken': 24,
+        'tat': 24,
+        'shin-ei animation': 39,
+        'shin-ei': 39,
+        'asahi production': 27,
+        'asahi': 27,
+        'telecom animation film': 23,
+        'telecom': 23,
+        'trans arts': 59,
+        'olive': 59,
+        'studio pierrot': 55,
+        'pierrot': 55,
+        'studio comet': 57,
+        'comet': 57,
+        'studio 4°c': 22,
+        'studio 4c': 22,
+        '4°c': 22,
+        '4c': 22,
+        'sanzigen': 450,
+        'orange': 1109,
+        '3hz': 1080,
+        'project no.9': 468,
+        'project no 9': 468,
+        'lidenfilms': 839,
+        'liden films': 839,
+        'signal.md': 1278,
+        'signal md': 1278,
+        'gokumi': 273,
+        'studio gokumi': 273,
+        'engi': 1190,
+        'zero-g': 1181,
+        'zero g': 1181,
+        'eight bit': 900,
+        '8bit': 900,
+        'satelight': 49,
+        'satelight inc': 49,
+        'xebec': 46,
+        'studiokokoro': 776,
+        'studio kokoro': 776,
+        'manglobe': 38,
+        'artland': 51,
+        'bee media': 52,
+        'bug films': 1052,
+        'bugfilm': 1052,
+        'bunny walker': 469,
+        'bunnywalker': 469,
+        'c2c': 548,
+        'connect': 165,
+        'creators in pack': 340,
+        'creatorsinpack': 340,
+        'doga kobo': 50,
+        'dogakobo': 50,
+        'encourage films': 855,
+        'encouragefilms': 855,
+        'flavorsoft': 141,
+        'hoods entertainment': 318,
+        'hoods': 318,
+        'imagin': 279,
+        'imagin inc': 279,
+        'kadokawa': 67,
+        'kadokawa animation': 67,
+        'khara': 847,
+        'kinema citrus': 282,
+        'kinemacitrus': 282,
+        'kyotoma': 841,
+        'lay-duce': 807,
+        'layduce': 807,
+        'millepensee': 1036,
+        'millepensee studio': 1036,
+        'mit studio': 681,
+        'mit': 681,
+        'mushi production': 17,
+        'mushi': 17,
+        'navel': 110,
+        'nexus': 1038,
+        'nomad': 74,
+        'oh production': 63,
+        'ohpro': 63,
+        'okuruto noboru': 1195,
+        'okuruto': 1195,
+        'passione': 645,
+        'pictures': 645,
+        'studio nine': 1112,
+        'studiobind': 1352,
+        'studio bind': 1352,
+        'studio colorido': 1119,
+        'colorido': 1119,
+        'studio hokiboshi': 142,
+        'hokiboshi': 142,
+        'studio live': 139,
+        'live': 139,
+        'studio numata': 1217,
+        'numata': 1217,
+        'studio pastel': 1323,
+        'pastel': 1323,
+        'studio ponoc': 1135,
+        'ponoc': 1135,
+        'teevee': 1053,
+        'teevee studio': 1053,
+        'tezuka productions': 356,
+        'tezuka': 356,
+        'tyo animations': 118,
+        'tyo': 118,
+        'ubg': 1060,
+        'v-sign': 1205,
+        'vsign': 1205,
+        'wao world': 292,
+        'wao': 292,
+        'whitedox': 802,
+        'white fox': 802,
+        'whitefox': 802,
+        'yumeta company': 91,
+        'yumeta': 91,
+        'zetta': 718,
       };
 
-      int? studioId;
-
       if (hardcodedStudioIds.containsKey(lowerStudioName)) {
-        studioId = hardcodedStudioIds[lowerStudioName];
-      } else {
-        String encodedStudio = Uri.encodeComponent(studioName);
-        final searchUrl = Uri.parse(
-          'https://api.jikan.moe/v4/producers?q=$encodedStudio&limit=5',
+        final int hardcodedId = hardcodedStudioIds[lowerStudioName]!;
+        debugPrint(
+          '📋 Found hardcoded ID: $hardcodedId for "$lowerStudioName"',
         );
-        final response = await http.get(searchUrl);
-        if (response.statusCode == 200) {
-          final data = json.decode(response.body);
-          final List<dynamic> producers = data['data'] ?? [];
-          if (producers.isNotEmpty) {
-            studioId = producers[0]['mal_id'] as int?;
+
+        // Verify the hardcoded studio has anime
+        const String verifyQuery = '''
+        query (\$studioId: Int) {
+          Studio(id: \$studioId) {
+            id
+            name
+            media {
+              nodes {
+                id
+                title {
+                  romaji
+                }
+              }
+            }
           }
         }
+      ''';
+
+        debugPrint('📤 Verifying hardcoded studio ID: $hardcodedId');
+
+        final verifyResponse = await http.post(
+          Uri.parse('https://graphql.anilist.co'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          body: json.encode({
+            'query': verifyQuery,
+            'variables': {
+              'studioId': hardcodedId,
+            },
+          }),
+        );
+
+        debugPrint('📥 Verify response status: ${verifyResponse.statusCode}');
+
+        if (verifyResponse.statusCode == 200) {
+          final verifyData = json.decode(verifyResponse.body);
+          final studio = verifyData['data']?['Studio'];
+
+          if (studio != null) {
+            final studioNameFromApi = studio['name'] ?? 'Unknown';
+            final mediaNodes = studio['media']?['nodes'] as List? ?? [];
+            final mediaCount = mediaNodes.length;
+
+            debugPrint(
+              '🏢 Studio name from API (hardcoded): "$studioNameFromApi"',
+            );
+            debugPrint('🎬 Number of anime found: $mediaCount');
+
+            return {
+              'hasAnime': mediaNodes.isNotEmpty,
+              'studioId': hardcodedId,
+            };
+          }
+        }
+
+        debugPrint(
+          '⚠️ Hardcoded studio verification failed, but returning ID anyway',
+        );
+        return {'hasAnime': false, 'studioId': hardcodedId};
       }
 
-      if (studioId != null) {
-        final animeCheckUrl = Uri.parse(
-          'https://api.jikan.moe/v4/anime?producer=$studioId&limit=1',
-        );
-        final animeResponse = await http.get(animeCheckUrl);
-        if (animeResponse.statusCode == 200) {
-          final animeData = json.decode(animeResponse.body);
-          final List<dynamic> animeList = animeData['data'] ?? [];
-          return animeList.isNotEmpty;
-        }
-      }
-      return false;
-    } catch (e) {
-      debugPrint('Error checking studio: $e');
-      return false;
+      // No studio found anywhere
+      debugPrint(
+        '❌ No studio found for "$studioName" in search or hardcoded list',
+      );
+      return {'hasAnime': false, 'studioId': null};
+    } catch (e, stackTrace) {
+      debugPrint('❌ Error checking studio with AniList: $e');
+      debugPrint('📚 Stack trace: $stackTrace');
+      return {'hasAnime': false, 'studioId': null};
     }
   }
 
   Future<void> _navigateToStudio({String? studioName}) async {
+    debugPrint('🎯 _navigateToStudio called with: "$studioName"');
+
     // Use the provided studioName parameter, or fall back to widget.anime.studio
     final String? targetStudio = studioName ?? widget.anime.studio;
 
     if (targetStudio == null || targetStudio.isEmpty) {
+      debugPrint('❌ No studio information available');
       _showStudioErrorMessage(
         'No studio information available for this anime.',
       );
       return;
     }
+
+    debugPrint('📌 Target studio: "$targetStudio"');
 
     // Show loading indicator
     showDialog(
@@ -455,25 +939,35 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
     bool hasAnime = false;
     bool apiFailed = false;
+    int? studioId;
 
     try {
-      final bool result = await _checkStudioHasAnimeWithName(targetStudio);
-      hasAnime = result;
-    } catch (e) {
-      debugPrint('⚠️ Studio check failed: $e');
+      debugPrint('⏳ Checking if studio has anime...');
+      final result = await _checkStudioHasAnimeWithName(targetStudio);
+      hasAnime = result['hasAnime'] ?? false;
+      studioId = result['studioId'];
+      debugPrint('✅ Studio check result: $hasAnime, Studio ID: $studioId');
+    } catch (e, stackTrace) {
+      debugPrint('❌ Studio check failed: $e');
+      debugPrint('📚 Stack trace: $stackTrace');
       apiFailed = true;
     }
 
     // Dismiss loading dialog
     if (mounted && Navigator.canPop(context)) {
+      debugPrint('🔄 Dismissing loading dialog');
       Navigator.pop(context);
     }
 
-    if (!mounted) return;
+    if (!mounted) {
+      debugPrint('⚠️ Widget not mounted after API call');
+      return;
+    }
 
     // Navigate if the studio has anime OR if the API failed (but show a warning)
     if (hasAnime || apiFailed) {
       if (apiFailed) {
+        debugPrint('⚠️ API failed, proceeding with warning');
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -485,16 +979,23 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             behavior: SnackBarBehavior.floating,
           ),
         );
+      } else {
+        debugPrint('✅ Studio has anime, navigating to StudioAnimeScreen');
       }
 
+      // Pass BOTH the name and ID to the studio screen
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (ctx) => StudioAnimeScreen(studioName: targetStudio),
+          builder: (ctx) => StudioAnimeScreen(
+            studioName: targetStudio,
+            studioId: studioId, // Pass the ID
+          ),
         ),
       );
     } else {
+      debugPrint('❌ Studio has no anime or API error, showing error message');
       _showStudioErrorMessage(
-        'The API is currently down or having issues, try again later',
+        'No anime found for this studio or the API is having issues.',
       );
     }
   }
@@ -795,34 +1296,27 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
   Future<void> _navigateToCharacters() async {
     final animeId = widget.anime.id;
+    final animeTitle = widget.anime.englishTitle;
+
     try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator()),
-      );
-      final characters = await _jikanService.fetchAnimeCharacters(animeId);
-      if (mounted && Navigator.canPop(context)) Navigator.pop(context);
-      if (!mounted) return;
+      // Navigate directly to MAL character page using WebView
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => CharactersScreen(
-            characters: characters,
-            animeTitle: widget.anime.englishTitle,
+          builder: (context) => WebViewScreen(
+            url: 'https://myanimelist.net/anime/$animeId/_/characters',
+            title: '$animeTitle - Characters',
           ),
         ),
       );
     } catch (e) {
-      if (mounted && Navigator.canPop(context)) Navigator.pop(context);
+      debugPrint('Error navigating to characters: $e');
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Character data is unavailable. Please try again later.',
-            ),
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open character page.'),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 2),
           ),
         );
       }
@@ -1525,7 +2019,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                                         MediaQuery.sizeOf(
                                                           context,
                                                         ).width /
-                                                        26,
+                                                        28,
                                                     color: const Color.fromARGB(
                                                       255,
                                                       103,
@@ -1576,16 +2070,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                                 26,
                                           ),
                                         ),
-                                  if (displayAnime.members != null &&
-                                      displayAnime.members! > 0)
-                                    Text(
-                                      "Members: ${_formatNumberWithCommas(displayAnime.members!)}",
-                                      style: TextStyle(
-                                        fontSize:
-                                            MediaQuery.sizeOf(context).width /
-                                            26,
-                                      ),
-                                    ),
                                 ],
                               ),
                             ],
@@ -1667,19 +2151,33 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                 ),
 
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    widget.episodeLength != null
-                        ? widget.episodeLength!
-                        : "? min. per ep.",
-                    style: TextStyle(
-                      fontSize: MediaQuery.sizeOf(context).width / 24,
+                Row(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        widget.episodeLength != null
+                            ? widget.episodeLength!
+                            : "? min. per ep.",
+                        style: TextStyle(
+                          fontSize: MediaQuery.sizeOf(context).width / 24,
+                        ),
+                      ),
                     ),
-                  ),
+                    SizedBox(width: MediaQuery.sizeOf(context).width / 30),
+
+                    if (displayAnime.members != null &&
+                        displayAnime.members! > 0)
+                      Text(
+                        "Members: ${_formatNumberWithCommas(displayAnime.members!)}",
+                        style: TextStyle(
+                          fontSize: MediaQuery.sizeOf(context).width / 26,
+                        ),
+                      ),
+                  ],
                 ),
 
                 // Characters Button + Sub/Dub Tag Row
@@ -1712,49 +2210,49 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               ),
                             ),
                           ),
-                          if (!_isLoadingDubStatus)
-                            Container(
-                              margin: const EdgeInsets.only(left: 20),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _hasEnglishDub
-                                    ? Colors.purple
-                                    : Colors.blue,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                _hasEnglishDub ? "Sub & Dub" : "Sub",
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize:
-                                      MediaQuery.sizeOf(context).width / 25,
-                                ),
-                              ),
-                            ),
-                          if (_isLoadingDubStatus)
-                            Container(
-                              margin: const EdgeInsets.only(left: 12),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.grey,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
+                          // if (!_isLoadingDubStatus)
+                          //   Container(
+                          //     margin: const EdgeInsets.only(left: 20),
+                          //     padding: const EdgeInsets.symmetric(
+                          //       horizontal: 14,
+                          //       vertical: 10,
+                          //     ),
+                          //     decoration: BoxDecoration(
+                          //       color: _hasEnglishDub
+                          //           ? Colors.purple
+                          //           : Colors.blue,
+                          //       borderRadius: BorderRadius.circular(8),
+                          //     ),
+                          //     child: Text(
+                          //       _hasEnglishDub ? "Sub & Dub" : "Sub",
+                          //       style: TextStyle(
+                          //         color: Colors.white,
+                          //         fontWeight: FontWeight.bold,
+                          //         fontSize:
+                          //             MediaQuery.sizeOf(context).width / 25,
+                          //       ),
+                          //     ),
+                          //   ),
+                          // if (_isLoadingDubStatus)
+                          //   Container(
+                          //     margin: const EdgeInsets.only(left: 12),
+                          //     padding: const EdgeInsets.symmetric(
+                          //       horizontal: 12,
+                          //       vertical: 8,
+                          //     ),
+                          //     decoration: BoxDecoration(
+                          //       color: Colors.grey,
+                          //       borderRadius: BorderRadius.circular(8),
+                          //     ),
+                          //     child: const SizedBox(
+                          //       width: 20,
+                          //       height: 20,
+                          //       child: CircularProgressIndicator(
+                          //         strokeWidth: 2,
+                          //         color: Colors.white,
+                          //       ),
+                          //     ),
+                          //   ),
                         ],
                       ),
                     ],
