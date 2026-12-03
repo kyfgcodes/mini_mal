@@ -681,61 +681,51 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         'hoods': 346, //correct
         'imagin': 75, //correct
         'imagin inc': 75, //correct
-        'kadokawa': 67,
-        'kadokawa animation': 67,
-        'khara': 847,
-        'kinema citrus': 282,
-        'kinemacitrus': 282,
+        'kadokawa': 6698, //correct
+        'kadokawa animation': 6698, //correct
+        'khara': 47, //correct
+        'kinema citrus': 290, //correct
+        'kinemacitrus': 290, //correct
         'kyotoma': 841,
-        'lay-duce': 807,
-        'layduce': 807,
-        'millepensee': 1036,
-        'millepensee studio': 1036,
-        'mit studio': 681,
-        'mit': 681,
-        'mushi production': 17,
-        'mushi': 17,
-        'navel': 110,
-        'nexus': 1038,
-        'nomad': 74,
-        'oh production': 63,
-        'ohpro': 63,
-        'okuruto noboru': 1195,
-        'okuruto': 1195,
-        'passione': 645,
-        'pictures': 645,
-        'studio nine': 1112,
-        'studiobind': 1352,
-        'studio bind': 1352,
-        'studio colorido': 1119,
-        'colorido': 1119,
-        'studio hokiboshi': 142,
-        'hokiboshi': 142,
-        'studio live': 139,
-        'live': 139,
-        'studio numata': 1217,
-        'numata': 1217,
-        'studio pastel': 1323,
-        'pastel': 1323,
-        'studio ponoc': 1135,
-        'ponoc': 1135,
-        'teevee': 1053,
-        'teevee studio': 1053,
-        'tezuka productions': 356,
-        'tezuka': 356,
-        'tyo animations': 118,
-        'tyo': 118,
-        'ubg': 1060,
-        'v-sign': 1205,
-        'vsign': 1205,
-        'wao world': 292,
-        'wao': 292,
-        'whitedox': 802,
-        'white fox': 802,
-        'whitefox': 802,
-        'yumeta company': 91,
-        'yumeta': 91,
-        'zetta': 718,
+        'lay-duce': 6075, //correct
+        'layduce': 6075, //correct
+        'millepensee': 6073, //correct
+        'millepensee studio': 6073, //correct
+        'mir studio': 7341, //correct
+        'mir': 7341, //correct
+        'mushi production': 68, //correct
+        'mushi': 68, //correct
+        'nexus': 852, //correct
+        'nomad': 70, //correct
+        'oh! production': 234, //correct
+        'ohpro': 234, //correct,
+        'okuruto noboru': 6314, //correct
+        'okuruto': 6314, //correct
+        'passione': 911, //correct
+        'studiobind': 6309, //correct
+        'studio bind': 6309, //correct
+        'studio colorido': 4419, //correct
+        'colorido': 4419, //correct
+        'studio houkiboshi': 6298, //correct
+        'samsara animation studio': 6263, //correct
+        'studio live': 6460, //correct
+        'live': 6460, //correct
+        'studio pastel': 413, //correct
+        'pastel': 413, //correct
+        'studio ponoc': 6147, //correct
+        'ponoc': 6147, //correct
+        'tezuka productions': 200, //correct
+        'tezuka': 200, //correct
+        'tyo animations': 333, //correct
+        'tyo': 333, //correct
+        'wao world': 318, //correct
+        'wao': 318, //correct
+        'white fox': 314, //correct
+        'whitefox': 314, //correct
+        'yumeta company': 96, //correct
+        'yumeta': 96, //correct
+        'studio kai': 6312, //correct
+        'studio KAI': 6312, //correct
       };
 
       if (hardcodedStudioIds.containsKey(lowerStudioName)) {

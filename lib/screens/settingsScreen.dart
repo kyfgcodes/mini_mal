@@ -487,7 +487,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: TextStyle(color: Colors.white),
               ),
               subtitle: Text(
-                '1.0.0',
+                '1.3.2',
                 style: TextStyle(color: Colors.white54),
               ),
             ),
